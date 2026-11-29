@@ -34,7 +34,7 @@ The default values are listed in the file itself. They were chosen so that:
 
 - Level 1 is gentle: one order at a time, 90 s to fill it, small amounts.
 - Each level adds pressure through shorter timers, more open orders or bigger amounts.
-- The last level asks for crops faster than 4 plots can grow them, so a run that reaches it loses lives steadily (see "Why every run ends").
+- The last level asks for crops faster than the farm's plots can grow them, so a run that reaches it loses lives steadily (see "Why every run ends").
 
 **Tuning results (Nov 19, 2026).** Scripted players that plan for the most urgent order and buy a life whenever they can, 12 seeds each, acting every 0.1 s / 2 s / 4 s / 7 s to stand in for reaction time. With `ordersPerLevel: 3` the median run lasted 4.0–5.7 min, too short. With `ordersPerLevel: 5` (shipped) the medians were 6.0 / 6.6 / 7.2 / 8.4 min, every run fell between 5.5 and 9.1 min, and every run ended. A player who does nothing lasts 4 min 30 s. Real players still need to try it (Day 7 playtest).
 
@@ -120,7 +120,7 @@ Price of the next life when `livesBought` lives have already been bought this ru
 ## Why every run ends
 
 - A player who does nothing never fills an order, so stays on level 1. Each order fails after its time limit and costs a life, so the run ends after a fixed number of ticks (see the test below).
-- A player who keeps filling orders climbs to the last level. There, orders ask for more crops per tick than 4 plots can grow, so orders fail and cost lives.
+- A player who keeps filling orders climbs to the last level. There, orders ask for more crops per tick than the farm's plots can grow, so orders fail and cost lives.
 - Coins per order are fixed but life prices grow geometrically, and lives are capped at `MODES.survival.maxLives`, so buying lives only delays the end.
 
 ## Tests (`difficulty.test.ts`)

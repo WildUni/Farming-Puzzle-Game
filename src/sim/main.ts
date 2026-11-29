@@ -16,6 +16,7 @@ import { randomInt, seedRNG, seedStream } from "./mulberry"
 import {
     START_PLOTS,
     MAX_PLOTS,
+    PLOTS_PER_UNLOCK,
     DEFAULT_ORDER_RULES,
     ORDERS_PER_UPGRADE,
     TICKS_PER_SECOND,
@@ -727,16 +728,18 @@ function withCombo(state: GameState, before: GameState): GameState {
     }
 }
 
-// How many plots the farm has now: START_PLOTS, plus one for every plotUnlockOrders filled
-// orders (Survival and Timed), plus Extra plot's extraPlots (clamped), never more than MAX_PLOTS.
+// How many plots the farm has now: START_PLOTS, plus a row of PLOTS_PER_UNLOCK for every
+// plotUnlockOrders filled orders (Survival and Timed), plus Extra plot's extraPlots (a row per
+// copy, clamped), never more than MAX_PLOTS.
 function plotCountFor(state: GameState): number {
     const unlockEvery = state.mode === "puzzle" ? 0 : MODES[state.mode].plotUnlockOrders
-    const unlocked = unlockEvery > 0 ? Math.floor(state.ordersCompleted / unlockEvery) : 0
+    const unlocked =
+        unlockEvery > 0 ? PLOTS_PER_UNLOCK * Math.floor(state.ordersCompleted / unlockEvery) : 0
     const extra = modifiersFor(state.upgrades).extraPlots
     return Math.min(MAX_PLOTS, START_PLOTS + unlocked + extra)
 }
 
-// Filled orders still needed to unlock the next plot, or null when no more will unlock that way
+// Filled orders still needed to unlock the next row of plots, or null when no more will unlock that way
 // (the farm is full, or Puzzle).
 function ordersToNextPlot(state: GameState): number | null {
     if (state.mode === "puzzle" || plotCountFor(state) >= MAX_PLOTS) return null

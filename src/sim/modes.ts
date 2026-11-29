@@ -7,7 +7,7 @@ type SurvivalMode = {
     startLives: number
     maxLives: number // Survival lives can't go above this, plus Extra heart
     storageCap: number // most crops storage holds, before Bigger barn
-    plotUnlockOrders: number // one more plot unlocks every this many filled orders
+    plotUnlockOrders: number // a row of plots unlocks every this many filled orders
     giantPenalty: { ticks: number; extraOrders: number } // a failed Giant order: more orders
 }
 
@@ -33,7 +33,7 @@ type TimedMode = {
     runTicks: number // a Timed run ends on this tick
     openOrders: number // step keeps this many orders open in Timed
     storageCap: number // most crops storage holds, before Bigger barn
-    plotUnlockOrders: number // one more plot unlocks every this many filled orders
+    plotUnlockOrders: number // a row of plots unlocks every this many filled orders
     finaleTicks: number // Grand finale: the run's last finaleTicks score more
     pairTicks: number // Double delivery: a fill within pairTicks of an unpaired one pairs with it
     giantPenalty: { ticks: number } // a failed Giant order: no new orders for this long

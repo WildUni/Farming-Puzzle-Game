@@ -41,12 +41,12 @@ One object with three parts:
         {
             "id": "extraPlot",
             "name": "Extra plot",
-            "text": "One more plot to plant on",
+            "text": "A row of {0} more plots to plant on",
             "pools": ["shop"],
             "tier": "rare",
             "maxCopies": 2,
             "sellable": false,
-            "effects": [{ "stat": "extraPlots", "amount": 1 }]
+            "effects": [{ "stat": "extraPlots", "amount": 3 }]
         }
     ]
 }
@@ -104,13 +104,13 @@ All numbers are placeholders until playtesting.
 | `lifeDiscount`     | Life discount     | survival        | tiered | 5         | `lifePricePct` −3, −6, −10, −15, −25                               | –                 | yes      |
 | `bumperHarvest`    | Bumper harvest    | survival, timed | tiered | 5         | `bumperChance` +5, +8, +12, +18, +25                               | –                 | yes      |
 | `favoriteCrop`     | Favorite crop     | survival, timed | tiered | 3         | `growthPct` −3, −6, −10, −15, −25; `yieldBonus` +1, +1, +1, +2, +3 | crop, `stackable` | yes      |
-| `extraPlot`        | Extra plot        | shop            | rare   | 2         | `extraPlots` +1                                                    | –                 | no       |
+| `extraPlot`        | Extra plot        | shop            | rare   | 2         | `extraPlots` +3 (a row)                                            | –                 | no       |
 
 Shipped stats:
 
 | Stat            | base | min | max | Meaning                                             |
 | --------------- | ---- | --- | --- | --------------------------------------------------- |
-| `extraPlots`    | 0    | 0   | 2   | Plots added on top of `START_PLOTS`                 |
+| `extraPlots`    | 0    | 0   | 6   | Plots added on top of `START_PLOTS`                 |
 | `growthPct`     | 100  | 20  | 100 | % of a crop's `growTicks`; 80 = takes 20% less time |
 | `yieldBonus`    | 0    | 0   | 3   | Extra crops per harvest                             |
 | `bumperChance`  | 0    | 0   | 50  | % chance that a harvest gives 1 more crop           |
@@ -522,7 +522,7 @@ Adding a stat means: a `Modifiers` field, an entry under `stats` in `upgrades.js
 - Bumper harvest: with `bumperChance` 0, a harvest leaves `rng.harvest` unchanged; above 0, it draws exactly once, adds 1 crop exactly when the roll is below the chance, and both outcomes happen over many seeds. A harvest never changes `rng.orders` or `rng.upgrades`.
 - Making an offer leaves `rng.orders` unchanged, so two Survival runs on the same seed that pick different upgrades get the same order sequence (same crops and same draws).
 - Each modifier changes its rule as in the table above; a Favorite crop copy changes growth and yield only for its crop.
-- An `extraPlots` pick adds an empty plot; a pick past the cap adds none.
+- An `extraPlots` pick adds a row of 3 empty plots; a pick past the cap adds none.
 
 **Second batch (`main.test.ts`, `events.test.ts`, `format.test.ts`)**
 

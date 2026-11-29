@@ -359,7 +359,7 @@ Crops grow ${pct}% faster
         expect(upgradeCardText(def, "rare", [])).toBe(
             `Extra plot
 Rare
-One more plot to plant on
+A row of 3 more plots to plant on
 1 / ${def.maxCopies}`
         )
     })
@@ -675,7 +675,11 @@ describe("event text", () => {
     })
 
     it("plotOverlays marks Lucky clover plots", () => {
-        const s = { ...game("survival"), cloverPlots: [1, 3] }
+        const s = {
+            ...game("survival"),
+            plots: game("survival").plots.slice(0, 4),
+            cloverPlots: [1, 3]
+        }
         expect(plotOverlays(s)).toEqual([[], ["clover"], [], ["clover"]])
     })
 
@@ -698,6 +702,7 @@ describe("event text", () => {
         })
         const s = {
             ...base,
+            plots: base.plots.slice(0, 4),
             tick: 12,
             event: run({ id: "moles", startsAt: 30, endsAt: 30, plot: 0 }),
             upgrades: [{ id: "greenhouse", tier: "epic" as const, target: 3 }],
@@ -725,7 +730,12 @@ describe("event text", () => {
             exclude: [],
             only: [1, 2]
         }
-        const s = { ...game("survival"), tick: 12, activeEffects: [crows] }
+        const s = {
+            ...game("survival"),
+            plots: game("survival").plots.slice(0, 4),
+            tick: 12,
+            activeEffects: [crows]
+        }
         expect(plotOverlays(s)).toEqual([[], ["blocked"], ["blocked"], []])
     })
 })
@@ -838,7 +848,12 @@ describe("second batch text: fog, worms, sneak peek, steady pace", () => {
             exclude: [],
             only: null
         }
-        const s = { ...game("survival"), tick: 12, activeEffects: [worms] }
+        const s = {
+            ...game("survival"),
+            plots: game("survival").plots.slice(0, 4),
+            tick: 12,
+            activeEffects: [worms]
+        }
         expect(plotOverlays(s)).toEqual([["worms"], ["worms"], ["worms"], ["worms"]])
     })
 

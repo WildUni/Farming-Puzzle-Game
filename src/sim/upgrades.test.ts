@@ -682,9 +682,9 @@ describe("eligibleUpgrades", () => {
 
     it("offers Greenhouse once per plot", () => {
         const s = survival({ allowEvents: true })
-        expect(validTargets([], "greenhouse", s.plots.length, crops)).toEqual([0, 1, 2, 3])
+        expect(validTargets([], "greenhouse", s.plots.length, crops)).toEqual([0, 1, 2, 3, 4, 5])
         const owned = [own("greenhouse", "epic", 1)]
-        expect(validTargets(owned, "greenhouse", s.plots.length, crops)).toEqual([0, 2, 3])
+        expect(validTargets(owned, "greenhouse", s.plots.length, crops)).toEqual([0, 2, 3, 4, 5])
     })
 
     it("lists a power-up upgrade only when power-ups are on", () => {

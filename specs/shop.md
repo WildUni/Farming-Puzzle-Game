@@ -228,7 +228,7 @@ All numbers are placeholders. All are in the `shop` pool only.
 
 | id              | Name           | Tier   | maxCopies | Effects (common → legendary)            | Target                | Sellable |
 | --------------- | -------------- | ------ | --------- | --------------------------------------- | --------------------- | -------- |
-| `extraPlot`     | Extra plot     | rare   | 2         | `extraPlots` +1                         | –                     | no       |
+| `extraPlot`     | Extra plot     | rare   | 2         | `extraPlots` +3 (a row)                 | –                     | no       |
 | `richSoil`      | Rich soil      | rare   | 3         | `yieldBonus` +1                         | plot, `oncePerTarget` | no       |
 | `quickSoil`     | Quick soil     | rare   | 3         | `quickSoilSeconds` +5                   | plot, `oncePerTarget` | no       |
 | `autoHarvester` | Auto-harvester | epic   | 2         | `autoHarvest` +1                        | plot, `oncePerTarget` | no       |

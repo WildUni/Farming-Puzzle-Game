@@ -430,7 +430,7 @@ describe("replay: rejects bad logs", () => {
             return [pickCard(state, Math.max(0, i)), ...botMoves(state).slice(1)]
         }
         let withBumper = 0
-        for (const seed of [1, 2, 3]) {
+        for (const seed of [1, 2, 3, 4, 5, 6]) {
             const fresh = createGame(seed, survival)
             const { state, log } = play(seed, survival, 100_000, bumperPicker)
             if (state.upgrades.some((u) => u.id === "bumperHarvest")) {
@@ -475,7 +475,7 @@ describe("replay: Miracle grow", () => {
 
 // Shops: opens the shop every SHOP_EVERY ticks, buys what it can afford (with its first
 // target), sells a copy while it owns more than two, restocks with a free restock or when
-// rich, then walks out. Otherwise plays like botMoves.
+// it can pay for one, then walks out. Otherwise plays like botMoves.
 const SHOP_EVERY = 250
 
 function shopper(state: GameState): Action[] {
@@ -495,7 +495,7 @@ function shopper(state: GameState): Action[] {
     if (sellable >= 0 && state.upgrades.length > 2) {
         return [{ type: "sellUpgrade", index: sellable }]
     }
-    const rich = state.coins >= 4 * SHOP.restock.price
+    const rich = state.coins >= SHOP.restock.price
     if ((shop.freeRestocks > 0 || rich) && canRestock(state)) return [{ type: "restockShop" }]
     return [{ type: "closeShop" }]
 }
@@ -525,7 +525,7 @@ describe("replay: the shop", () => {
         let free = 0
         let paid = 0
         let sold = 0
-        for (const seed of [1, 2, 3, 42]) {
+        for (const seed of [1, 2, 3, 4, 5, 6, 42]) {
             const powered = { ...survival, allowPowerUps: true }
             const { log } = play(seed, powered, 8000, shopper)
             let s = createGame(seed, powered)

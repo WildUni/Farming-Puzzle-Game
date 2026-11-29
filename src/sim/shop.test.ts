@@ -25,7 +25,7 @@ import {
 } from "./shop"
 import { createGame, applyAction, step } from "./main"
 import { buildCropTable } from "./plot"
-import { TICKS_PER_SECOND, TIERS } from "./game_constants"
+import { PLOT_COLUMNS, TICKS_PER_SECOND, TIERS } from "./game_constants"
 import { lifePriceFor } from "./difficulty"
 import { storageCap } from "./economy"
 import { UPGRADES, luckyWeights, modifiersFor, promotionTargets, rollOffer } from "./upgrades"
@@ -581,7 +581,7 @@ describe("buying and selling", () => {
         const soil = apply(state, { type: "buyItem", slot: 0, target: 1 })
         expect(soil.upgrades).toEqual([own("richSoil", "rare", 1)])
         const plot = apply(soil, { type: "buyItem", slot: 1 })
-        expect(plot.plots).toHaveLength(state.plots.length + 1)
+        expect(plot.plots).toHaveLength(state.plots.length + PLOT_COLUMNS)
     })
 
     it("buys a power-up into a free slot and a life up to the cap", () => {

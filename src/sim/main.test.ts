@@ -23,6 +23,8 @@ import { nextValue, randomInt, seedRNG, seedStream } from "./mulberry"
 import {
     START_PLOTS,
     MAX_PLOTS,
+    PLOT_COLUMNS,
+    PLOTS_PER_UNLOCK,
     MAX_OPEN_ORDERS,
     ORDER_TICKS,
     DEFAULT_ORDER_RULES,
@@ -1126,18 +1128,19 @@ describe("upgrades: modifiers change the rules", () => {
         expect(apply(state, { type: "buyLife" }).coins).toBe(0)
     })
 
-    it("extraPlots adds an empty plot when picked", () => {
+    it("extraPlots adds a row of empty plots when picked", () => {
         const state = makeState({ upgradeOffer: [card("extraPlot", "rare")] })
         const next = apply(state, { type: "chooseUpgrade", upgradeId: "extraPlot" })
-        expect(next.plots).toHaveLength(START_PLOTS + 1)
-        expect(next.plots[next.plots.length - 1]).toEqual({ state: "empty" })
+        expect(next.plots).toHaveLength(START_PLOTS + PLOT_COLUMNS)
+        expect(next.plots.slice(START_PLOTS).every((p) => p.state === "empty")).toBe(true)
         expect(next.plots.slice(0, START_PLOTS)).toEqual(state.plots)
-        expect(modifiersFor(next.upgrades).extraPlots).toBe(1)
+        expect(modifiersFor(next.upgrades).extraPlots).toBe(PLOT_COLUMNS)
     })
 
     it("extraPlots adds no plot past its cap", () => {
         const max = UPGRADES.stats.extraPlots.max
-        const owned = Array.from({ length: max }, () => own("extraPlot", "rare"))
+        const copies = max / PLOT_COLUMNS
+        const owned = Array.from({ length: copies }, () => own("extraPlot", "rare"))
         const plots = Array.from({ length: START_PLOTS + max }, (): Plot => ({ state: "empty" }))
         const offer = [card("extraPlot", "rare")]
         const state = makeState({ upgrades: owned, plots, upgradeOffer: offer })
@@ -1165,12 +1168,14 @@ describe("plot unlocks", () => {
         expect(ordersToNextPlot(makeTimed())).toBe(MODES.timed.plotUnlockOrders)
     })
 
-    it("the fill that reaches plotUnlockOrders adds one empty plot at the end", () => {
+    it("the fill that reaches plotUnlockOrders adds a row of empty plots at the end", () => {
         const state = oneShort(every)
         const next = apply(state, { type: "deliver", orderId: 9 })
-        expect(next.plots).toHaveLength(START_PLOTS + 1)
+        expect(next.plots).toHaveLength(START_PLOTS + PLOTS_PER_UNLOCK)
         expect(next.plots.slice(0, START_PLOTS)).toEqual(state.plots)
-        expect(next.plots[START_PLOTS]).toEqual({ state: "empty" })
+        expect(next.plots.slice(START_PLOTS)).toEqual(
+            Array.from({ length: PLOTS_PER_UNLOCK }, () => ({ state: "empty" }))
+        )
         expect(ordersToNextPlot(next)).toBe(every)
     })
 
@@ -1181,7 +1186,7 @@ describe("plot unlocks", () => {
 
     it("counts Extra plot on top, and never goes past MAX_PLOTS", () => {
         expect(plotCountFor(makeState({ upgrades: [own("extraPlot", "rare")] }))).toBe(
-            START_PLOTS + 1
+            START_PLOTS + PLOT_COLUMNS
         )
         const far = makeState({ ordersCompleted: every * MAX_PLOTS })
         expect(plotCountFor(far)).toBe(MAX_PLOTS)

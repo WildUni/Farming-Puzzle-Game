@@ -153,9 +153,9 @@ Appends `copy` to `upgrades` (a new array) and adds empty plots if `extraPlots` 
 
 The farm grows as the player plays (Design Doc: at most 15 plots, in 5 rows of 3, each hidden until it unlocks).
 
-- `plotCountFor(state)` = `min(MAX_PLOTS, START_PLOTS + floor(ordersCompleted / plotUnlockOrders) + extraPlots)`, with the mode's `plotUnlockOrders` from [modes.md](modes.md) and `extraPlots` from `modifiersFor` (Extra plot, clamped by its stat cap). Puzzle unlocks none.
+- `plotCountFor(state)` = `min(MAX_PLOTS, START_PLOTS + PLOTS_PER_UNLOCK × floor(ordersCompleted / plotUnlockOrders) + extraPlots)`, with the mode's `plotUnlockOrders` from [modes.md](modes.md) and `extraPlots` from `modifiersFor` (Extra plot: a row of 3 per copy, clamped by its stat cap). So the farm grows a full row at a time: 6, 9, 12, 15. Puzzle unlocks none.
 - Every filled order (`deliver`, Finish one, Finish all, a Giant order: anything that adds to `ordersCompleted`) ends with `withPlots`, which adds empty plots to the end of `plots` until there are `plotCountFor(state)`. It never removes a plot, and adds none when the count is already reached. `withUpgrade` ends with it too.
-- `ordersToNextPlot(state)`: filled orders until the next unlock, `plotUnlockOrders − ordersCompleted mod plotUnlockOrders`; `null` once `plotCountFor` is `MAX_PLOTS`, and in Puzzle.
+- `ordersToNextPlot(state)`: filled orders until the next row unlocks, `plotUnlockOrders − ordersCompleted mod plotUnlockOrders`; `null` once `plotCountFor` is `MAX_PLOTS`, and in Puzzle.
 - Unlocks use no randomness, so replays are unchanged by them.
 
 ### Shop actions and the shop step
@@ -233,7 +233,7 @@ Returns a **new** state. The steps run in this order, each one using the result 
 
 ## Tests (`main.test.ts`)
 
-- Plot unlocks: a run starts with `START_PLOTS` plots and `ordersToNextPlot` equal to the mode's `plotUnlockOrders`; the fill that reaches `plotUnlockOrders` adds one empty plot at the end (the others unchanged), a fill short of it adds none; Extra plot counts on top; the count never passes `MAX_PLOTS`, where `ordersToNextPlot` is `null` and a fill adds nothing.
+- Plot unlocks: a run starts with `START_PLOTS` plots and `ordersToNextPlot` equal to the mode's `plotUnlockOrders`; the fill that reaches `plotUnlockOrders` adds a row of `PLOTS_PER_UNLOCK` empty plots at the end (the others unchanged), a fill short of it adds none; Extra plot counts a row on top; the count never passes `MAX_PLOTS`, where `ordersToNextPlot` is `null` and a fill adds nothing.
 
 **`createGame`**
 
@@ -325,7 +325,7 @@ Returns a **new** state. The steps run in this order, each one using the result 
 
 - The offer flow: no offer before `ORDERS_PER_UPGRADE` filled orders, an offer on the next step, time stopped and other actions refused while it is open, `chooseUpgrade` accepting only an offered id with a valid target (or none, for untargeted upgrades), the next offer at `2 × ORDERS_PER_UPGRADE`, Timed offers drawn from the `timed` pool (clock stopped while open, rerolls paid from coins), none when nothing is eligible.
 - Making an offer leaves `rng.orders` unchanged.
-- Each modifier changes its rule: `growthPct` on `plant`'s `readyAt` (and not on crops already growing), `yieldBonus` on harvest, `bumperChance` on harvest (one draw from `rng.harvest`, none without it), both per plot and crop for targeted copies, `coinsPerOrder` on deliver, `orderTimePct` on new orders, `lifePricePct` on `buyLife` and `canBuyLife`, `extraPlots` adding an empty plot (and none past its cap).
+- Each modifier changes its rule: `growthPct` on `plant`'s `readyAt` (and not on crops already growing), `yieldBonus` on harvest, `bumperChance` on harvest (one draw from `rng.harvest`, none without it), both per plot and crop for targeted copies, `coinsPerOrder` on deliver, `orderTimePct` on new orders, `lifePricePct` on `buyLife` and `canBuyLife`, `extraPlots` adding empty plots (a row per Extra plot copy, and none past its cap).
 
 **Events** (see [events.md](events.md) for the full list)
 
@@ -370,7 +370,7 @@ Returns a **new** state. The steps run in this order, each one using the result 
 
 ## Open items
 
-- [ ] Plot unlocks (Design Doc, Nov 2026): one plot per `plotUnlockOrders` filled orders (4 in Survival, 3 in Timed) from `START_PLOTS` up to `MAX_PLOTS`. Placeholders to tune; whole rows of 3 at a time is the other option.
+- [ ] Plot unlocks (Design Doc, Nov 2026): a run starts with 6 plots and a row of 3 unlocks every `plotUnlockOrders` filled orders (12 in Survival, 9 in Timed), up to `MAX_PLOTS`. The order counts are placeholders to tune.
 
 - [ ] Consider renaming to `game.ts` as it grows.
 - [x] Score fills through `orderPoints` in `scoring.ts`, with the level, combo and speed bonuses (see [scoring.md](scoring.md)).

@@ -12,14 +12,14 @@ Survival's difficulty curve, coins and life prices stay in `difficulty.json` (se
         "startLives": 3,
         "maxLives": 3,
         "storageCap": 25,
-        "plotUnlockOrders": 4,
+        "plotUnlockOrders": 12,
         "giantPenalty": { "seconds": 30, "extraOrders": 1 }
     },
     "timed": {
         "runSeconds": 300,
         "openOrders": 3,
         "storageCap": 30,
-        "plotUnlockOrders": 3,
+        "plotUnlockOrders": 9,
         "finaleSeconds": 30,
         "pairSeconds": 3,
         "giantPenalty": { "seconds": 10 },
@@ -40,12 +40,12 @@ Survival's difficulty curve, coins and life prices stay in `difficulty.json` (se
 | `survival.startLives`               | Lives a Survival run starts with. The run ends when lives reach 0                         |
 | `survival.maxLives`                 | Most lives a Survival run can hold (Extra heart adds to it). Whole number `>= startLives` |
 | `survival.storageCap`               | Most crops a Survival run can hold (Bigger barn adds to it). Whole number `>= 1`          |
-| `survival.plotUnlockOrders`         | One more plot unlocks every this many filled orders (see `plotCountFor`). `>= 1`          |
+| `survival.plotUnlockOrders`         | A row of 3 plots unlocks every this many filled orders (see `plotCountFor`). `>= 1`       |
 | `survival.giantPenalty.seconds`     | A failed Giant order's penalty length in Survival. `>= 1`                                 |
 | `survival.giantPenalty.extraOrders` | More open orders allowed during that penalty. `>= 1`                                      |
 | `timed.giantPenalty.seconds`        | A failed Giant order's penalty in Timed: no new orders for this long. `>= 1`              |
 | `timed.storageCap`                  | Most crops a Timed run can hold. Separate from Survival's so the two can be tuned apart   |
-| `timed.plotUnlockOrders`            | One more plot unlocks every this many filled orders in Timed. `>= 1`                      |
+| `timed.plotUnlockOrders`            | A row of 3 plots unlocks every this many filled orders in Timed. `>= 1`                   |
 | `timed.runSeconds`                  | Length of a Timed run. Timed has no lives and ends when this runs out                     |
 | `timed.openOrders`                  | `step` keeps this many orders open in Timed, so a run starts with this many               |
 | `timed.finaleSeconds`               | Grand finale: the run's last stretch, in seconds, that scores more. `1` to `runSeconds`   |

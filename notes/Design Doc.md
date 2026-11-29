@@ -269,4 +269,4 @@ Paid coins, bought with real money, carry over between runs and are separate fro
 - [ ] Tune how hard orders are: amounts, time limits and how they change with difficulty.
 - [ ] Calm skies: for now it lengthens the gap between every event, good ones too, while Good fortune raises the share of good events. Should Calm skies cut only bad events instead?
 - [ ] Pest control: for now one upgrade bans Drought, Birds and Crows together. Should it be three upgrades, one per event?
-- [ ] Plot unlocks: for now every run starts with 4 plots and one more unlocks every 4 filled orders, up to 15 (Extra plot adds one on top, still within 15). Should they unlock by whole rows of 3, and how fast?
+- [ ] Plot unlocks: every run starts with 6 plots (2 rows), and plots unlock a full row of 3 at a time: every 12 filled orders in Survival and every 9 in Timed, up to 15. The Extra plot upgrade also adds a row of 3 (still within 15). How fast should rows unlock?

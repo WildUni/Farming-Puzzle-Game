@@ -3,7 +3,7 @@ import { debugEvent, debugUpgrade, debugPowerUp, debugFreeRestock, upgradeTiers 
 import { EVENTS, buildEvent } from "./events"
 import { createGame, step } from "./main"
 import { buildCropTable } from "./plot"
-import { START_PLOTS, TIERS } from "./game_constants"
+import { PLOT_COLUMNS, START_PLOTS, TIERS } from "./game_constants"
 import type { GameConfig, GameState, Plot } from "./types"
 
 const crops = buildCropTable([
@@ -95,9 +95,9 @@ describe("debugUpgrade", () => {
         expect(debugUpgrade(game(), "fastGrowth", "common", 1, crops)).toBeNull()
     })
 
-    it("Extra plot adds a plot", () => {
+    it("Extra plot adds a row of plots", () => {
         const next = debugUpgrade(game(), "extraPlot", "rare", null, crops)!
-        expect(next.plots).toHaveLength(START_PLOTS + 1)
+        expect(next.plots).toHaveLength(START_PLOTS + PLOT_COLUMNS)
     })
 
     it("refuses an unknown id and an ended run", () => {
