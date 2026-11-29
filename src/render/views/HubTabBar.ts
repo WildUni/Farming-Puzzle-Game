@@ -1,4 +1,4 @@
-// The hub pages' shared pieces: the wooden top bar (the player's name, the seed currency and the
+// The hub pages' shared pieces: the wooden top bar (the player's name, the meta currency and the
 // settings gear), the wooden bottom tab bar (Hub, Inventory, Store, Profile) and a short toast
 // message. See specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
@@ -49,12 +49,11 @@ function addHubTabBar(scene: Scene, selected: HubTab, data: () => object = () =>
 }
 
 // The wooden plank across the top of a hub page: the player's avatar and name on the left (it
-// opens the Profile page), the seed currency and the gear on the right. The gear opens the
-// Settings pop-up; the hub hands over its seed field so the pop-up can show it. `data()` is
-// handed to the Profile page, like the tab bar does.
+// opens the Profile page), the meta currency and the gear on the right. The gear opens the
+// Settings pop-up; resetting the save there reopens the page so it shows the cleared save.
+// `data()` is handed to the Profile page and the reopened page, like the tab bar does.
 function addTopBar(
     scene: Scene,
-    seedField: HTMLInputElement | null = null,
     data: () => object = () => ({})
 ): { y: number; settings: SettingsView } {
     const y = TOP_BAR_H / 2 - 2
@@ -73,9 +72,9 @@ function addTopBar(
 
     new Slice(scene, "ui-button-yellow", 522, y, 180, 56)
     addIcon(scene, "ui-icon-meta", 458, y, 40)
-    scene.add.text(538, y, formatCount(PLAYER.seeds), ink(26)).setOrigin(0.5)
+    scene.add.text(538, y, formatCount(PLAYER.meta), ink(26)).setOrigin(0.5)
 
-    const settings = new SettingsView(scene, seedField)
+    const settings = new SettingsView(scene, () => scene.scene.restart(data()))
     const gear = addIcon(scene, "ui-icon-settings", 670, y, 60)
     const scale = gear.scale
     gear.setInteractive({ useHandCursor: true })

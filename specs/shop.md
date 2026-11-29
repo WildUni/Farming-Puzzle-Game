@@ -23,7 +23,7 @@ What the shop does lives in **`src/data/shop.json`**. What is in stock lives in 
 {
     "survival": { "ordersPerFreeRestock": 7 },
     "timed": { "ordersPerFreeRestock": 7 },
-    "stock": { "upgrades": 3, "powerUps": 1, "life": true },
+    "stock": { "size": 6, "powerUps": 1, "life": true },
     "tierPrice": { "common": 10, "uncommon": 18, "rare": 30, "epic": 50, "legendary": 80 },
     "priceRise": { "perCopyPct": 25, "perProgressPct": 10, "progressOrders": 10 },
     "restock": { "price": 10, "bankCap": 2 },
@@ -36,8 +36,8 @@ What the shop does lives in **`src/data/shop.json`**. What is in stock lives in 
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | `survival`, `timed`        | Per-mode settings. Puzzle has no entry and no shop                                                                              |
 | `ordersPerFreeRestock`     | Filled orders that earn the next free restock (before Fast restock). Whole number `>= 1`                                        |
-| `stock.upgrades`           | Upgrade cards per stock. Whole number `>= 0`                                                                                    |
-| `stock.powerUps`           | Power-up slots per stock. Whole number `>= 0`                                                                                   |
+| `stock.size`               | Slots per stock (Design Doc: 6, shown in 2 rows of 3). Upgrade cards fill every slot power-ups and the life leave. `>= 1`       |
+| `stock.powerUps`           | Power-up slots per stock. Whole number `>= 0`; with the life slot, at most `stock.size`                                         |
 | `stock.life`               | Whether Survival stock has a life slot. Timed never does                                                                        |
 | `tierPrice`                | Base price of an upgrade card at each tier. One entry per tier, whole numbers `>= 1`, never lower than the tier before          |
 | `priceRise.perCopyPct`     | % added to an upgrade's price for each copy of it already owned. Whole number `>= 0`. 0 turns the per-copy rise off             |
@@ -57,7 +57,7 @@ The numbers are placeholders until tuning. Run progress is measured in filled or
 type ShopModeConfig = { ordersPerFreeRestock: number }
 type ShopConfig = {
     modes: Record<"survival" | "timed", ShopModeConfig>
-    stock: { upgrades: number; powerUps: number; life: boolean }
+    stock: { size: number; powerUps: number; life: boolean }
     tierPrice: Record<Tier, number>
     priceRise: { perCopyPct: number; perProgressPct: number; progressOrders: number }
     restock: { price: number; bankCap: number }
@@ -110,8 +110,9 @@ The shop pool: ids eligible from the mode's pool or from `shop`, sorted, with no
 
 Draws a new stock from `state.rng.shop` and returns it with the new state of that stream.
 
-1. **Upgrade cards:** up to `stock.upgrades` cards, drawn as `rollOffer` draws an offer (`rollCards`: two draws per card, a tier first and then an id within it), but from `shopPool` and with the plain tier weights (Lucky stars doesn't apply). No id appears twice.
-2. **Power-ups:** if `allowPowerUps`, up to `stock.powerUps` different ids from the run's `dropTable`, leaving out any power-up whose effect is `grantCoins` (selling coins for coins). Each is one weighted draw over the drop weights of the ids not yet drawn.
+0. **Slots** (`stockSlots(state)`): `powerUps` = `min(stock.powerUps, stockable power-ups)` (0 with power-ups off), `life` = Survival and `stock.life`, and `upgrades` = `stock.size − powerUps − (life ? 1 : 0)`. So the stock is `stock.size` long in both modes: in Timed, and with power-ups off, upgrade cards take the missing slots. Only a shop pool smaller than `upgrades` makes it shorter.
+1. **Upgrade cards:** up to `stockSlots(state).upgrades` cards, drawn as `rollOffer` draws an offer (`rollCards`: two draws per card, a tier first and then an id within it), but from `shopPool` and with the plain tier weights (Lucky stars doesn't apply). No id appears twice.
+2. **Power-ups:** if `allowPowerUps`, `stockSlots(state).powerUps` different ids from the run's `dropTable`, leaving out any power-up whose effect is `grantCoins` (selling coins for coins). Each is one weighted draw over the drop weights of the ids not yet drawn.
 3. **Life:** in Survival with `stock.life`, one `{ kind: "life" }` slot at the end. No draw.
 
 Every item starts with `sold: false`. Draws only from `rng.shop`, so opening, restocking or never using the shop never changes which orders, offers, drops or events come next.
@@ -305,7 +306,7 @@ The first `instant` upgrade: buying it changes an owned copy and is never stored
 
 **Stock**
 
-- `rollStock` gives `stock.upgrades` different upgrade ids from the shop pool, then power-ups, then the life slot in Survival and not in Timed.
+- `rollStock` gives `stock.size` slots: different upgrade ids from the shop pool, then power-ups, then the life slot in Survival. In Timed upgrade cards take the life slot's place, and with power-ups off the power-up slots' (`stockSlots`).
 - Shop-only upgrades are stocked; upgrades from the other mode's pool are not; capped and maxed-out upgrades are not.
 - No power-ups with power-ups off; Coin bag is never stocked.
 - A stocked upgrade that gets capped afterwards stays in its slot, `isMaxed` is true and it can't be bought.

@@ -4,7 +4,9 @@ import type { OrderRules, Tier } from "./types"
 const TICKS_PER_SECOND = 10
 
 //Player
-const START_PLOTS = 4
+const START_PLOTS = 4 // plots a run starts with; more unlock as orders are filled
+const MAX_PLOTS = 15 // the most plots a farm can have (5 rows of PLOT_COLUMNS)
+const PLOT_COLUMNS = 3 // plots per row on the play screen
 
 //Orders
 const ORDER_TIMELIMIT = 60 //in seconds
@@ -32,6 +34,8 @@ export {
     DEFAULT_ORDER_RULES,
     TICKS_PER_SECOND,
     START_PLOTS,
+    MAX_PLOTS,
+    PLOT_COLUMNS,
     ORDER_TICKS,
     ORDER_MIN_AMOUNT,
     ORDER_MAX_AMOUNT,

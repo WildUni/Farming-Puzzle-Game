@@ -117,7 +117,7 @@ Returns a **new** state, or `null` if the move is not allowed. A `null` result m
 - Returns `null` when there is no open offer, or no card on it has `upgradeId`.
 - Untargeted upgrade: returns `null` if `target` is given (other than `null`). Targeted upgrade: returns `null` unless `target` is in `validTargets(upgrades, upgradeId, plots.length, crops)`.
 - Appends `{ id: upgradeId, tier: <the card's tier>, target: target ?? null }` to `upgrades` (a new array) and sets `upgradeOffer` to `null`.
-- If `modifiersFor(upgrades).extraPlots` went up, adds that many empty plots to the end of `plots`, so `plots.length` is always `START_PLOTS + extraPlots`.
+- If `modifiersFor(upgrades).extraPlots` went up, adds empty plots to the end of `plots` through `withPlots`, so `plots.length` is always `plotCountFor(state)`.
 - Nothing else changes. See [upgrades.md](upgrades.md) for the whole offer flow.
 
 **`scareCrows`** `{ type: 'scareCrows', plot }`
@@ -147,7 +147,16 @@ Returns a **new** state, or `null` if the move is not allowed. A `null` result m
 
 ### `withUpgrade(state: GameState, copy: OwnedUpgrade): GameState`
 
-Appends `copy` to `upgrades` (a new array) and adds empty plots if `extraPlots` went up, as `chooseUpgrade` describes. In Survival, if `extraLives` went up (Extra heart), the cap goes up by that much and that many lives are added, filling the new hearts.
+Appends `copy` to `upgrades` (a new array) and adds empty plots if `extraPlots` went up (`withPlots`), as `chooseUpgrade` describes. In Survival, if `extraLives` went up (Extra heart), the cap goes up by that much and that many lives are added, filling the new hearts.
+
+### Plot unlocks: `plotCountFor(state): number`, `ordersToNextPlot(state): number | null`
+
+The farm grows as the player plays (Design Doc: at most 15 plots, in 5 rows of 3, each hidden until it unlocks).
+
+- `plotCountFor(state)` = `min(MAX_PLOTS, START_PLOTS + floor(ordersCompleted / plotUnlockOrders) + extraPlots)`, with the mode's `plotUnlockOrders` from [modes.md](modes.md) and `extraPlots` from `modifiersFor` (Extra plot, clamped by its stat cap). Puzzle unlocks none.
+- Every filled order (`deliver`, Finish one, Finish all, a Giant order: anything that adds to `ordersCompleted`) ends with `withPlots`, which adds empty plots to the end of `plots` until there are `plotCountFor(state)`. It never removes a plot, and adds none when the count is already reached. `withUpgrade` ends with it too.
+- `ordersToNextPlot(state)`: filled orders until the next unlock, `plotUnlockOrders − ordersCompleted mod plotUnlockOrders`; `null` once `plotCountFor` is `MAX_PLOTS`, and in Puzzle.
+- Unlocks use no randomness, so replays are unchanged by them.
 
 ### Shop actions and the shop step
 
@@ -223,6 +232,8 @@ Returns a **new** state. The steps run in this order, each one using the result 
 - Deterministic: the same arguments always give an equal result, so the same seed and the same actions always give the same run.
 
 ## Tests (`main.test.ts`)
+
+- Plot unlocks: a run starts with `START_PLOTS` plots and `ordersToNextPlot` equal to the mode's `plotUnlockOrders`; the fill that reaches `plotUnlockOrders` adds one empty plot at the end (the others unchanged), a fill short of it adds none; Extra plot counts on top; the count never passes `MAX_PLOTS`, where `ordersToNextPlot` is `null` and a fill adds nothing.
 
 **`createGame`**
 
@@ -358,6 +369,8 @@ Returns a **new** state. The steps run in this order, each one using the result 
 `replay`, which rebuilds a run from its seed and action log, lives in `verification.ts` (see [verification.md](verification.md)).
 
 ## Open items
+
+- [ ] Plot unlocks (Design Doc, Nov 2026): one plot per `plotUnlockOrders` filled orders (4 in Survival, 3 in Timed) from `START_PLOTS` up to `MAX_PLOTS`. Placeholders to tune; whole rows of 3 at a time is the other option.
 
 - [ ] Consider renaming to `game.ts` as it grows.
 - [x] Score fills through `orderPoints` in `scoring.ts`, with the level, combo and speed bonuses (see [scoring.md](scoring.md)).

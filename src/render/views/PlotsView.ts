@@ -1,6 +1,8 @@
-// The plot grid in the middle of the play screen: a garden bed per plot, its crop drawn at its
-// growth stage (seed mound, sprout, growing, ready), a sparkle ring around a ready crop and a
-// growth bar under a growing one. Reports clicks by plot index.
+// The plot grid in the middle of the play screen: up to 15 plots, PLOT_COLUMNS (3) a row,
+// centred (UI plan, section 6). Only unlocked plots are drawn, so a new run shows its first rows
+// and the grid grows (and its beds shrink to fit) as plots unlock. Each plot is a garden bed with
+// its crop drawn at its growth stage (seed mound, sprout, growing, ready), a sparkle ring around
+// a ready crop and a growth bar under a growing one. Reports clicks by plot index.
 // Event and upgrade markers come from plotOverlays: frost and drought cover the bed (under its
 // crop), crows,
 // worms and birds sit on it as critters, and the rest show as small badges along its top. The
@@ -10,14 +12,16 @@
 import { GameObjects, Scene } from "phaser"
 import type { GameState, Plot } from "../../sim/types"
 import { progress } from "../../sim/plot"
+import { PLOT_COLUMNS } from "../../sim/game_constants"
 import { isFogged, plotOverlays } from "../format"
 import type { PlotOverlay } from "../format"
 import { ART, light } from "../theme"
 import { Slice, cropStage, eventIcon, fitIcon } from "../art"
 import { PLAY } from "./layout"
 
-const COL_GAP = 14
-const MAX_CELL_W = 204
+const COL_GAP = 18
+const MAX_CELL_W = 172
+const ROW_ROOM = 40 // under each bed: its growth bar, and room for the next row's crops
 const SOIL_ASPECT = 176 / 256
 const BAR_H = 14
 const BADGE = 30
@@ -67,6 +71,7 @@ export class PlotsView {
     private onClick: (plot: number) => void
     private squares: Square[] = []
     private cellW = MAX_CELL_W
+    private builtFor = "" // the plot count and top the grid was laid out for
     private frame = 0
 
     constructor(scene: Scene, onClick: (plot: number) => void) {
@@ -86,9 +91,19 @@ export class PlotsView {
     }
 
     // `selected` is a plot to outline, or null. `targets` lists the plots a power-up can be
-    // used on while the player is choosing one (the rest are dimmed), else null.
-    update(state: GameState, selected: number | null, targets: number[] | null = null): void {
-        if (this.squares.length !== state.plots.length) this.build(state.plots.length)
+    // used on while the player is choosing one (the rest are dimmed), else null. `top` is where
+    // the grid may start: below the order tickets, which reach lower during a rush wave.
+    update(
+        state: GameState,
+        selected: number | null,
+        targets: number[] | null = null,
+        top: number = PLAY.plotsTop
+    ): void {
+        const key = `${state.plots.length}:${Math.round(top)}`
+        if (key !== this.builtFor) {
+            this.builtFor = key
+            this.build(state.plots.length, top)
+        }
 
         const overlays = plotOverlays(state)
         const fog = isFogged(state)
@@ -220,28 +235,32 @@ export class PlotsView {
         })
     }
 
-    // Lays out `count` plots in a near-square grid between the side tabs. Rebuilt whenever the
-    // plot count changes.
-    private build(count: number): void {
+    // Lays out `count` plots in rows of PLOT_COLUMNS, from `top` down to PLAY.plotsBottom, with
+    // the beds as big as the rows allow. A last row that isn't full is centred. Rebuilt whenever
+    // the plot count or the top changes.
+    private build(count: number, top: number): void {
         this.squares.forEach((s) => s.root.destroy())
 
-        const cols = Math.ceil(Math.sqrt(count))
-        const rows = Math.ceil(count / cols)
+        const cols = PLOT_COLUMNS
+        const rows = Math.max(1, Math.ceil(count / cols))
         const room = PLAY.width - 2 * PLAY.sideTabW
-        this.cellW = Math.min(MAX_CELL_W, (room - (cols - 1) * COL_GAP) / cols)
+        const top0 = Math.max(PLAY.plotsTop, top)
+        const height = PLAY.plotsBottom - top0
+        const byWidth = (room - (cols - 1) * COL_GAP) / cols
+        const byHeight = (height / rows - ROW_ROOM) / SOIL_ASPECT
+        this.cellW = Math.max(60, Math.min(MAX_CELL_W, byWidth, byHeight))
         const w = this.cellW
         const soilH = w * SOIL_ASPECT
-        const height = PLAY.plotsBottom - PLAY.plotsTop
-        const pitchY = Math.min(soilH + 40, height / rows)
+        const pitchY = soilH + ROW_ROOM
         const pitchX = w + COL_GAP
-        const x0 = PLAY.width / 2 - ((cols - 1) * pitchX) / 2
         // Centred in the board area, a little low so the top row's crops have room.
-        const y0 = PLAY.plotsTop + (height - (rows - 1) * pitchY) / 2 + 14
+        const y0 = top0 + (height - (rows - 1) * pitchY) / 2 + 10
         const s = w / 256
 
         this.squares = Array.from({ length: count }, (_, i) => {
             const row = Math.floor(i / cols)
-            const x = x0 + (i % cols) * pitchX
+            const inRow = Math.min(cols, count - row * cols)
+            const x = PLAY.width / 2 + ((i % cols) - (inRow - 1) / 2) * pitchX
             const y = y0 + row * pitchY
             const soil = this.scene.add.image(0, 0, "plot-soil").setScale(s)
             const glow = this.scene.add.image(0, 4, "fx-ready-glow").setScale(s * 1.12)

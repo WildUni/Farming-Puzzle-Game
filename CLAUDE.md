@@ -38,4 +38,4 @@ The code is split into a pure simulation and a Phaser renderer:
 
 `specs/` holds one spec per `src/sim/` module (plus `ui.md` for screens), describing exports, rules, required tests and open items. Specs are the source of truth for sim behaviour: read the relevant spec before changing a sim module, keep the spec and its tests in sync with the code, and tick off / add "Open items" there. Each `*.test.ts` mirrors the "Tests" section of its spec.
 
-`notes/` holds the design doc, the 7-day build plan (`Build Plan.md`) and the author's `project_diary.md`; useful for intent and scope (e.g. what is deferred past the first release).
+`notes/` holds the design doc (`Design Doc.md`), the UI plan for every screen (`UI Plan.md`), the 7-day build plan (`Build Plan.md`) and the author's `project_diary.md`; useful for intent and scope (e.g. what is deferred past the first release).

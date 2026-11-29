@@ -14,13 +14,10 @@ import { StatsView } from "../views/StatsView"
 import { PlotsView } from "../views/PlotsView"
 import { CropBar } from "../views/CropBar"
 import { PauseView } from "../views/PauseView"
-import { BuyLifeView } from "../views/BuyLifeView"
 import { GameOverView } from "../views/GameOverView"
 import { UpgradePickView } from "../views/UpgradePickView"
 import { PowerUpBar } from "../views/PowerUpBar"
-import { MiracleGrowView } from "../views/MiracleGrowView"
-import { EventBanner } from "../views/EventBanner"
-import { RushBanner } from "../views/RushBanner"
+import { NewsTicker } from "../views/NewsTicker"
 import { DebugPanel } from "../views/DebugPanel"
 import { DrawerView } from "../views/DrawerView"
 import { RaccoonView } from "../views/RaccoonView"
@@ -38,7 +35,8 @@ const GAP = 12
 const SHAKE_MS = 280
 const SHAKE_STRENGTH = 0.012
 
-type GameData = { seed: number; mode: GameMode }
+// `crops`: the crop ids picked on the pre-run sheet (orders only ask for these); all when absent.
+type GameData = { seed: number; mode: GameMode; crops: string[] }
 
 // Owns one run: holds the GameState, advances it on a fixed tick, turns clicks into
 // actions, and hands each new state to the views.
@@ -46,6 +44,7 @@ export class Game extends Scene {
     private crops: CropTable
     private seed: number
     private mode: GameMode
+    private picked: string[] | null // the crops brought, or null for every crop
     private state: GameState
     private shown: GameState | null // the state last drawn, for working out the juice cues
     private log: LogEntry[]
@@ -61,13 +60,10 @@ export class Game extends Scene {
     private plots: PlotsView
     private cropBar: CropBar
     private pause: PauseView
-    private buyLife: BuyLifeView
     private gameOver: GameOverView
     private upgradePick: UpgradePickView
     private powerUpBar: PowerUpBar
-    private miracle: MiracleGrowView
-    private eventBanner: EventBanner
-    private rushBanner: RushBanner
+    private ticker: NewsTicker
     private drawer: DrawerView
     private raccoon: RaccoonView
     private shopButton: ShopButtonView
@@ -84,12 +80,19 @@ export class Game extends Scene {
     init(data: Partial<GameData>) {
         this.seed = data.seed ?? 0
         this.mode = data.mode ?? "survival"
+        this.picked = data.crops ?? null
     }
 
     create() {
         addCover(this, "bg-board")
 
-        this.crops = this.registry.get("crops") as CropTable
+        // Only the crops brought on the pre-run sheet: the crop bar shows them and orders ask
+        // for them alone.
+        const all = this.registry.get("crops") as CropTable
+        const ids = (this.picked ?? Object.keys(all)).filter((id) => id in all)
+        this.crops = Object.fromEntries(
+            (ids.length > 0 ? ids : Object.keys(all)).map((id) => [id, all[id]])
+        )
         this.state = createGame(this.seed, {
             mode: this.mode,
             allowPowerUps: true,
@@ -111,10 +114,6 @@ export class Game extends Scene {
         this.cropBar = new CropBar(this, this.crops, (cropId) => this.onCropPick(cropId))
         this.selectedCrop = this.cropBar.first
         this.stats.update(this.state) // builds the table so its height is known
-        this.buyLife = new BuyLifeView(this, PLAY.sideTop, () => this.act({ type: "buyLife" }))
-        this.miracle = new MiracleGrowView(this, this.buyLife.bottom + GAP, () =>
-            this.toggleMiracle()
-        )
         this.upgradePick = new UpgradePickView(
             this,
             this.crops,
@@ -127,9 +126,12 @@ export class Game extends Scene {
             () => this.act({ type: "rerollOffer" })
         )
         this.powerUpBar = new PowerUpBar(this, (slot) => this.onPowerUpClick(slot))
-        this.eventBanner = new EventBanner(this)
-        this.rushBanner = new RushBanner(this)
-        this.drawer = new DrawerView(this, () => this.toggleFertilizing())
+        this.ticker = new NewsTicker(this)
+        this.drawer = new DrawerView(
+            this,
+            () => this.toggleFertilizing(),
+            () => this.toggleMiracle()
+        )
         this.shopButton = new ShopButtonView(this, () => this.openShop())
         this.raccoon = new RaccoonView(this, () => this.act({ type: "shooRaccoon" }))
         this.pause = new PauseView(this, {
@@ -162,7 +164,9 @@ export class Game extends Scene {
                 this.stopChoosing()
             else this.togglePause()
         })
-        keys.on("keydown-R", () => this.scene.restart({ seed: this.seed, mode: this.mode }))
+        keys.on("keydown-R", () =>
+            this.scene.restart({ seed: this.seed, mode: this.mode, crops: this.picked })
+        )
         keys.on("keydown-L", () => this.printLog())
         keys.on("keydown-BACKTICK", () => this.debugPanel?.toggle())
 
@@ -215,23 +219,20 @@ export class Game extends Scene {
             aiming === "order" ? this.targets() : null
         )
         this.stats.update(this.state)
-        this.plots.update(this.state, null, plotTargets)
+        this.plots.update(this.state, null, plotTargets, this.orders.bottom + GAP)
         // The crop bar and the drawer are off while something covers the board.
         const boardFree =
             !this.paused &&
             this.state.status === "running" &&
             this.state.upgradeOffer === null &&
             !isShopOpen(this.state)
-        this.cropBar.update(this.selectedCrop, boardFree)
-        this.drawer.update(this.state, boardFree, this.fertilizing)
+        this.drawer.update(this.state, boardFree, this.fertilizing, this.miracling)
+        this.cropBar.update(this.selectedCrop, boardFree, !this.drawer.isOpen)
         this.raccoon.update(this.state, boardFree)
         this.shopButton.update(this.state, this.paused)
         this.powerUpBar.update(this.state, this.choosingSlot)
-        this.miracle.update(this.state, this.miracling)
-        this.eventBanner.update(this.state, this.orders.bottom)
-        this.rushBanner.update(this.state, this.orders.bottom)
+        this.ticker.update(this.state)
         this.pause.update(this.paused)
-        this.buyLife.update(this.state)
         this.upgradePick.update(this.state)
         if (this.state.status === "ended" && this.bestLine === null) this.saveScore()
         this.gameOver.update(this.state, this.bestLine ?? "")
@@ -290,7 +291,7 @@ export class Game extends Scene {
     // Restart on the game-over panel and the pause menu: a fresh run on a new random seed.
     private restartNewSeed(): void {
         const seed = Math.floor(Math.random() * (MAX_SEED + 1))
-        this.scene.restart({ seed, mode: this.mode })
+        this.scene.restart({ seed, mode: this.mode, crops: this.picked })
     }
 
     private togglePause(): void {

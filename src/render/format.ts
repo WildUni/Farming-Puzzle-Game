@@ -164,13 +164,45 @@ function modeDescription(mode: GameMode): string {
     return modeButtonText(mode).split("\n")[1]
 }
 
-// Rows on the hub that are shown locked until they exist.
-const LOCKED_HUB_ROWS = ["Puzzle", "Daily Challenge"] as const
+// The pre-run sheet's two lines of rules for a mode.
+function modeRulesText(mode: GameMode): string {
+    switch (mode) {
+        case "survival":
+            return "Fill orders before their timers run out.\nA failed order costs a life; the run ends with the last one."
+        case "timed":
+            return `Score all you can in ${formatClock(MODES.timed.runTicks)}.\nFill orders in a row to build a combo.`
+        case "puzzle":
+            return "Plan first, then play in real time.\nFill the level's orders in time."
+    }
+}
+
+// Rows on the hub that are shown locked until they exist, top to bottom: the Daily Challenge
+// above the playable modes, Puzzle below them.
+const LOCKED_HUB_ROWS = ["Daily Challenge", "Puzzle"] as const
+
+// The pre-run sheet's note under the seed field, and its error when no crop is picked.
+const BOOSTED_NOTE = "Boosted runs go on the Boosted leaderboard"
+const NO_CROPS_TEXT = "Bring at least one crop"
+
+// The Settings pop-up's Reset save data button, its confirm step and what it says after.
+const RESET_SAVE_TEXT = "Reset save data"
+const RESET_CONFIRM_TEXT = "Tap again to reset"
+const RESET_DONE_TEXT = "Save data cleared"
+
+// The loading screen once everything has loaded, and when a file failed to load.
+const TAP_TO_START_TEXT = "Tap to start"
+const LOAD_FAILED_TEXT = "Couldn't load the farm"
+
+// The toast for the hub's trophy button until leaderboards (which need the server) exist.
+const LEADERBOARD_SOON_TEXT = "Leaderboards coming soon"
 
 // The hub's bottom tabs, in order. Only Hub has a page so far.
 const HUB_TABS = ["Hub", "Inventory", "Store", "Profile"] as const
 
 const COMING_SOON_TEXT = "Coming soon"
+
+// The news ticker's line when there is no news, warning, event or rush wave to show.
+const TICKER_IDLE_TEXT = "All quiet on the farm"
 
 // Placeholder in the seed field: a blank seed picks one at random.
 const SEED_PLACEHOLDER = "Seed: random"
@@ -319,7 +351,7 @@ function cropButtonText(crop: Crop): string {
 }
 
 // The sections the Inventory page's toggle switches between.
-const INVENTORY_SECTIONS = ["Crops", "Power-ups"] as const
+const INVENTORY_SECTIONS = ["Crops", "Skins", "Power-ups"] as const
 
 // A crop's id as a title: "carrot" -> "Carrot".
 function cropName(crop: Crop): string {
@@ -331,7 +363,8 @@ function cropStatsText(crop: Crop): string[] {
     return [
         `Grows in ${formatClock(crop.growTicks)}`,
         `Yield ${crop.yield}`,
-        `Value ${crop.value} each`
+        `Value ${crop.value} each`,
+        `Fertilizer: ${crop.fertilizerCost} → 1`
     ]
 }
 
@@ -386,6 +419,8 @@ export { heartsText, buyLifeText, gameOverText, gameOverTitle }
 export { tierName, upgradeDescription, upgradeCardText, targetTitle, targetText }
 export { PLAYABLE_MODES, modeName, modeButtonText, modeBestText, bestScoreText, soundButtonText }
 export { modeDescription, LOCKED_HUB_ROWS, HUB_TABS, COMING_SOON_TEXT, SEED_PLACEHOLDER }
+export { TICKER_IDLE_TEXT, modeRulesText, BOOSTED_NOTE, NO_CROPS_TEXT, LEADERBOARD_SOON_TEXT }
+export { RESET_SAVE_TEXT, RESET_CONFIRM_TEXT, RESET_DONE_TEXT, TAP_TO_START_TEXT, LOAD_FAILED_TEXT }
 
 type HowToPanel = { title: string; body: string }
 
@@ -613,6 +648,17 @@ function makeFertilizerText(crop: Crop, allowed = true): string {
     return `Make fertilizer\nuses ${crop.fertilizerCost} ${crop.id}`
 }
 
+// Label on a crop row's Sell all button on the shop page: everything held and what it pays.
+function sellAllText(state: GameState, crop: Crop, held: number): string {
+    return `Sell all\n+${sellValueFor(state, crop, held)} coins`
+}
+
+// Label on a crop row's Compost button on the shop page: how many of the crop make one
+// fertilizer, or that the Compost upgrade is needed first.
+function compostText(crop: Crop, allowed = true): string {
+    return allowed ? `Compost\n${crop.fertilizerCost} → 1` : "Compost\nneeds upgrade"
+}
+
 // Label on the Fertilize button: how many are held.
 function fertilizeText(state: GameState): string {
     return `Fertilize\n${state.fertilizer} held`
@@ -624,7 +670,7 @@ function rerollText(state: GameState): string {
 }
 
 export { storageText, storageFill, isStorageFull, sellAmount, barnCropText, sellButtonText }
-export { makeFertilizerText, fertilizeText, rerollText }
+export { makeFertilizerText, fertilizeText, rerollText, sellAllText, compostText }
 
 // Label on the Miracle grow button: ready, or the time left on its recharge.
 function miracleGrowText(state: GameState): string {

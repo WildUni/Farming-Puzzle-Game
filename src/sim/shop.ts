@@ -73,6 +73,11 @@ function validateShop(raw: unknown): ShopConfig {
 
     const stock = object(root.stock, "stock")
     if (typeof stock.life !== "boolean") fail("stock.life", "true or false")
+    const size = wholeAtLeast(stock.size, 1, "stock.size")
+    const powerUps = wholeAtLeast(stock.powerUps, 0, "stock.powerUps")
+    if (powerUps + (stock.life ? 1 : 0) > size) {
+        fail("stock.powerUps", "at most stock.size, less the life slot")
+    }
 
     const tierPrice = object(root.tierPrice, "tierPrice")
     for (const k of Object.keys(tierPrice)) {
@@ -95,8 +100,8 @@ function validateShop(raw: unknown): ShopConfig {
     return {
         modes,
         stock: {
-            upgrades: wholeAtLeast(stock.upgrades, 0, "stock.upgrades"),
-            powerUps: wholeAtLeast(stock.powerUps, 0, "stock.powerUps"),
+            size,
+            powerUps,
             life: stock.life
         },
         tierPrice: prices,
@@ -164,24 +169,37 @@ function stockablePowerUps(state: GameState): string[] {
     })
 }
 
+// How many slots of each kind a new stock has: up to stock.powerUps power-ups (no more than the
+// run can stock), the life slot in Survival, and upgrade cards in every slot left of stock.size.
+function stockSlots(
+    state: GameState,
+    config: ShopConfig = SHOP
+): { upgrades: number; powerUps: number; life: boolean } {
+    const powerUps = Math.min(config.stock.powerUps, stockablePowerUps(state).length)
+    const life = state.mode === "survival" && config.stock.life
+    return { upgrades: config.stock.size - powerUps - (life ? 1 : 0), powerUps, life }
+}
+
 // A new stock from rng.shop: upgrade cards (two draws each, plain tier weights), then power-ups
-// (one weighted draw each, no repeats), then the life slot in Survival.
+// (one weighted draw each, no repeats), then the life slot in Survival. stockSlots says how many
+// of each; the shop pool may have fewer upgrades than that, and the stock is then shorter.
 function rollStock(
     state: GameState,
     crops: CropTable,
     config: ShopConfig = SHOP
 ): [ShopItem[], RNGState] {
+    const slots = stockSlots(state, config)
     const [cards, afterCards] = rollCards(
         shopPool(state, crops),
         state.rng.shop,
-        config.stock.upgrades,
+        slots.upgrades,
         plainWeights()
     )
     let rng = afterCards
     const items: ShopItem[] = cards.map((c) => ({ kind: "upgrade", ...c, sold: false }))
 
     let left = stockablePowerUps(state)
-    for (let n = 0; n < config.stock.powerUps && left.length > 0; n++) {
+    for (let n = 0; n < slots.powerUps; n++) {
         const total = left.reduce((sum, id) => sum + POWER_UPS.powerUps[id].weight, 0)
         const [roll, after] = randomInt(rng, 0, total - 1)
         rng = after
@@ -199,7 +217,7 @@ function rollStock(
         left = left.filter((id) => id !== chosen)
     }
 
-    if (state.mode === "survival" && config.stock.life) items.push({ kind: "life", sold: false })
+    if (slots.life) items.push({ kind: "life", sold: false })
     return [items, rng]
 }
 
@@ -451,6 +469,7 @@ export {
     canOpenShop,
     shopPool,
     rollStock,
+    stockSlots,
     interestFor,
     withInterest,
     openShop,

@@ -1,6 +1,6 @@
 # economy.ts
 
-The in-run economy (Day 6): the storage cap, selling crops, fertilizer and paid upgrade rerolls. Coins also buy lives (see [difficulty.md](difficulty.md)) and, from Day 8, shop items. From Day 8b, selling crops and making fertilizer are done in the shop page's Storage section, and the shop stops the clock while it is open; the actions and their rules here don't change (see [shop.md](shop.md) and [ui.md](ui.md)).
+The in-run economy (Day 6): the storage cap, selling crops, fertilizer and paid upgrade rerolls. Coins also buy lives (see [difficulty.md](difficulty.md)) and, from Day 8, shop items. From Day 8b, selling crops and making fertilizer are done in the storage part of the shop page's Shop tab, and the shop stops the clock while it is open; the actions and their rules here don't change (see [shop.md](shop.md) and [ui.md](ui.md)).
 
 The numbers live in three places, so tuning never needs a code change:
 

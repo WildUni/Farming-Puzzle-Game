@@ -13,7 +13,12 @@ const TILE_W = 216
 const TILE_H = 96
 const GAP = 10
 
-type Tile = { bg: Slice; ring: GameObjects.Graphics; parts: GameObjects.GameObject[] }
+type Tile = {
+    bg: Slice
+    ring: GameObjects.Graphics
+    parts: GameObjects.GameObject[]
+    zone: GameObjects.Zone
+}
 
 export class CropBar {
     private ids: string[]
@@ -47,11 +52,11 @@ export class CropBar {
                     .text(x - TILE_W / 2 + 90, y + 18, formatClock(crops[id].growTicks), body(19))
                     .setOrigin(0, 0.5)
             ]
-            scene.add
+            const zone = scene.add
                 .zone(x, y, TILE_W, TILE_H)
                 .setInteractive({ useHandCursor: true })
                 .on("pointerdown", () => this.usable && onSelect(id))
-            return { bg, ring, parts }
+            return { bg, ring, parts, zone }
         })
     }
 
@@ -61,11 +66,15 @@ export class CropBar {
     }
 
     // `selected` is drawn yellow; `usable` is false while the board is covered or the run is over.
-    update(selected: string, usable: boolean): void {
-        this.usable = usable
+    // `shown` is false while the drawer is open over the bar.
+    update(selected: string, usable: boolean, shown = true): void {
+        this.usable = usable && shown
         this.tiles.forEach((t, i) => {
             const on = this.ids[i] === selected
-            t.ring.setVisible(on)
+            t.bg.setVisible(shown)
+            for (const p of t.parts) (p as GameObjects.Image).setVisible(shown)
+            t.zone.input!.enabled = shown
+            t.ring.setVisible(on && shown)
             if (on) t.bg.setTint(0xffe27a)
             else t.bg.clearTint()
             const alpha = usable ? 1 : 0.55

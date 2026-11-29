@@ -5,7 +5,7 @@
 import { Scene } from "phaser"
 import type { GameObjects } from "phaser"
 import { STORE_SECTIONS, STORE_STOCK, STORE_SOON_TEXT } from "../placeholders"
-import type { StoreItem, StoreSection } from "../placeholders"
+import type { StoreCurrency, StoreItem, StoreSection } from "../placeholders"
 import { Slice, addIcon } from "../art"
 import { ART, body, ink } from "../theme"
 import { Button } from "../views/Button"
@@ -21,6 +21,13 @@ const CARD_H = 292
 const PREVIEW_H = 162
 const STRIP_TOP = 816
 const STRIP_H = 118
+
+// The token on a price pill: meta currency, paid coins, or none for a real-money price.
+const CURRENCY_ICONS: Record<StoreCurrency, string | null> = {
+    meta: "ui-icon-meta",
+    paid: "ui-icon-gem",
+    money: null
+}
 
 type MenuData = { mode?: unknown }
 
@@ -44,7 +51,7 @@ export class Store extends Scene {
 
     create() {
         this.add.rectangle(0, 0, W, this.scale.height, ART.page).setOrigin(0)
-        addTopBar(this, null, () => this.menuData)
+        addTopBar(this, () => this.menuData)
 
         const tabW =
             (W - 2 * MARGIN - (STORE_SECTIONS.length - 1) * TAB_GAP) / STORE_SECTIONS.length
@@ -98,11 +105,13 @@ export class Store extends Scene {
                 this.add.text(cx + 14, priceY, "Owned", ink(20)).setOrigin(0.5)
             )
         } else {
-            const seeds = item.currency === "seeds"
+            const icon = CURRENCY_ICONS[item.currency]
             parts.push(new Slice(this, "ui-button-yellow", cx, priceY, 160, 50))
-            if (seeds) parts.push(addIcon(this, "ui-icon-meta", cx - 44, priceY, 32))
+            if (icon !== null) parts.push(addIcon(this, icon, cx - 44, priceY, 32))
             parts.push(
-                this.add.text(seeds ? cx + 12 : cx, priceY, item.price, ink(22)).setOrigin(0.5)
+                this.add
+                    .text(icon === null ? cx : cx + 12, priceY, item.price, ink(22))
+                    .setOrigin(0.5)
             )
             parts.push(
                 this.add

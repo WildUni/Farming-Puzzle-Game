@@ -1,5 +1,11 @@
+// The loading screen (UI plan, section 1): the logo, the bobbing sprout plot, the progress bar
+// with its percent, a tip and the version. Once everything has loaded (and the bar has shown for
+// at least MIN_SHOW_MS) the bar swaps for a pulsing "Tap to start", and a tap anywhere goes to
+// the hub; phone browsers only allow sound after the player touches the page. If a file fails to
+// load, the bar swaps for "Couldn't load the farm" and Retry, which reloads the page.
 import { GameObjects, Scene } from "phaser"
 import { loadArt } from "../art"
+import { LOAD_FAILED_TEXT, TAP_TO_START_TEXT } from "../format"
 
 const VERSION = "v0.1.0"
 const TIP = "Harvest crops to fill orders."
@@ -22,6 +28,8 @@ export class Preloader extends Scene {
     private fillScale = 1
     private fillMax = 0
     private percent!: GameObjects.Text
+    private barParts: GameObjects.GameObject[] = []
+    private failed = false
 
     constructor() {
         super("Preloader")
@@ -31,6 +39,8 @@ export class Preloader extends Scene {
         const { width, height } = this.scale
         this.loaded = 0
         this.done = false
+        this.failed = false
+        this.barParts = []
         this.shownStart = this.time.now
 
         const bg = this.add.image(width / 2, height / 2, "loading-bg")
@@ -72,6 +82,9 @@ export class Preloader extends Scene {
         this.load.on("progress", (progress: number) => {
             this.loaded = progress
         })
+        this.load.on("loaderror", () => {
+            this.failed = true
+        })
     }
 
     preload() {
@@ -91,8 +104,58 @@ export class Preloader extends Scene {
         this.setProgress(shown)
         if (shown >= 1) {
             this.done = true
-            this.time.delayedCall(150, () => this.scene.start("MainMenu"))
+            if (this.failed) this.showFailed()
+            else this.showReady()
         }
+    }
+
+    // Ready: the bar gives way to a pulsing "Tap to start"; a tap anywhere opens the hub. The
+    // run starts on the tap's release, so the same touch can't also press something on the hub.
+    private showReady() {
+        for (const part of this.barParts) (part as GameObjects.Image).setVisible(false)
+        const label = this.add
+            .text(BAR.x, BAR.y, TAP_TO_START_TEXT, {
+                fontFamily: "Arial Black, Arial",
+                fontSize: 44,
+                color: "#fff8e6",
+                stroke: "#4a2a10",
+                strokeThickness: 9
+            })
+            .setOrigin(0.5)
+        this.tweens.add({
+            targets: label,
+            scale: 1.08,
+            duration: 700,
+            yoyo: true,
+            repeat: -1,
+            ease: "Sine.easeInOut"
+        })
+        this.input.once("pointerup", () => this.scene.start("MainMenu"))
+    }
+
+    // Load failed: the message and a Retry button that reloads the page.
+    private showFailed() {
+        for (const part of this.barParts) (part as GameObjects.Image).setVisible(false)
+        this.add
+            .text(BAR.x, BAR.y - 40, LOAD_FAILED_TEXT, {
+                fontFamily: "Arial Black, Arial",
+                fontSize: 34,
+                color: "#fff8e6",
+                stroke: "#4a2a10",
+                strokeThickness: 7
+            })
+            .setOrigin(0.5)
+        const retry = this.add
+            .text(BAR.x, BAR.y + 30, "Retry", {
+                fontFamily: "Arial Black, Arial",
+                fontSize: 34,
+                color: "#3b2410",
+                backgroundColor: "#ffd23f",
+                padding: { x: 28, y: 10 }
+            })
+            .setOrigin(0.5)
+            .setInteractive({ useHandCursor: true })
+        retry.on("pointerup", () => window.location.reload())
     }
 
     private addBar() {
@@ -134,6 +197,7 @@ export class Preloader extends Scene {
                 strokeThickness: 7
             })
             .setOrigin(0.5)
+        this.barParts = [frame, this.fill, this.percent]
     }
 
     private setProgress(progress: number) {

@@ -1,0 +1,268 @@
+// The pre-run sheet (UI plan, section 2): a bottom sheet that slides up over the shaded hub when
+// a playable mode is tapped, instead of starting the run straight away. Top to bottom: the
+// mode's name and rules, the Standard | Boosted switch, crop picks, the power-up slots (Boosted
+// only), the seed field, the Boosted note and Start.
+// - Standard is the only choice for now: Boosted runs bring pre-loaded power-ups, which nothing
+//   sells yet, so tapping Boosted shows "Coming soon" and its slots stay greyed out.
+// - Crop picks: every crop starts picked; tapping one toggles it. Orders only ask for the crops
+//   brought, so at least one must stay picked.
+// - The seed field is a real <input>: blank picks a random seed. A bad seed shows its error
+//   under the field and starts nothing; Enter starts the run like Start does.
+// The shade, the × and Esc close the sheet. See specs/ui.md.
+import { GameObjects, Scene } from "phaser"
+import type { CropTable, GameMode } from "../../sim/types"
+import {
+    BOOSTED_NOTE,
+    COMING_SOON_TEXT,
+    MAX_SEED,
+    NO_CROPS_TEXT,
+    SEED_PLACEHOLDER,
+    cropName,
+    modeName,
+    modeRulesText,
+    parseSeed
+} from "../format"
+import { ART, COLORS, body, ink } from "../theme"
+import { Slice, addIcon, cropIcon } from "../art"
+import { Button } from "./Button"
+
+const W = 720
+const H = 1280
+const DEPTH = 120
+const TOP = 420 // the sheet's top edge
+const POWER_UP_SLOTS = 3 // the wireframe's slot count; see the UI plan's open questions
+
+type StartRun = (mode: GameMode, seed: number, crops: string[]) => void
+
+export class PreRunSheet {
+    private scene: Scene
+    private cropIds: string[]
+    private onStart: StartRun
+    private onToast: (text: string) => void
+    private mode: GameMode = "survival"
+    private picked = new Set<string>()
+
+    private shade: GameObjects.Rectangle
+    private parts: { setVisible(v: boolean): unknown }[] = []
+    private buttons: Button[] = []
+    private title: GameObjects.Text
+    private rules: GameObjects.Text
+    private error: GameObjects.Text
+    private standard: Button
+    private boosted: Button
+    private cropButtons: Button[] = []
+    private field: HTMLInputElement
+    private fieldDom: GameObjects.DOMElement
+    private isOpen = false
+
+    constructor(scene: Scene, crops: CropTable, onStart: StartRun, onToast: (t: string) => void) {
+        this.scene = scene
+        this.cropIds = Object.keys(crops).sort()
+        this.onStart = onStart
+        this.onToast = onToast
+
+        this.shade = scene.add
+            .rectangle(0, 0, W, H, COLORS.shade, 0.45)
+            .setOrigin(0)
+            .setDepth(DEPTH)
+            .setInteractive()
+            .on("pointerdown", () => this.close())
+        const sheet = new Slice(scene, "ui-sheet-top", W / 2, (TOP + H) / 2 + 10, W, H - TOP + 20)
+        sheet.setDepth(DEPTH)
+        const blocker = scene.add
+            .zone(W / 2, (TOP + H) / 2, W, H - TOP)
+            .setDepth(DEPTH)
+            .setInteractive()
+        const close = addIcon(scene, "ui-icon-close", W - 60, TOP + 56, 58)
+            .setDepth(DEPTH + 2)
+            .setInteractive({ useHandCursor: true })
+            .on("pointerdown", () => this.close())
+        this.title = this.text(48, TOP + 56, "", ink(40)).setOrigin(0, 0.5)
+        this.rules = this.text(48, TOP + 126, "", body(19, { lineSpacing: 4 })).setOrigin(0, 0.5)
+        this.parts.push(sheet, blocker, close)
+
+        // Standard | Boosted.
+        const switchY = TOP + 212
+        this.standard = this.button(W / 2 - 120, switchY, 230, 60, "Standard", () => {}, 22)
+        this.boosted = this.button(
+            W / 2 + 120,
+            switchY,
+            230,
+            60,
+            "Boosted",
+            () => this.onToast(COMING_SOON_TEXT),
+            22
+        )
+
+        // Crop picks.
+        const cropsY = TOP + 330
+        this.text(48, cropsY - 54, "Crops to bring", ink(22)).setOrigin(0, 0.5)
+        const step = 206
+        this.cropButtons = this.cropIds.map((id, i) =>
+            this.button(
+                W / 2 + (i - (this.cropIds.length - 1) / 2) * step,
+                cropsY,
+                192,
+                70,
+                cropName(crops[id]),
+                () => this.toggleCrop(id),
+                20,
+                cropIcon(id)
+            )
+        )
+
+        // Power-up slots: greyed out while Standard is the only choice.
+        const slotsY = TOP + 450
+        this.text(48, slotsY, "Power-ups", ink(22)).setOrigin(0, 0.5)
+        this.text(48, slotsY + 30, "Boosted only", body(16)).setOrigin(0, 0.5)
+        for (let i = 0; i < POWER_UP_SLOTS; i++) {
+            const x = 340 + i * 96
+            this.parts.push(
+                addIcon(scene, "ui-slot-empty", x, slotsY + 10, 72)
+                    .setDepth(DEPTH + 1)
+                    .setAlpha(0.45),
+                addIcon(scene, "ui-icon-plus", x, slotsY + 10, 30)
+                    .setDepth(DEPTH + 2)
+                    .setAlpha(0.45)
+            )
+        }
+
+        // Seed field.
+        const seedY = TOP + 568
+        this.text(48, seedY, "Seed", ink(22)).setOrigin(0, 0.5)
+        this.parts.push(
+            new Slice(scene, "ui-pill-parchment", W / 2 + 60, seedY, 400, 58)
+                .setTint(0xf2dcae)
+                .setDepth(DEPTH + 1)
+        )
+        this.field = this.makeSeedField()
+        this.fieldDom = scene.add.dom(W / 2 + 60, seedY, this.field)
+        this.error = this.text(W / 2, seedY + 52, "", body(17, { color: "#c0281e" }))
+        this.error.setOrigin(0.5)
+
+        this.text(W / 2, TOP + 680, BOOSTED_NOTE, body(18)).setOrigin(0.5)
+        this.button(W / 2, TOP + 770, 360, 92, "Start", () => this.start(), 38, undefined, "green")
+
+        scene.input.keyboard?.on("keydown-ESC", () => this.close())
+        this.show(false)
+    }
+
+    get opened(): boolean {
+        return this.isOpen
+    }
+
+    // Opens the sheet for `mode`, with every crop picked and, when given, `seed` in the field
+    // (Play this seed, later).
+    open(mode: GameMode, seed = ""): void {
+        this.mode = mode
+        this.picked = new Set(this.cropIds)
+        this.field.value = seed
+        this.title.setText(modeName(mode))
+        this.rules.setText(modeRulesText(mode))
+        this.error.setText("")
+        this.standard.setSelected(true)
+        this.boosted.setSelected(false).setAlpha(0.6)
+        this.refreshCrops()
+        this.show(true)
+    }
+
+    close(): void {
+        this.show(false)
+    }
+
+    private toggleCrop(id: string): void {
+        if (this.picked.has(id)) this.picked.delete(id)
+        else this.picked.add(id)
+        this.error.setText("")
+        this.refreshCrops()
+    }
+
+    private refreshCrops(): void {
+        this.cropButtons.forEach((b, i) => b.setSelected(this.picked.has(this.cropIds[i])))
+    }
+
+    private start(): void {
+        if (this.picked.size === 0) {
+            this.error.setText(NO_CROPS_TEXT)
+            return
+        }
+        const parsed = parseSeed(this.field.value)
+        if (parsed === null) {
+            this.error.setText(`Seed must be a whole number from 0 to ${MAX_SEED}`)
+            return
+        }
+        const seed = parsed ?? Math.floor(Math.random() * (MAX_SEED + 1))
+        const crops = this.cropIds.filter((id) => this.picked.has(id))
+        this.show(false)
+        this.onStart(this.mode, seed, crops)
+    }
+
+    private show(visible: boolean): void {
+        this.isOpen = visible
+        this.shade.setVisible(visible)
+        this.shade.input!.enabled = visible
+        for (const part of this.parts) part.setVisible(visible)
+        for (const b of this.buttons) b.setVisible(visible)
+        this.fieldDom.setVisible(visible)
+        if (!visible) this.field.blur()
+    }
+
+    // A real <input> so typing, pasting and mobile keyboards work; Enter starts the run.
+    private makeSeedField(): HTMLInputElement {
+        const field = document.createElement("input")
+        field.type = "text"
+        field.inputMode = "numeric"
+        field.placeholder = SEED_PLACEHOLDER
+        field.maxLength = String(MAX_SEED).length
+        field.setAttribute("aria-label", "Seed")
+        Object.assign(field.style, {
+            width: "360px",
+            height: "44px",
+            boxSizing: "border-box",
+            padding: "0 4px",
+            fontSize: "24px",
+            fontFamily: "Arial Black, Arial",
+            border: "none",
+            outline: "none",
+            background: "transparent",
+            color: ART.ink
+        })
+        field.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") this.start()
+        })
+        return field
+    }
+
+    private text(
+        x: number,
+        y: number,
+        text: string,
+        style: Phaser.Types.GameObjects.Text.TextStyle
+    ): GameObjects.Text {
+        const t = this.scene.add.text(x, y, text, style).setDepth(DEPTH + 1)
+        this.parts.push(t)
+        return t
+    }
+
+    private button(
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        label: string,
+        onClick: () => void,
+        fontSize: number,
+        icon?: string,
+        style: "green" | "neutral" = "neutral"
+    ): Button {
+        const b = new Button(this.scene, x, y, w, h, label, onClick, {
+            style,
+            fontSize,
+            icon,
+            iconSize: icon === undefined ? undefined : 48,
+            depth: DEPTH + 1
+        })
+        this.buttons.push(b)
+        return b
+    }
+}

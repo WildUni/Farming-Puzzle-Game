@@ -1,6 +1,6 @@
 # Screens (`src/render/`)
 
-What the player sees for each mode. Phaser code lives in `src/render/scenes` and `src/render/views`. Every piece of text comes from `src/render/format.ts`, which has no Phaser imports so it can be unit tested (`format.test.ts`).
+What the player sees for each mode, after the UI plan (`notes/UI Plan.md`). Phaser code lives in `src/render/scenes` and `src/render/views`. Every piece of text comes from `src/render/format.ts`, which has no Phaser imports so it can be unit tested (`format.test.ts`).
 
 ## Art
 
@@ -14,51 +14,72 @@ Every screen except the loading screen is drawn from the Plot Rush art pack (`sr
 - Colours and text styles (`ART`, `ink`, `body`, `light` in `theme.ts`): dark brown on cream and parchment, cream with a dark outline on wood; selected is yellow, go and growing are green, tools are blue, power-ups purple.
 - `views/Button.ts` is a pill button from the pack: green, yellow, neutral (cream), blue, or red (a tinted neutral), with an optional icon left of the label. Selected switches to yellow; disabled is greyed out.
 
-## Game hub / title screen (MainMenu)
+## Loading screen (Preloader)
 
-The landing page is the game hub, after the wireframe's Hub frame. Top to bottom:
+UI plan, section 1. The logo, the bobbing sprout plot, the progress bar with its percent, a tip and the version.
 
-- **Top bar** (wooden plank, shared by every hub page, `addTopBar` in `views/HubTabBar.ts`): the player's avatar and **name** on the left (tapping it opens the Profile page), and on the right the **seed currency** (golden seed token and `1,250`) and the **gear**. Name, avatar and currency are hard-coded in `render/placeholders.ts` (`PLAYER`) until accounts exist.
-- **Settings pop-up** (the gear): a wooden panel over a shade with the **Sound** toggle (`soundButtonText`: `Sound: on` / `Sound: off`; flips the saved setting and mutes or unmutes the game at once) and, on the hub only, the **seed field** (placeholder `SEED_PLACEHOLDER`, `Seed: random`). The × or a tap on the shade closes it.
-- **Banner:** the farm scene (`hub-banner-bg`) in a wooden frame, a ripe crop in each garden bed and the Plot Rush logo (`logo-emblem` + `logo-title`) over the barn.
-- **Mode cards** (parchment), one per playable mode, in this order: **Survival**, **Timed**. Each shows the mode's icon (`mode-icon-*`), name (`modeName`), description (`modeDescription`), saved high score (`modeBestText`: `Best 465` or `No best yet`, see [saves.md](saves.md)) and its own green **Play** button.
-    - Exactly one mode is selected at a time and has the yellow ring. Tapping a card selects it; it does not start the run.
-    - Survival is selected when the menu opens. Coming back from a run selects the mode that was just played.
-    - A card's **Play** starts that mode; Enter in the seed field starts the selected mode. Either uses the typed seed, or a random one if the field is blank. A bad seed opens the Settings pop-up with the error under the field and starts nothing.
-    - The Game scene receives `{ seed, mode }` and passes `mode` to `createGame`.
-- **Locked rows** (`LOCKED_HUB_ROWS`): **Puzzle** and **Daily Challenge**, greyed out with their mode icon and a padlock plank reading `Coming soon` (`COMING_SOON_TEXT`). Tapping one shows `Coming soon`.
-- A round **?** button (`ui-icon-help`) opens the How to play screen. Coming back keeps the selected mode.
-- **Bottom tabs** (`HUB_TABS`, drawn by `views/HubTabBar.ts`): **Hub**, **Inventory**, **Store**, **Profile**, each a parchment tile with its `ui-tab-*` icon on a wooden bar. The current page's tile is yellow; each other tile opens its page. Every hub page receives the hub's `{ mode }` and hands it on, so the selected mode survives a round trip.
+- **Ready:** once everything has loaded (and the bar has shown for at least 1.2 s) the bar gives way to a pulsing `Tap to start` (`TAP_TO_START_TEXT`). A tap anywhere opens the hub, on the tap's release, so the same touch can't also press something on the hub. Phone browsers only allow sound after a touch.
+- **Load failed:** if any file failed to load, `Couldn't load the farm` (`LOAD_FAILED_TEXT`) and a **Retry** button that reloads the page.
+- The save is read in Boot; an unreadable save starts fresh (see [saves.md](saves.md)).
+
+## Game hub (MainMenu)
+
+UI plan, section 2. Top to bottom:
+
+- **Top bar** (wooden plank, shared by every hub page, `addTopBar` in `views/HubTabBar.ts`): the player's avatar and **name** on the left (tapping it opens the Profile page), and on the right the **meta currency** (golden seed token and `1,250`) and the **gear**. Name, avatar and currency are hard-coded in `render/placeholders.ts` (`PLAYER`) until accounts exist.
+- **Settings pop-up** (the gear, `SettingsView`): a wooden panel over a shade with the **Sound** toggle (`soundButtonText`: `Sound: on` / `Sound: off`; flips the saved setting and mutes or unmutes at once) and **Reset save data** (`RESET_SAVE_TEXT`). Reset asks first: the first tap turns the button red and reads `Tap again to reset`; the second clears the save to `defaultSave()`, shows `Save data cleared` and reopens the page so it shows the cleared save. Closing the pop-up cancels a pending reset. The × or a tap on the shade closes it. (The seed field moved to the pre-run sheet.)
+- **Banner:** the farm scene (`hub-banner-bg`) in a wooden frame, a ripe crop in each garden bed, the Plot Rush logo over the barn, and a **trophy** button in its top-left corner. Leaderboards need the server, so for now the trophy shows the toast `Leaderboards coming soon` (`LEADERBOARD_SOON_TEXT`).
+- **Mode cards**, stacked in the UI plan's order:
+    - **Daily Challenge**, locked: greyed out with its icon and a padlock plank reading `Coming soon` (`COMING_SOON_TEXT`). Tapping it shows `Coming soon`.
+    - **Survival** and **Timed** (parchment cards): the mode's icon (`mode-icon-*`), name (`modeName`), description (`modeDescription`), saved high score (`modeBestText`: `Best 465` or `No best yet`, see [saves.md](saves.md)) and a green **Play** button. Tapping the card or Play opens the pre-run sheet for that mode. The mode played last (Survival when the hub first opens) has the yellow ring.
+    - **Puzzle**, locked like the Daily Challenge.
+    - `LOCKED_HUB_ROWS` lists the locked rows top to bottom: `Daily Challenge`, `Puzzle`.
+- A round **?** button (`ui-icon-help`), beside the Puzzle row, opens the How to play screen.
+- **Bottom tabs** (`HUB_TABS`, drawn by `views/HubTabBar.ts`): **Hub**, **Inventory**, **Store**, **Profile**, each a parchment tile with its `ui-tab-*` icon on a wooden bar. The current page's tile is yellow; each other tile opens its page. Every hub page receives the hub's `{ mode }` and hands it on, so the ring stays on the same mode.
+
+### Pre-run sheet (PreRunSheet)
+
+A bottom sheet over the shaded hub, opened by a playable mode card. Top to bottom:
+
+1. The mode's name and its rules in two lines (`modeRulesText`).
+2. **Standard | Boosted**: Standard is selected. Boosted runs bring pre-loaded power-ups, which nothing sells yet, so Boosted is faded and tapping it shows `Coming soon`.
+3. **Crops to bring:** one button per crop, all picked (yellow) when the sheet opens; tapping one toggles it. Start with none picked shows `Bring at least one crop` (`NO_CROPS_TEXT`) and starts nothing.
+4. **Power-ups** (Boosted only): three empty `+` slots, greyed out.
+5. **Seed:** a real `<input>` (placeholder `SEED_PLACEHOLDER`, `Seed: random`). Blank picks a random seed. A bad seed shows the error under the field and starts nothing. Enter in the field starts the run like Start.
+6. The note `Boosted runs go on the Boosted leaderboard` (`BOOSTED_NOTE`).
+7. **Start** (green): starts the Game scene with `{ seed, mode, crops }`.
+
+The ×, a tap on the shade or Esc closes the sheet. The Game scene builds its crop table from `crops` (every crop when it is missing), so the crop bar shows only the crops brought and orders only ask for them; Restart keeps the same crops.
 
 ## Inventory (Inventory scene)
 
-A hub tab in the hub's style, without the banner. The game keeps no items between runs yet, so for now it is a guide to every crop and power-up.
+UI plan, section 3. A hub tab without the banner: what the player owns between runs. Ownership is hard-coded in `placeholders.ts` until saves track it.
 
-- The shared wooden top bar.
-- A two-way toggle (`INVENTORY_SECTIONS`): **Crops** (shown first) and **Power-ups**. The selected one is yellow.
-- **Crops:** a two-column grid of parchment cards, one per crop in the crop table: the ripe crop on its garden bed (a crop with no field art shows its portrait in a wooden ring), the name (`cropName`: `Carrot`) and three stat lines (`cropStatsText`: `Grows in 0:15`, `Yield 2`, `Value 8 each`).
-- **Power-ups:** a two-column grid, one card per power-up: its badge (`powerup-*`), the name and what it does (`powerUpButtonText` with no upgrades owned).
+- The shared wooden top bar, then three tabs (`INVENTORY_SECTIONS`): **Crops** (shown first), **Skins**, **Power-ups**. The open one is yellow.
+- **Crops:** a two-column grid of parchment cards. Unlocked crops (the crop table) first: the ripe crop on its garden bed (a crop with no field art shows its portrait in a wooden ring), the name (`cropName`), four stat lines (`cropStatsText`: `Grows in 0:15`, `Yield 2`, `Value 8 each`, `Fertilizer: 2 → 1`) and its tradeoff line (`CROP_TRADEOFFS`). Then the locked crops (`LOCKED_CROPS`, Wheat for now) as dark silhouettes with a padlock, their tradeoff line and an `Unlock for 500 points` button, which shows `Coming soon`.
+- **Skins:** one row per crop (`SKINS`), each skin card showing the skin on three growth stages, its name and its state: **Equipped** (a check), **Owned** (an Equip button, `Coming soon` for now) or **Not owned** (a padlock and where to get it: a store price or `From mystery boxes`). Under the rows, **Get more in the store** opens the Store page.
+- **Power-ups:** while none are owned, the line `Power-ups drop from harvests during a run`; then the list split into **Lasting** (power-ups with a duration) and **Instant**, a row each: badge, name, what it does (`powerUpButtonText` with no upgrades owned) and the count owned (`x0`, `OWNED_POWER_UPS`).
 - The bottom tab bar with Inventory selected. It receives the hub's `{ mode }` and hands it back when going to Hub, so the selected mode stays selected.
 
 ## Store (Store scene)
 
-A hub tab after the wireframe's Store frame. Nothing can be bought yet: the stock is hard-coded (`STORE_STOCK` in `placeholders.ts`) and tapping an item shows `Purchases coming soon` (`STORE_SOON_TEXT`).
+UI plan, section 5. A hub tab after the wireframe's Store frame. Nothing can be bought yet: the stock is hard-coded (`STORE_STOCK` in `placeholders.ts`) and tapping an item shows `Purchases coming soon` (`STORE_SOON_TEXT`).
 
 - The shared top bar, then a row of section tabs (`STORE_SECTIONS`): **Featured** (shown first), **Skins**, **Crops**, **Power-ups**, **Coins**. The open one is yellow.
-- A two-column grid of parchment item cards: the item's picture on a cream inset (skins, bundles, packs, crops, power-ups), its name, and a yellow price pill (the seed token and the price, or a money price such as `$1.99` with no token). An owned item (the crops already in the game) shows `Owned` with a check instead and takes no tap.
+- A two-column grid of parchment item cards: the item's picture on a cream inset (skins, bundles, packs, crops, power-ups), its name, and a yellow price pill: the meta currency's seed token, the paid-coin gem, or a money price such as `$1.99` with no token. An owned item (the crops already in the game) shows `Owned` with a check instead and takes no tap.
 - Under the grid, a wooden strip: **Mystery boxes**, `Never sold · Earn them by finishing runs`.
 - The bottom tab bar with Store selected.
 
 ## Profile (Profile scene)
 
-A hub tab after the wireframe's Profile frame. Everything but each mode's best score (from the save) is hard-coded in `placeholders.ts` until runs are recorded.
+UI plan, section 4. A hub tab after the wireframe's Profile frame. Everything but each mode's best score (from the save) is hard-coded in `placeholders.ts` until runs are recorded.
 
 - The shared top bar (its name pill doesn't open Profile again).
 - A header card: the avatar in a wooden ring, the name with `(tap to edit)` (tapping shows `Name editing coming soon`), and `profileSummary`: `128 runs played`, `Almanac: 41 / 90 discovered`.
 - Three section tabs (`PROFILE_SECTIONS`): **Stats** (shown first), **Run history**, **Almanac**.
 - **Stats:** a card per playable mode with its icon and name and six stats with icons: Best score (the saved best, or `None yet`), Runs played, Orders filled / failed, Longest run (Survival) or Best combo (Timed), Most-used crop and Favorite upgrade (`MODE_STATS`). Under them: `Leaderboard rank comes once the server exists` (`LEADERBOARD_NOTE`).
-- **Run history:** a row per recent run (`RUN_HISTORY`): the mode's icon and name, a detail line, the score and when.
-- **Almanac:** a card per group (`ALMANAC`: Crops, Power-ups, Events, Upgrades) with its count (`3 / 4`) and every entry's icon; unseen entries are dark silhouettes.
+- **Run history:** a mode filter (`HISTORY_FILTERS`: **All**, **Survival**, **Timed**; All first), then a row per run, newest first (`filterRuns(RUN_HISTORY, filter)`): the mode's icon, the score, the length and orders filled (`runDetailText`: `4:12 · 31 orders`), when, and a yellow `New best` tag on a run that set one. Run detail and Play this seed come later.
+- **Almanac:** a card per group (`ALMANAC`: Power-ups, Events, Upgrades) with its count (`5 / 7`) and every entry's icon; unseen entries are dark silhouettes.
 - The bottom tab bar with Profile selected.
 
 ### `formatCount(n)`, `profileSummary(player)` (`placeholders.ts`)
@@ -75,7 +96,15 @@ The second line of `modeButtonText(mode)`: `Last as long as you can`, `Best scor
 
 ### `LOCKED_HUB_ROWS`, `HUB_TABS`, `COMING_SOON_TEXT`, `SEED_PLACEHOLDER`
 
-`["Puzzle", "Daily Challenge"]`, `["Hub", "Inventory", "Store", "Profile"]`, `"Coming soon"`, `"Seed: random"`.
+`["Daily Challenge", "Puzzle"]`, `["Hub", "Inventory", "Store", "Profile"]`, `"Coming soon"`, `"Seed: random"`.
+
+### `modeRulesText(mode): string`
+
+Two lines for the pre-run sheet. Survival: filling orders before their timers run out, and a failed order costing a life. Timed: scoring in the run's length (`formatClock(MODES.timed.runTicks)`) and building a combo. Puzzle: planning first.
+
+### `CROP_TRADEOFFS`, `LOCKED_CROPS`, `SKINS`, `OWNED_POWER_UPS`, `HISTORY_FILTERS`, `filterRuns`, `runDetailText` (`placeholders.ts`)
+
+Inventory and Profile stand-ins (see above). `filterRuns(runs, "All")` is the whole list; any other filter keeps that mode's runs, in order.
 
 ### `modeBestText(best): string`
 
@@ -116,21 +145,23 @@ Four panels, one at a time, from `HOW_TO_PANELS` (`{ title, body }[]`, in `forma
 
 ## Play screen layout
 
-After the wireframe's play screen (`views/layout.ts` holds the positions), top to bottom, over the grass (`bg-board`):
+UI plan, section 6 (`views/layout.ts` holds the positions), top to bottom, over the grass (`bg-board`):
 
-- **HUD** (wooden bar, `StatsView`): lives as hearts (Survival) or the time left (Timed), the Score pill and the Coins pill, and the pause button; a second row of small icon chips with the rest of `statRows`.
+- **Header**, one wooden row (`StatsView`): lives as hearts (Survival) or the time left (Timed), orders completed, the Score pill, the Coins pill, and the pause button.
+- **News ticker** (`NewsTicker`) under the header.
 - **Order tickets** (`OrdersView`) in a row.
-- The **event / rush banner** (newsprint strip).
-- The **plot grid**, between the **power-up tab** on the left edge and the **Buy life / Miracle grow tab** on the right edge.
-- The **effects line**, the **crop bar**, the **drawer** sheet.
-- The **bottom bar** (wooden): the **Storage** pill, the **Drawer** button and the **Shop** button.
+- The **plot grid** (`PlotsView`): up to 15 plots (`MAX_PLOTS`), 3 a row (`PLOT_COLUMNS`), centred, with the **power-up tab** on the left edge. Only unlocked plots are drawn (see `plotCountFor` in [main.md](main.md)), so a run starts with its first rows and the grid grows as plots unlock; the beds are as big as the rows allow, and shrink as rows are added. A last row that isn't full is centred. The grid starts below the order tickets, lower while a rush wave stacks them in two rows.
+- The **effects line** and the **crop bar**.
+- The **bottom bar** (wooden): the **Storage** pill (count and limit), the **Drawer** button and the **Shop** button. The drawer opens over the crop bar.
+
+There is no right-hand tab any more: lives are bought in the shop's life slot, and Miracle grow moved into the drawer.
 
 ## Pause menu (PauseView)
 
 - The **pause** button (right end of the HUD) or P / Esc pauses. The board is shaded and swallows clicks, as before, and the clock stops.
 - On a wooden `Paused` panel, three buttons, top to bottom:
     - **Resume:** unpauses (the same as the corner button, which reads `Resume` while paused).
-    - **Restart:** a new run of the same mode on a new random seed, the same as the end-of-run Restart.
+    - **Restart:** a new run of the same mode and crops on a new random seed, the same as the end-of-run Restart.
     - **Quit:** back to the title screen with this mode selected. The run is dropped and its score is not saved, since it never ended.
 - The buttons only show, and only take clicks, while paused.
 
@@ -157,9 +188,9 @@ Timer pulse (`lowTimePulse(state)`): in Timed, during the last `LOW_TIME_SECONDS
 - A cue is only worked out between two states of the same run; a restart starts with no cues.
 - Nothing is shown for a `harvest` on a plot that no longer exists (the plot count changed).
 
-## Heads-up display (StatsView)
+## Header (StatsView)
 
-The HUD is drawn from `statRows`. Its first row shows Lives as heart icons (`ui-icon-heart` / `ui-icon-heart-empty` up to `maxLivesFor`; past 6, one heart and `x5`) in Survival, or `Time left` with a stopwatch in Timed, then Score (star) and Coins (coin). Every other row except Mode is a chip on the second row: an icon (`ui-icon-time`, `stat-icon-upgrade` for Level, `stat-icon-combo`, `ui-icon-check` for Filled, `ui-icon-close` for Failed, the crop's icon for each crop) and its value. Mode is not drawn; the screen itself shows which mode is on.
+The header is one row drawn from `statRows`: Lives as heart icons (`ui-icon-heart` / `ui-icon-heart-empty` up to `maxLivesFor`; past 6, one heart and `x5`) in Survival, or `Time left` with a stopwatch in Timed; then orders completed (`Filled`, with a check), Score (star) and Coins (coin); the pause button sits at its right end. In Timed the combo (`comboText`) sits on a small chip at the right end of the news ticker row. The other rows (Mode, Survival's count-up Time and Level, Failed, the crops held) are not drawn: the screen itself shows the mode, and the crops held show on the order tickets and in the shop's storage.
 
 `statRows(state, crops)` gives the rows, in order. The two modes show different stats:
 
@@ -177,7 +208,7 @@ The HUD is drawn from `statRows`. Its first row shows Lives as heart icons (`ui-
 | Crops  | one row per crop, sorted                                   | one row per crop, sorted                          |
 
 - Timed has no lives or levels (see [main.md](main.md)), so those rows are left out instead of showing zeros. It shows coins, since orders and selling earn them and rerolls spend them.
-- The **Buy life** button only shows in Survival. At the lives cap it reads `Lives full` and is disabled.
+- Lives are bought from the shop page's life slot (Survival only).
 
 ## Upgrade pick (UpgradePickView)
 
@@ -210,26 +241,17 @@ A row of wooden crop tiles on the play screen, always visible while the run is o
 - While a plot is being chosen for a power-up, fertilizer or Miracle grow, a plot click does that instead of planting.
 - The selected crop is screen state kept by the Game scene, never part of `GameState`, so it is not logged.
 
-## Drawer (BarnView becomes the drawer)
+## Drawer (DrawerView)
 
-> Day 8b: the barn's selling and fertilizer-making move to the shop page's Storage section.
-
-A parchment sheet above the bottom bar that never pauses the clock. It starts open; the blue **Drawer** button in the bottom bar folds it away and opens it again (the button is yellow while it is open).
+A parchment sheet that opens over the crop bar, above the bottom bar, and never pauses the clock. It starts closed; the blue **Drawer** button in the bottom bar opens it and folds it away again (the button is yellow while it is open). The crop bar is hidden, and takes no clicks, while the drawer is open. It holds the actions that need the board:
 
 - **Storage pill** in the bottom bar, always shown: a crate, `Storage`, the count from `storageText` (`12 / 25`) and a small bar filled by `storageFill`. It turns red and the count adds `FULL` when `isStorageFull`.
 - **Fertilize** (`fertilizeText`: how many are held) starts choosing a plot: the plots in `fertilizerTargets` are outlined and the rest dimmed, as for a plot power-up, and the button says `Cancel`. Clicking a highlighted plot sends `useFertilizer`; clicking anything else, Esc, or starting a power-up cancels. Disabled with no fertilizer or nothing to fertilize.
+- **Miracle grow**, beside Fertilize once the upgrade is owned (Fertilize is centred otherwise): `miracleGrowText` on one line, `Miracle grow · ready` or the time left on the recharge (`formatClock(miracleReadyAt − tick)`). Enabled when `miracleTargets` is not empty. Clicking starts choosing a plot: the plots in `miracleTargets` are outlined and the rest dimmed, and the button says `Cancel`. Clicking a highlighted plot sends `useMiracleGrow { plot }`; clicking the button again, anything else, Esc, starting a power-up or fertilizer cancels. Choosing ends when no plot is a target any more, and when the game pauses, ends or opens an upgrade offer.
 - A fertilized crop shows a fertilizer badge along the top of its plot (`plotOverlays`).
 - A plot Lucky clover marked shows a clover badge until its next harvest (`plotOverlays`).
 - During a Drought, a growing crop it holds sits on cracked soil (`overlay-drought`), and one a tap is keeping watered shows a rain badge (`plotOverlays`). A crop Birds planted has a bird hopping on it while it grows.
-- The drawer is off while paused, while an upgrade offer or the shop page is open, and after the run ends.
-
-## Miracle grow (MiracleGrowView)
-
-A button on the right-hand tab under Buy life, shown only once Miracle grow is owned (both modes): the Miracle grow picture with the text under it (yellow ring while choosing).
-
-- Shows `miracleGrowText`: `Miracle grow` then `ready`, or the time left on the recharge (`formatClock(miracleReadyAt − tick)`).
-- Enabled when `miracleTargets` is not empty. Clicking starts choosing a plot: the plots in `miracleTargets` are outlined and the rest dimmed, as for fertilizer, and the button says `Cancel`. Clicking a highlighted plot sends `useMiracleGrow { plot }`; clicking the button again, anything else, Esc, starting a power-up or fertilizer cancels.
-- Choosing ends when no plot is a target any more, and when the game pauses, ends or opens an upgrade offer.
+- The drawer's buttons are off while paused, while an upgrade offer or the shop page is open, and after the run ends.
 
 ## Power-ups (PowerUpBar)
 
@@ -247,15 +269,17 @@ A tab on the left edge of the board with one round slot per power-up slot, in bo
 
 The line under the board lists each lasting effect **started by a power-up** with `endsAt > tick` and the seconds left (`activeEffectText`), e.g. `Order freeze 7s`. Seconds left are `ceil((endsAt − tick) / TICKS_PER_SECOND)`, so it never shows `0s` while the effect still has ticks to run. An effect on its `endsAt` tick has done its last tick and is not listed. While an Order freeze is active, order countdown bars are drawn in a frozen colour. Event effects are shown by the event banner instead, so they are not listed twice. The one exception is Scarecrow, whose guard outlasts its event: while `tick < scarecrowUntil` the line ends with `Scarecrow 45s` (`scarecrowText`). The line shows whenever it has something to list, even with power-ups off.
 
-## Events (EventBanner)
+## News ticker (NewsTicker)
 
-A newsprint strip (`ui-news-banner`) above the plots with the event's icon (`event-*`), shown while `state.event` is not `null`. Hidden when `allowEvents` is off. It never blocks clicks, and moves down to stay clear of the order tickets.
+A newsprint strip (`ui-news-banner`) right under the header, always shown, that never takes clicks and never stops play. In Timed it stops short of the combo chip at the row's right end.
 
-- **News** (`tick < warnAt`, events with `news` only): the banner is the news ticker: plain newsprint with a rolled-up paper and `NEWS  Cold snap on the way` (`newsText`). `eventBannerText` is `null` then. The rush banner stacks above it as it does above an event banner.
-- **Warning** (`warnAt <= tick < startsAt`): `eventBannerText` gives `Frost in 4s`, with the seconds until `startsAt` rounded up. A plot event adds its plot: `Moles → Plot 2 in 4s`.
+- **Nothing to report:** `All quiet on the farm` (`TICKER_IDLE_TEXT`), faded, with the rolled-up paper.
+- **News** (`tick < warnAt`, events with `news` only, `allowEvents` on): plain newsprint with the rolled-up paper and `NEWS  Cold snap on the way` (`newsText`). `eventBannerText` is `null` then.
+- **Warning** (`warnAt <= tick < startsAt`): `eventBannerText` gives `Frost in 4s`, with the seconds until `startsAt` rounded up, and the event's icon (`event-*`). A plot event adds its plot: `Moles → Plot 2 in 4s`.
 - **Running** (lasting events, `startsAt <= tick < endsAt`): `Frost 6s`, with the seconds until `endsAt` rounded up.
-- Instant events show their warning only; on the tick they start the banner is gone.
-- The banner is green-tinted for good events and red-tinted for bad ones.
+- Instant events show their warning only; on the tick they start the line is gone.
+- The strip is green-tinted for good events and red-tinted for bad ones.
+- **Rush waves** (Timed): `rushBannerText` on orange-tinted newsprint (see Rush waves). With an event line at the same time, both share the strip, the rush first, joined by `·`.
 
 ### Plot overlays
 
@@ -296,16 +320,16 @@ An order a Mix-up changed has `MIXED` after its other tags, before any tip (`Ord
 
 A Giant order has `GIANT x3` (how many orders it merged) before any other tags (`Order #6  GIANT x3 TIP +4`). Its ticket lists one row per crop, so it is taller than the usual one; its row of tickets takes the height of the tallest. A Giant order is the only open order while it is open, so in practice it never pushes others.
 
-## Rush waves (RushBanner, OrdersView)
+## Rush waves (NewsTicker, OrdersView)
 
 Timed only.
 
-- **Banner** (`rushBannerText`), orange-tinted newsprint, in the event banner's spot; while an event banner also shows, it moves up above it. It never takes clicks.
+- **Ticker** (`rushBannerText`), orange-tinted, ahead of any event line.
     - During a wave's warning (`upcomingRushWave`): `Rush wave in 3s`, seconds rounded up.
     - While any rush order is open: `Rush wave! 2 left`.
-    - Hidden otherwise, in Survival and once the run has ended.
+    - Not shown otherwise, in Survival and once the run has ended.
 - **Tickets:** a rush order's ticket is tinted orange and has `RUSH` after its number (`Order #5  RUSH`, or `Order #5  RUSH SMALL`).
-- **Layout:** up to 3 open orders sit in one row of wide tickets. With more, tickets narrow to 4 a row, list their crops two to a line without the `have` count (the HUD chips show what is held), and the rows stack down; the event and rush banners move down to stay clear of them.
+- **Layout:** up to 3 open orders sit in one row of wide tickets. With more, tickets narrow to 4 a row and list their crops two to a line, and the rows stack down; the plot grid starts below them.
 
 ## Sneak peek (OrdersView)
 
@@ -315,23 +339,22 @@ The overlay rules come from `plotOverlays(state)` in `format.ts`, which returns 
 
 ## Shop page (ShopScene)
 
-> Day 8b: replaces the Day 8 `ShopView` that opened by itself on a schedule (see [shop.md](shop.md)).
+> Day 8b: replaces the Day 8 `ShopView` that opened by itself on a schedule (see [shop.md](shop.md)). UI plan, section 6: two tabs instead of three sections.
 
 A Phaser scene launched over the Game scene (`scene.launch`). The Game scene keeps the `GameState`, the tick loop and the action log; it hands the shop page a way to read the state and its `act()` function, so every move made in the shop is checked by the sim and logged.
 
 - **Shop button** (yellow, with a market stall) at the right end of the bottom bar: `Shop`, with the free restocks banked when there are any (`shopButtonText`: `Shop\n2 free`). Clicking it sends `openShop`; the shop page opens and the clock stops. It is disabled while an upgrade offer is open (the pick comes first), while paused, and after the run ends.
-- The page covers the whole screen. At the top, a wooden header: `Shop` with the paused sign, the coins held on a yellow pill, and a round × that closes the page. Then three section buttons, **Shop**, **Storage** and **Your upgrades**, the open one yellow. It opens on **Shop**. A green **Back to farm** button at the bottom (or the ×) sends `closeShop`; the clock resumes. Swiping between sections may come later. (`shopTitleText` is no longer drawn.)
-- **Shop section:**
-    - **Stock cards** (parchment), one per slot (`shopItemText`): a ribbon in the tier's colour for an upgrade, purple for a power-up, red for a life; the item's picture; and the text: an upgrade as on a pick card (name, tier, line, copy count after buying), a power-up's button text, a life with the hearts after buying, or `Lives full`.
-    - Under each card a yellow **Buy** button with a coin and the price (`shopPriceText`: `Buy 18`), disabled when `canBuyAny` is false. A sold card shows `SOLD`; a Maxed card shows `Maxed` on a gold rosette and no button.
+- The page covers the whole screen. At the top, a wooden header: `Shop` with the paused sign, the coins held on a yellow pill, and a round × that closes the page. Then two tab buttons, **Shop** and **Your upgrades**, the open one yellow. It opens on **Shop**. A green **Back to farm** button at the bottom (or the ×) sends `closeShop`; the clock resumes. Swiping between tabs may come later.
+- **Shop tab**, top to bottom:
+    - **Stock cards** (parchment), 6 in 2 rows of 3, in slot order (upgrades, then power-ups, then the life in Survival; see `stockSlots` in [shop.md](shop.md)). Each card (`shopItemText`): a ribbon in the tier's colour for an upgrade, purple for a power-up, red for a life; the item's picture; and the text: an upgrade as on a pick card (name, tier, line, copy count after buying), a power-up's button text, a life with the hearts after buying, or `Lives full`.
+    - Under each card's text a yellow **Buy** button with a coin and the price (`shopPriceText`: `Buy 18`), disabled when `canBuyAny` is false. A sold card shows `SOLD`; a Maxed card is greyed out and shows `Maxed` on a gold rosette and no button.
     - A targeted upgrade, or Promotion, moves to a second step: `Choose a plot`, `Choose a crop` or `Choose an upgrade to promote`, one button per valid target, and **Back**. Plot targets use `targetText`; Promotion targets show the copy's name and its tier now and after (`promotionTargetText`).
-    - **Restock** (`restockText`: `Restock\nfree (2 left)` or `Restock\n10 coins`), disabled when `canRestock` is false, and the progress to the next free restock (`freeRestockText`: `Next free restock in 3 orders`, or `Free restocks full`).
-- **Storage section** (moved from the barn): the storage bar; one button per crop with how many are held (`barnCropText`), clicking one selects it; **−** and **+** buttons with the amount between them (`sellAmount` keeps it from 1 to the amount held); **Sell** (`sellButtonText`) and **Sell all**; **Make fertilizer** (`makeFertilizerText`). The barn's HTML amount box is replaced by the Phaser buttons.
-- **Your upgrades section:** every owned copy (`ownedUpgradeText`: name, tier, and its plot or crop; a fake copy adds `FAKE`), each with **Sell** and its refund, or the reason it can't be sold (`sellRefundText`: `Sell +15`, `Can't sell`, `Needed by Bigger bumper`, `Barn too full`, or `Fake: 3 orders left` for a fake copy). Past what fits, the list scrolls.
+    - **Restock** (`restockText` on one line: `Restock · free (2 left)` or `Restock · 10 coins`), disabled when `canRestock` is false, and beside it the progress to the next free restock (`freeRestockText`: `Next free restock in 3 orders`, or `Free restocks full`).
+    - **Storage:** the crate, the storage text (`storageText`, plus `FULL`) and bar, and the fertilizer held; then a row per crop: its icon, name and how many are held, **Sell 1** (`sellButtonText` for 1), **Sell all** (`sellAllText`: everything held and what it pays) and **Compost** (`compostText`: `Compost\n2 → 1`, or `Compost\nneeds upgrade` without Compost), which makes one fertilizer. Each is disabled when it can't be done.
+- **Your upgrades tab:** every owned copy, a row each: its picture, a stripe in its tier's colour, `ownedUpgradeText` (name, tier, and its plot or crop; a fake copy adds `FAKE`) over its description at that tier (`upgradeDescription`), and **Sell** with its refund, or the reason it can't be sold (`sellRefundText`: `Sell +15`, `Can't sell`, `Needed by Bigger bumper`, `Barn too full`, or `Fake: 3 orders left` for a fake copy). Past what fits, the list scrolls.
 - **Fake cards** (Fake merchant): with Keen eye, a fake card's text ends with a `FAKE` line (`shopItemText`). Without it, it looks like any other card.
 - Every button sends its action through `act()`, so it is logged.
 - Built as the `Shop` scene (`scenes/Shop.ts`). The Game scene pauses itself (`scene.pause`) while the page is up and resumes on Close, so its keys (P, R, L) wait. Esc closes the page, or goes Back from choosing a target.
-- The Shop button sits at the right end of the bottom bar, after the Drawer button.
 
 ## End of run (GameOverView)
 
@@ -346,7 +369,7 @@ Shown over the board as soon as `status` is `'ended'`: a wooden panel with troph
 - The HUD's `Score` row shows `GameState.score` (the order points) during the run; the end-of-run lines only appear on the summary.
 - Two buttons:
     - **Restart:** a new run of the same mode on a new random seed.
-    - **Menu:** back to the mode select, with the mode just played selected.
+    - **Menu:** back to the hub, with the mode just played selected.
 - The R debug key still restarts the same mode on the same seed.
 
 ## Debug overlay
@@ -402,6 +425,8 @@ Three sections, top to bottom:
 - `raccoonText` gives the text and seconds left, rounding up, while a raccoon works, and `null` before it starts and on its `endsAt`.
 - `modeBestText`, `bestScoreText` (new best, not, debugged) and `soundButtonText`.
 - `HOW_TO_PANELS` has the four panels in order, each with a title and body; `howToPageText` counts from 1.
+- `cropStatsText` lists grow time, yield, order value and the fertilizer rate; `INVENTORY_SECTIONS` is Crops, Skins, Power-ups; `LOCKED_HUB_ROWS` is Daily Challenge then Puzzle.
+- `modeRulesText` gives two lines for each mode, Timed with its run length; `sellAllText` pays for everything held; `compostText` gives the rate, or that the upgrade is needed; the ticker's idle line and the reset button's two steps.
 
 ## Tests (`cues.test.ts`)
 
@@ -412,11 +437,14 @@ Three sections, top to bottom:
 ## Open items
 
 - [ ] Garlic has no field art in the art pack (it grows as a sprout and shows its menu portrait when ready); the pack's launch crops are wheat, carrot and pumpkin. Add `crop-garlic-*` art, or change the crop list.
-- [ ] Not built from the wireframes yet: the pre-run sheet and the leaderboard pop-up. Crop skins can't be equipped yet.
+- [ ] Not built from the UI plan yet: the leaderboard pop-up (the trophy shows a toast; needs the server), the Daily Challenge (locked until its fixed modifiers and shared seed are decided), Boosted runs and pre-loaded power-ups, the crop detail sheet, equipping skins (the farm banner doesn't show equipped skins yet), the run detail and Play this seed, the first-launch how-to-play prompt, the music toggle (the game has no music yet), the store's buying flow, rotating loading tips and the sprout animation, the new-best glow on the hub, and the angled front view for plot art.
+- [ ] Mode cards show the best score only: the longest run (Survival) and best combo (Timed) need saves to record them.
+- [x] UI plan, section 6: one-row header, news ticker under it, up to 15 plots in rows of 3, bottom bar with Storage, Drawer and Shop, and a two-tab shop page with storage under the stock.
+- [x] Pre-run sheet with Standard / Boosted (Boosted not available yet), crop picks, power-up slots and the seed field; Settings has Reset save data.
 - [ ] The Store and Profile pages show hard-coded data (`placeholders.ts`): the player's name, avatar and seed currency, lifetime stats, run history, the almanac and the store stock. Replace them once runs are recorded and accounts exist; purchases and name editing are not built.
 
 - [x] A Giant order that merged several crops overflowed its fixed 100 px card. Cards now grow to fit their text.
-- [ ] Day 8b layout choices made as defaults, to confirm: the first crop starts selected in the crop bar; the drawer starts open and holds the storage bar and Fertilize only (power-ups, Miracle grow and Buy life stay where they are); Buy life stays on the play screen as well as in the shop.
+- [ ] Layout choices made as defaults, to confirm: the first crop starts selected in the crop bar; the drawer starts closed and opens over the crop bar with Fertilize and Miracle grow; lives are bought only from the shop's life slot (the play screen's Buy life tab is gone); Timed's combo sits on a chip at the right of the ticker row.
 
 - [ ] Plot upgrades: pick the plot on the board itself (valid plots highlighted, the rest greyed out) instead of a row of `Plot N` buttons, once a plot upgrade can be offered. Greenhouse is the first (see [events.md](events.md)).
 

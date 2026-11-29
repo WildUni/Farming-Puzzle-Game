@@ -1,13 +1,16 @@
 // The wooden bar along the bottom of the play screen and the drawer above it; neither pauses the
 // clock. The bar holds, left to right: the Storage pill (a crate, `Storage 12 / 25` and a fill
 // bar, red and FULL when full), the Drawer button, and the Shop button (ShopButtonView), split by
-// gold dividers. The Drawer button folds the drawer sheet away and opens it again; open, the
-// sheet holds Fertilize, which starts (or cancels) choosing a plot. Selling crops and making
-// fertilizer live in the shop page's Storage section. See specs/ui.md.
+// gold dividers. The drawer starts closed; the Drawer button opens it over the crop bar and folds
+// it away again. It holds the actions that need the board: Fertilize, and Miracle grow once it is
+// owned, each starting (or cancelling) choosing a plot. Selling crops and making fertilizer live
+// in the storage part of the shop page's Shop tab. See specs/ui.md.
 import { GameObjects, Scene } from "phaser"
 import type { GameState } from "../../sim/types"
 import { fertilizerAllowed, fertilizerTargets } from "../../sim/economy"
-import { fertilizeText, isStorageFull, storageFill, storageText } from "../format"
+import { miracleTargets } from "../../sim/main"
+import { modifiersFor } from "../../sim/upgrades"
+import { fertilizeText, isStorageFull, miracleGrowText, storageFill, storageText } from "../format"
 import { ART, ink } from "../theme"
 import { Bar, Slice, addIcon } from "../art"
 import { Button } from "./Button"
@@ -20,14 +23,17 @@ const DRAWER_X = 410
 const SHOP_X = 612 // ShopButtonView
 const BUTTON_W = 184
 const BUTTON_H = 66
-const SHEET_W = 440
-const FERTILIZE_Y = PLAY.drawerTop + 62
+const SHEET_W = 680
+const TOOL_Y = PLAY.drawerTop + 72
+const TOOL_W = 300
+const TOOL_H = 76
 
 export class DrawerView {
-    private open = true
+    private open = false
     private state: GameState | null = null
     private usable = false
     private fertilizing = false
+    private miracling = false
 
     private pill: Slice
     private label: GameObjects.Text
@@ -36,8 +42,9 @@ export class DrawerView {
     private sheet: Slice
     private drawerButton: Button
     private fertilizeButton: Button
+    private miracleButton: Button
 
-    constructor(scene: Scene, onFertilize: () => void) {
+    constructor(scene: Scene, onFertilize: () => void, onMiracle: () => void) {
         const y = PLAY.barY
         this.sheet = new Slice(
             scene,
@@ -50,14 +57,29 @@ export class DrawerView {
         this.fertilizeButton = new Button(
             scene,
             PLAY.width / 2,
-            FERTILIZE_Y,
-            320,
-            70,
+            TOOL_Y,
+            TOOL_W,
+            TOOL_H,
             "",
             onFertilize,
             {
                 style: "blue",
                 icon: "ui-icon-fertilizer",
+                iconSize: 52,
+                fontSize: 21
+            }
+        )
+        this.miracleButton = new Button(
+            scene,
+            PLAY.width / 2,
+            TOOL_Y,
+            TOOL_W,
+            TOOL_H,
+            "",
+            onMiracle,
+            {
+                style: "blue",
+                icon: "upgrade-miracle-grow",
                 iconSize: 52,
                 fontSize: 21
             }
@@ -105,11 +127,12 @@ export class DrawerView {
     }
 
     // `usable` is false while paused, while an upgrade offer or the shop page is open, and after
-    // the run ends; `fertilizing` while a plot is being chosen.
-    update(state: GameState, usable: boolean, fertilizing: boolean): void {
+    // the run ends; `fertilizing` and `miracling` while a plot is being chosen for one.
+    update(state: GameState, usable: boolean, fertilizing: boolean, miracling: boolean): void {
         this.state = state
         this.usable = usable
         this.fertilizing = fertilizing
+        this.miracling = miracling
         this.refresh()
     }
 
@@ -134,6 +157,16 @@ export class DrawerView {
         this.drawerButton.setSelected(this.open)
         this.sheet.setVisible(this.open)
         this.fertilizeButton.setVisible(this.open)
+        // Miracle grow sits beside Fertilize once it is owned; Fertilize is centred otherwise.
+        const miracle = modifiersFor(state.upgrades).miracleGrow > 0
+        const half = (TOOL_W + 20) / 2
+        this.fertilizeButton.moveTo(PLAY.width / 2 - (miracle ? half : 0), TOOL_Y)
+        this.miracleButton.moveTo(PLAY.width / 2 + half, TOOL_Y)
+        this.miracleButton.setVisible(this.open && miracle)
+        this.miracleButton
+            .setText(this.miracling ? "Cancel" : miracleGrowText(state).replace("\n", " · "))
+            .setSelected(this.miracling)
+            .setEnabled(this.usable && (this.miracling || miracleTargets(state).length > 0))
         const canFertilize = state.fertilizer > 0 && fertilizerTargets(state).length > 0
         this.fertilizeButton
             .setText(this.fertilizing ? "Cancel" : fertilizeText(state).replace("\n", " · "))

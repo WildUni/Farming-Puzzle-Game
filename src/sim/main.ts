@@ -15,6 +15,7 @@ import type {
 import { randomInt, seedRNG, seedStream } from "./mulberry"
 import {
     START_PLOTS,
+    MAX_PLOTS,
     DEFAULT_ORDER_RULES,
     ORDERS_PER_UPGRADE,
     TICKS_PER_SECOND,
@@ -686,7 +687,7 @@ function giantOrder(state: GameState, coinsPct: number, timePct: number): Order 
 // Timed alike, for now): the base pay, Big tips, Gold rush, the order's tip (Generous customer),
 // and Early bird when at least half the order's time is left. deliver and the Finish power-ups
 // use it. In Timed a scored fill then extends the streak (see withCombo). Every fill counts
-// toward the next free shop restock (withFilledOrder).
+// toward the next free shop restock (withFilledOrder) and may unlock a plot (withPlots).
 function completeOrder(state: GameState, order: Order, scored: boolean): GameState {
     const combo = state.mode === "timed" && scored
     const points = scored ? orderPoints(state, order) : 0
@@ -709,7 +710,7 @@ function completeOrder(state: GameState, order: Order, scored: boolean): GameSta
         ordersCompleted: state.ordersCompleted + 1,
         coins: state.mode === "puzzle" ? state.coins : state.coins + pay
     }
-    return withFilledOrder(combo ? withCombo(filled, state) : filled)
+    return withPlots(withFilledOrder(combo ? withCombo(filled, state) : filled))
 }
 
 // One more order in the streak: combo + 1, the window restarts from this tick, best combo kept.
@@ -726,27 +727,43 @@ function withCombo(state: GameState, before: GameState): GameState {
     }
 }
 
-// Adds one owned copy, plus any plots and lives it adds: plots.length always equals
-// START_PLOTS + extraPlots (clamped), so a copy past the cap adds no plot. In Survival, a rise
-// in extraLives (Extra heart) raises the lives cap and fills the new hearts.
+// How many plots the farm has now: START_PLOTS, plus one for every plotUnlockOrders filled
+// orders (Survival and Timed), plus Extra plot's extraPlots (clamped), never more than MAX_PLOTS.
+function plotCountFor(state: GameState): number {
+    const unlockEvery = state.mode === "puzzle" ? 0 : MODES[state.mode].plotUnlockOrders
+    const unlocked = unlockEvery > 0 ? Math.floor(state.ordersCompleted / unlockEvery) : 0
+    const extra = modifiersFor(state.upgrades).extraPlots
+    return Math.min(MAX_PLOTS, START_PLOTS + unlocked + extra)
+}
+
+// Filled orders still needed to unlock the next plot, or null when no more will unlock that way
+// (the farm is full, or Puzzle).
+function ordersToNextPlot(state: GameState): number | null {
+    if (state.mode === "puzzle" || plotCountFor(state) >= MAX_PLOTS) return null
+    const every = MODES[state.mode].plotUnlockOrders
+    return every - (state.ordersCompleted % every)
+}
+
+// Adds empty plots to the end of `plots` until there are plotCountFor(state). Never removes one.
+function withPlots(state: GameState): GameState {
+    const missing = plotCountFor(state) - state.plots.length
+    if (missing <= 0) return state
+    const added = Array.from({ length: missing }, (): Plot => ({ state: "empty" }))
+    return { ...state, plots: [...state.plots, ...added] }
+}
+
+// Adds one owned copy, plus any plots and lives it adds (see withPlots: a copy past the
+// extraPlots cap, or past MAX_PLOTS, adds no plot). In Survival, a rise in extraLives (Extra
+// heart) raises the lives cap and fills the new hearts.
 function withUpgrade(state: GameState, copy: OwnedUpgrade): GameState {
     const before = modifiersFor(state.upgrades).extraLives
     const upgrades = [...state.upgrades, copy]
     const after = modifiersFor(upgrades)
-    const wanted = START_PLOTS + after.extraPlots
-    const added = Array.from({ length: Math.max(0, wanted - state.plots.length) }, (): Plot => ({
-        state: "empty"
-    }))
     const lives =
         state.mode === "survival"
             ? state.lives + Math.max(0, after.extraLives - before)
             : state.lives
-    return {
-        ...state,
-        upgrades,
-        lives,
-        plots: added.length > 0 ? [...state.plots, ...added] : state.plots
-    }
+    return withPlots({ ...state, upgrades, lives })
 }
 
 // Creates one new order: createOrder from `ordersRng` (two draws), then, with Small order, one
@@ -1019,5 +1036,7 @@ export {
     lifePriceFor,
     maxLivesFor,
     withUpgrade,
+    plotCountFor,
+    ordersToNextPlot,
     nextOrderPreview
 }

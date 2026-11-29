@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest"
 import {
+    TICKER_IDLE_TEXT,
+    RESET_SAVE_TEXT,
+    RESET_CONFIRM_TEXT,
+    modeRulesText,
+    sellAllText,
+    compostText,
     HOW_TO_PANELS,
     howToPageText,
     formatClock,
@@ -194,7 +200,7 @@ describe("PLAYABLE_MODES, modeName and modeButtonText", () => {
     })
 
     it("lists the hub's locked rows and tabs in order", () => {
-        expect(LOCKED_HUB_ROWS).toEqual(["Puzzle", "Daily Challenge"])
+        expect(LOCKED_HUB_ROWS).toEqual(["Daily Challenge", "Puzzle"])
         expect(HUB_TABS).toEqual(["Hub", "Inventory", "Store", "Profile"])
     })
 })
@@ -447,12 +453,17 @@ describe("Inventory text", () => {
         expect(cropName(crops.garlic)).toBe("Garlic")
     })
 
-    it("cropStatsText lists grow time, yield and order value", () => {
-        expect(cropStatsText(crops.carrot)).toEqual(["Grows in 0:15", "Yield 2", "Value 8 each"])
+    it("cropStatsText lists grow time, yield, order value and fertilizer rate", () => {
+        expect(cropStatsText(crops.carrot)).toEqual([
+            "Grows in 0:15",
+            "Yield 2",
+            "Value 8 each",
+            `Fertilizer: ${crops.carrot.fertilizerCost} → 1`
+        ])
     })
 
-    it("has two sections", () => {
-        expect(INVENTORY_SECTIONS).toEqual(["Crops", "Power-ups"])
+    it("has three tabs: Crops, Skins and Power-ups", () => {
+        expect(INVENTORY_SECTIONS).toEqual(["Crops", "Skins", "Power-ups"])
     })
 })
 
@@ -1111,5 +1122,28 @@ describe("how to play", () => {
     it("counts pages from 1", () => {
         expect(howToPageText(0)).toBe("1 / 4")
         expect(howToPageText(3)).toBe("4 / 4")
+    })
+})
+
+describe("in-run and hub text from the UI plan", () => {
+    it("modeRulesText gives two lines per mode, Timed with its run length", () => {
+        for (const mode of ["survival", "timed", "puzzle"] as const) {
+            expect(modeRulesText(mode).split("\n")).toHaveLength(2)
+        }
+        expect(modeRulesText("timed")).toContain(formatClock(MODES.timed.runTicks))
+    })
+
+    it("sellAllText pays for everything held; compostText gives the rate or the upgrade", () => {
+        const s = game("survival")
+        expect(sellAllText(s, crops.carrot, 5)).toBe(
+            `Sell all\n+${sellValue(crops.carrot, 5)} coins`
+        )
+        expect(compostText(crops.carrot)).toBe(`Compost\n${crops.carrot.fertilizerCost} → 1`)
+        expect(compostText(crops.carrot, false)).toBe("Compost\nneeds upgrade")
+    })
+
+    it("has the ticker's idle line and the reset button's two steps", () => {
+        expect(TICKER_IDLE_TEXT).toBe("All quiet on the farm")
+        expect(RESET_SAVE_TEXT).not.toBe(RESET_CONFIRM_TEXT)
     })
 })

@@ -238,7 +238,7 @@ type ShopModeConfig = { ordersPerFreeRestock: number }
 
 type ShopConfig = {
     modes: Record<"survival" | "timed", ShopModeConfig>
-    stock: { upgrades: number; powerUps: number; life: boolean }
+    stock: { size: number; powerUps: number; life: boolean } // size: slots per stock; upgrades fill what power-ups and the life slot leave
     tierPrice: Record<Tier, number>
     priceRise: { perCopyPct: number; perProgressPct: number; progressOrders: number }
     restock: { price: number; bankCap: number } // paid price, and most free restocks banked

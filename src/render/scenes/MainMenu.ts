@@ -1,27 +1,25 @@
-// The game hub (title screen): the top bar (the player's name, the seed currency and the
-// settings gear, whose pop-up holds the sound toggle and the seed field), the farm banner with
-// the logo, one card per playable mode, the modes still to come shown locked, a How to play
-// button, and the bottom tab bar. A blank seed picks one at random.
-// See specs/ui.md.
+// The game hub (UI plan, section 2): the top bar (the player's name, the meta currency and the
+// settings gear), the farm banner with the logo and the trophy button, the mode cards stacked
+// top to bottom (Daily Challenge, Survival, Timed, Puzzle; the ones not built yet are locked),
+// a How to play button, and the bottom tab bar. Tapping a playable mode opens the pre-run sheet,
+// which starts the run. See specs/ui.md.
 import { Scene, GameObjects } from "phaser"
-import type { GameMode } from "../../sim/types"
+import type { CropTable, GameMode } from "../../sim/types"
 import {
-    parseSeed,
-    MAX_SEED,
     PLAYABLE_MODES,
     modeName,
     modeDescription,
     modeBestText,
     LOCKED_HUB_ROWS,
     COMING_SOON_TEXT,
-    SEED_PLACEHOLDER
+    LEADERBOARD_SOON_TEXT
 } from "../format"
 import { getSave } from "../saves"
 import { Slice, addIcon } from "../art"
 import { ART, body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { addHubTabBar, addToast, addTopBar } from "../views/HubTabBar"
-import type { SettingsView } from "../views/SettingsView"
+import { PreRunSheet } from "../views/PreRunSheet"
 
 const W = 720
 
@@ -29,18 +27,24 @@ const BANNER_TOP = 104
 const BANNER_W = 684
 const CARD_X = 24
 const CARD_W = W - 2 * CARD_X
-const CARD_H = 218
-const CARD_TOP = [356, 590]
-const LOCKED_TOP = [830, 936]
+const CARD_H = 206
 const LOCKED_W = 560
-const LOCKED_H = 90
+const LOCKED_H = 84
+// Tops of the rows, in the UI plan's order: the Daily Challenge (locked), Survival, Timed, then
+// Puzzle (locked).
+const DAILY_TOP = 364
+const CARD_TOP = [462, 680]
+const PUZZLE_TOP = 900
 
 const MODE_ICONS: Record<GameMode, string> = {
     survival: "mode-icon-survival",
     timed: "mode-icon-timed",
     puzzle: "mode-icon-puzzle"
 }
-const LOCKED_ICONS = ["mode-icon-puzzle", "mode-icon-daily"]
+const LOCKED_ROWS: { label: (typeof LOCKED_HUB_ROWS)[number]; icon: string; top: number }[] = [
+    { label: "Daily Challenge", icon: "mode-icon-daily", top: DAILY_TOP },
+    { label: "Puzzle", icon: "mode-icon-puzzle", top: PUZZLE_TOP }
+]
 
 // Garden beds in the banner art (file pixels), where the crops are drawn.
 const BEDS = [398, 636, 873]
@@ -51,11 +55,10 @@ type MenuData = { mode: GameMode }
 type ModeCard = { mode: GameMode; ring: GameObjects.Graphics }
 
 export class MainMenu extends Scene {
-    private seedField: HTMLInputElement
-    private settings: SettingsView
     private showToast: (text: string) => void
     private mode: GameMode
     private cards: ModeCard[]
+    private sheet: PreRunSheet
 
     constructor() {
         super("MainMenu")
@@ -70,21 +73,26 @@ export class MainMenu extends Scene {
         this.add.rectangle(0, 0, W, this.scale.height, ART.page).setOrigin(0)
 
         this.addBanner()
-        this.seedField = this.makeSeedField()
-        this.settings = addTopBar(this, this.seedField, () => ({ mode: this.mode })).settings
+        addTopBar(this, () => ({ mode: this.mode }))
 
         this.cards = PLAYABLE_MODES.map((mode, i) => this.addModeCard(mode, CARD_TOP[i]))
         this.selectMode(this.mode)
 
-        LOCKED_HUB_ROWS.forEach((label, i) =>
-            this.addLockedRow(label, LOCKED_ICONS[i], LOCKED_TOP[i])
-        )
-        this.addHelpButton(W - 70, (LOCKED_TOP[0] + LOCKED_TOP[1] + LOCKED_H) / 2)
+        for (const row of LOCKED_ROWS) this.addLockedRow(row.label, row.icon, row.top)
+        this.addHelpButton(W - 70, PUZZLE_TOP + LOCKED_H / 2)
         this.showToast = addToast(this)
         addHubTabBar(this, "hub", () => ({ mode: this.mode }))
+
+        this.sheet = new PreRunSheet(
+            this,
+            this.registry.get("crops") as CropTable,
+            (mode, seed, crops) => this.scene.start("Game", { seed, mode, crops }),
+            (text) => this.showToast(text)
+        )
     }
 
-    // The farm scene in a wooden frame, crops growing in its beds and the logo over the barn.
+    // The farm scene in a wooden frame, crops growing in its beds, the logo over the barn and
+    // the trophy button (leaderboards) in its top-left corner.
     private addBanner(): void {
         const s = BANNER_W / this.textures.get("hub-banner-bg").getSourceImage().width
         const h = this.textures.get("hub-banner-bg").getSourceImage().height * s
@@ -114,63 +122,43 @@ export class MainMenu extends Scene {
             repeat: -1,
             ease: "Sine.easeInOut"
         })
+
+        // Leaderboards need the server; until then the trophy says so.
+        const trophy = addIcon(this, "ui-icon-trophy", left + 44, BANNER_TOP + 40, 64)
+        trophy
+            .setInteractive({ useHandCursor: true })
+            .on("pointerdown", () => this.showToast(LEADERBOARD_SOON_TEXT))
+        this.addPress(trophy)
     }
 
-    // The seed field, shown in the Settings pop-up. A real <input> so typing, pasting and mobile
-    // keyboards work as expected; Enter starts the selected mode.
-    private makeSeedField(): HTMLInputElement {
-        const field = document.createElement("input")
-        field.type = "text"
-        field.inputMode = "numeric"
-        field.placeholder = SEED_PLACEHOLDER
-        field.maxLength = String(MAX_SEED).length
-        field.setAttribute("aria-label", "Seed")
-        Object.assign(field.style, {
-            width: "250px",
-            height: "44px",
-            boxSizing: "border-box",
-            padding: "0 4px",
-            fontSize: "24px",
-            fontFamily: "Arial Black, Arial",
-            border: "none",
-            outline: "none",
-            background: "transparent",
-            color: ART.ink
-        })
-        field.addEventListener("keydown", (e) => {
-            if (e.key === "Enter") this.play(this.mode)
-        })
-        return field
-    }
-
-    // One playable mode: icon, name, description, saved best and a Play button.
-    // Tapping the card selects it; Play starts it.
+    // One playable mode: icon, name, description, saved best and a Play button. Tapping the
+    // card or Play selects the mode and opens the pre-run sheet.
     private addModeCard(mode: GameMode, top: number): ModeCard {
         const cy = top + CARD_H / 2
         new Slice(this, "ui-card-parchment", W / 2, cy, CARD_W, CARD_H)
         this.add
             .zone(W / 2, cy, CARD_W, CARD_H)
             .setInteractive({ useHandCursor: true })
-            .on("pointerdown", () => this.selectMode(mode))
-        // The yellow ring shows only while this mode is selected.
+            .on("pointerdown", () => this.openSheet(mode))
+        // The yellow ring shows only on the mode played last (or picked last).
         const ring = this.add
             .graphics()
             .lineStyle(7, ART.yellow, 1)
             .strokeRoundedRect(CARD_X - 2, top - 2, CARD_W + 4, CARD_H + 4, 22)
 
-        addIcon(this, MODE_ICONS[mode], CARD_X + 96, cy, 140)
+        addIcon(this, MODE_ICONS[mode], CARD_X + 96, cy, 136)
         this.add.rectangle(CARD_X + 182, cy, 3, CARD_H - 70, 0x8b5a2b).setAlpha(0.3)
 
         const textX = CARD_X + 204
-        this.add.text(textX, top + 26, modeName(mode), ink(42))
+        this.add.text(textX, top + 24, modeName(mode), ink(42))
         this.add.text(
             textX,
-            top + 86,
+            top + 82,
             modeDescription(mode),
             body(22, { wordWrap: { width: 270 } })
         )
 
-        const bestY = top + CARD_H - 46
+        const bestY = top + CARD_H - 44
         const best = this.add
             .text(textX + 18, bestY, modeBestText(getSave(this).highScores[mode]), ink(21))
             .setOrigin(0, 0.5)
@@ -184,7 +172,7 @@ export class MainMenu extends Scene {
             44
         ).setTint(0xf2dcae)
 
-        new Button(this, CARD_X + CARD_W - 100, cy, 164, 82, "Play", () => this.play(mode), {
+        new Button(this, CARD_X + CARD_W - 100, cy, 164, 82, "Play", () => this.openSheet(mode), {
             style: "green",
             fontSize: 36
         })
@@ -197,7 +185,7 @@ export class MainMenu extends Scene {
         new Slice(this, "ui-card-parchment", CARD_X + LOCKED_W / 2, cy, LOCKED_W, LOCKED_H).setTint(
             0xd9d2c3
         )
-        addIcon(this, icon, CARD_X + 50, cy, 66)
+        addIcon(this, icon, CARD_X + 50, cy, 62)
             .setAlpha(0.6)
             .setTint(0xb8b0a0)
         this.add.text(CARD_X + 96, cy, label, ink(28, { color: "#7a6a58" })).setOrigin(0, 0.5)
@@ -212,7 +200,7 @@ export class MainMenu extends Scene {
 
     // Round "?" button: opens How to play.
     private addHelpButton(x: number, y: number): void {
-        const help = addIcon(this, "ui-icon-help", x, y, 96).setInteractive({ useHandCursor: true })
+        const help = addIcon(this, "ui-icon-help", x, y, 92).setInteractive({ useHandCursor: true })
         help.on("pointerdown", () => this.scene.start("HowTo", { mode: this.mode }))
         this.addPress(help)
     }
@@ -225,21 +213,17 @@ export class MainMenu extends Scene {
         target.on("pointerout", () => target.setScale(scale))
     }
 
-    // The selected mode gets the yellow ring; Enter in the seed field starts it.
+    private openSheet(mode: GameMode): void {
+        if (this.sheet.opened) return
+        this.selectMode(mode)
+        this.sheet.open(mode)
+    }
+
+    // The selected mode gets the yellow ring.
     private selectMode(mode: GameMode): void {
         this.mode = mode
         for (const card of this.cards) {
             card.ring.setVisible(card.mode === mode)
         }
-    }
-
-    private play(mode: GameMode): void {
-        const parsed = parseSeed(this.seedField.value)
-        if (parsed === null) {
-            this.settings.open(`Seed must be a whole number from 0 to ${MAX_SEED}`)
-            return
-        }
-        const seed = parsed ?? Math.floor(Math.random() * (MAX_SEED + 1))
-        this.scene.start("Game", { seed, mode })
     }
 }

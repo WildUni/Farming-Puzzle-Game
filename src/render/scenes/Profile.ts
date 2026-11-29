@@ -15,8 +15,11 @@ import {
     PLAYER,
     PROFILE_SECTIONS,
     RUN_HISTORY,
+    HISTORY_FILTERS,
+    filterRuns,
     formatCount,
-    profileSummary
+    profileSummary,
+    runDetailText
 } from "../placeholders"
 import { Slice, addIcon, cropIcon, upgradeIcon } from "../art"
 import { getSave } from "../saves"
@@ -46,6 +49,8 @@ export class Profile extends Scene {
     private menuData: MenuData
     private sections: Record<Section, GameObjects.Container>
     private tabs: { section: Section; button: Button }[]
+    private filters: Button[] = [] // the Run history tab's mode filter
+    private filter: (typeof HISTORY_FILTERS)[number] = "All"
 
     constructor() {
         super("Profile")
@@ -58,7 +63,7 @@ export class Profile extends Scene {
 
     create() {
         this.add.rectangle(0, 0, W, this.scale.height, ART.page).setOrigin(0)
-        addTopBar(this, null, () => this.menuData)
+        addTopBar(this, () => this.menuData)
         const showToast = addToast(this)
         this.addHeader(() => showToast(NAME_SOON_TEXT))
 
@@ -89,6 +94,7 @@ export class Profile extends Scene {
         for (const [name, container] of Object.entries(this.sections)) {
             container.setVisible(name === section)
         }
+        for (const b of this.filters) b.setVisible(section === "Run history")
         for (const t of this.tabs) t.button.setSelected(t.section === section)
     }
 
@@ -176,25 +182,59 @@ export class Profile extends Scene {
         return container
     }
 
-    // Recent runs, newest first: the mode, a detail line, the score and when.
+    // Past runs, newest first, under a mode filter (All, Survival, Timed). Each row: the mode's
+    // icon, the score, the run's length and orders filled, when, and a New best tag.
     private addHistory(): GameObjects.Container {
         const container = this.add.container(0, 0)
-        const rowH = 86
-        RUN_HISTORY.forEach((run, i) => {
-            const cy = CONTENT_TOP + rowH / 2 + i * (rowH + 8)
-            container.add([
-                new Slice(this, "ui-card-parchment", W / 2, cy, W - 2 * MARGIN, rowH),
-                addIcon(this, MODE_ICONS[run.mode], MARGIN + 46, cy, 58),
-                this.add.text(MARGIN + 90, cy - 15, modeName(run.mode), ink(24)).setOrigin(0, 0.5),
-                this.add.text(MARGIN + 90, cy + 16, run.detail, body(18)).setOrigin(0, 0.5),
-                addIcon(this, "stat-icon-score", W - MARGIN - 160, cy - 14, 30),
-                this.add
-                    .text(W - MARGIN - 22, cy - 14, formatCount(run.score), ink(26))
-                    .setOrigin(1, 0.5),
-                this.add.text(W - MARGIN - 22, cy + 18, run.when, body(16)).setOrigin(1, 0.5)
-            ])
-        })
+        const filterY = CONTENT_TOP + 26
+        const filterW = 180
+        this.filter = "All"
+        this.filters = HISTORY_FILTERS.map(
+            (f, i) =>
+                new Button(
+                    this,
+                    W / 2 + (i - 1) * (filterW + 12),
+                    filterY,
+                    filterW,
+                    50,
+                    f,
+                    () => {
+                        this.filter = f
+                        this.fillHistory(rows)
+                    },
+                    { style: "neutral", fontSize: 20 }
+                )
+        )
+        const rows = this.add.container(0, 0)
+        container.add(rows)
+        this.fillHistory(rows)
         return container
+    }
+
+    private fillHistory(rows: GameObjects.Container): void {
+        rows.removeAll(true)
+        this.filters.forEach((b, i) => b.setSelected(HISTORY_FILTERS[i] === this.filter))
+        const rowH = 80
+        const top = CONTENT_TOP + 64
+        filterRuns(RUN_HISTORY, this.filter).forEach((run, i) => {
+            const cy = top + rowH / 2 + i * (rowH + 8)
+            rows.add([
+                new Slice(this, "ui-card-parchment", W / 2, cy, W - 2 * MARGIN, rowH),
+                addIcon(this, MODE_ICONS[run.mode], MARGIN + 44, cy, 54),
+                addIcon(this, "stat-icon-score", MARGIN + 100, cy - 14, 28),
+                this.add
+                    .text(MARGIN + 122, cy - 14, formatCount(run.score), ink(24))
+                    .setOrigin(0, 0.5),
+                this.add.text(MARGIN + 88, cy + 17, runDetailText(run), body(17)).setOrigin(0, 0.5),
+                this.add.text(W - MARGIN - 22, cy + 17, run.when, body(16)).setOrigin(1, 0.5)
+            ])
+            if (run.newBest) {
+                rows.add([
+                    new Slice(this, "ui-button-yellow", W - MARGIN - 82, cy - 15, 132, 34),
+                    this.add.text(W - MARGIN - 82, cy - 15, "New best", ink(16)).setOrigin(0.5)
+                ])
+            }
+        })
     }
 
     // One card per almanac group: its title and count, then every entry, unseen ones as dark

@@ -409,7 +409,7 @@ Rules:
 
     It appends `{ id, tier: <the card's tier>, target }` to `upgrades` (a new array) and sets `upgradeOffer` to `null`.
 
-5. **Extra plots:** after a pick, `plots.length` must equal `START_PLOTS + modifiersFor(upgrades).extraPlots`. If the pick raised `extraPlots`, that many empty plots are added to the end of `plots`. Because the clamped total is used, a pick past the cap adds no plot.
+5. **Extra plots:** after a pick, `plots.length` must equal `plotCountFor(state)` (`START_PLOTS`, plus plots unlocked by filled orders, plus the clamped `extraPlots`, at most `MAX_PLOTS`; see [main.md](main.md)). If the pick raised `extraPlots`, empty plots are added to the end of `plots`. Because the clamped total is used, a pick past the cap (or past `MAX_PLOTS`) adds no plot.
 
 The random draws for offers come from `rng.upgrades`, separate from `rng.orders`. So the Nth order a run creates is the same whatever the player picks, and later rerolls won't change which orders come next.
 

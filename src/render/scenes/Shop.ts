@@ -1,10 +1,11 @@
 // The shop page: a scene launched over the Game scene while the shop is open (the clock is
 // stopped). Drawn from the art pack: a wooden header with the coins held and a close button,
 // yellow section tabs, parchment stock cards with a ribbon in the item's colour, and a green
-// Back to farm button. The Game scene keeps the GameState, the tick loop and the action log; it hands this
-// page a way to read the state and its act() function, so every move made here is checked by
-// the sim and logged. Three sections: Shop (stock, Restock), Storage (selling crops, making
-// fertilizer) and Your upgrades (selling copies back). See specs/ui.md.
+// Back to farm button. The Game scene keeps the GameState, the tick loop and the action log; it
+// hands this page a way to read the state and its act() function, so every move made here is
+// checked by the sim and logged. Two tabs (UI plan, section 6): Shop (the 6 stock cards in 2 rows
+// of 3, Restock, then storage: selling crops and making fertilizer) and Your upgrades (selling
+// copies back). See specs/ui.md.
 import { GameObjects, Scene } from "phaser"
 import type { Action, CropTable, GameState, UpgradeTarget } from "../../sim/types"
 import {
@@ -19,14 +20,14 @@ import {
 import { fertilizerAllowed } from "../../sim/economy"
 import { UPGRADES } from "../../sim/upgrades"
 import {
-    barnCropText,
+    compostText,
+    cropName,
     freeRestockText,
     isStorageFull,
-    makeFertilizerText,
     ownedUpgradeText,
     promotionTargetText,
     restockText,
-    sellAmount,
+    sellAllText,
     sellButtonText,
     sellRefundText,
     shopItemText,
@@ -34,18 +35,18 @@ import {
     storageFill,
     storageText,
     targetText,
-    targetTitle
+    targetTitle,
+    upgradeDescription
 } from "../format"
 import { ART, COLORS, MARGIN, body, ink, light } from "../theme"
 import { Bar, Slice, addIcon, cropIcon, powerUpIcon, upgradeIcon } from "../art"
 import { Button } from "../views/Button"
 import type { ButtonStyle } from "../views/Button"
 
-type Section = "shop" | "storage" | "upgrades"
+type Section = "shop" | "upgrades"
 
 const SECTIONS: [Section, string][] = [
     ["shop", "Shop"],
-    ["storage", "Storage"],
     ["upgrades", "Your upgrades"]
 ]
 
@@ -60,18 +61,23 @@ type ShopData = {
 const HEADER_H = 104
 const TITLE_Y = 50
 const TABS_Y = 146
-const TAB_W = 216
+const TAB_W = 320
 const TAB_H = 62
-const TOP = 196 // where a section's content starts
-const CLOSE_Y = 1206
+const TOP = 192 // where a tab's content starts
+const CLOSE_Y = 1210
 const BUTTON_W = 220
 const BUTTON_H = 66
-const CARD_W = 214
-const CARD_H = 330
-const SMALL_H = 292 // power-up and life cards
-const CARD_GAP = 14
-const BUY_H = 52
-const ROW_H = 76 // one owned copy in Your upgrades
+const COLS = 3 // stock cards per row
+const CARD_W = 220
+const CARD_H = 262
+const CARD_GAP = 12
+const BUY_H = 46
+const RESTOCK_Y = 786
+const STORAGE_Y = 850 // the storage bar's line
+const CROP_TOP = 890 // the first crop row's top
+const CROP_H = 70
+const CROP_GAP = 8
+const ROW_H = 88 // one owned copy in Your upgrades
 const ROW_GAP = 8
 const LIST_BOTTOM = 1110 // Your upgrades scrolls past this
 
@@ -83,8 +89,6 @@ export class Shop extends Scene {
     private data_!: ShopData
     private section: Section = "shop"
     private choosing: number | null = null // stock slot whose target is being chosen
-    private cropId = "" // crop picked in Storage
-    private amount = 1 // how many to sell in Storage
     private scroll = 0 // first row shown in Your upgrades
     private coins!: GameObjects.Text
     private tabs: Button[] = []
@@ -99,8 +103,6 @@ export class Shop extends Scene {
         this.data_ = data
         this.section = "shop"
         this.choosing = null
-        this.cropId = Object.keys(data.crops).sort()[0]
-        this.amount = 1
         this.scroll = 0
         this.parts = []
         this.built = null
@@ -121,12 +123,12 @@ export class Shop extends Scene {
         const closeIcon = addIcon(this, "ui-icon-close", width - 52, TITLE_Y, 64)
         closeIcon.setInteractive({ useHandCursor: true }).on("pointerdown", () => this.close())
 
-        const step = TAB_W + 10
+        const step = TAB_W + 12
         this.tabs = SECTIONS.map(
             ([section, name], i) =>
                 new Button(
                     this,
-                    width / 2 + (i - 1) * step,
+                    width / 2 + (i - (SECTIONS.length - 1) / 2) * step,
                     TABS_Y,
                     TAB_W,
                     TAB_H,
@@ -199,8 +201,6 @@ export class Shop extends Scene {
         const key = JSON.stringify([
             this.section,
             this.choosing,
-            this.cropId,
-            this.amount,
             this.scroll,
             state.shop,
             state.upgrades,
@@ -217,9 +217,10 @@ export class Shop extends Scene {
         this.parts = []
         if (this.section === "shop") {
             if (this.choosing !== null) this.showTargets(state, this.choosing)
-            else this.showStock(state)
-        } else if (this.section === "storage") {
-            this.showStorage(state)
+            else {
+                this.showStock(state)
+                this.showStorage(state)
+            }
         } else {
             this.showUpgrades(state)
         }
@@ -228,99 +229,97 @@ export class Shop extends Scene {
     // ------------------------------------------------------------------------------------------
     // Shop section
 
+    // The stock cards, COLS to a row in slot order (upgrades, then power-ups, then the life),
+    // then Restock and the progress to the next free restock.
     private showStock(state: GameState): void {
         const { width } = this.scale
         const stock = state.shop.stock ?? []
-        const upgrades = stock.flatMap((it, i) => (it.kind === "upgrade" ? [i] : []))
-        const others = stock.flatMap((it, i) => (it.kind !== "upgrade" ? [i] : []))
-        const row1 = TOP + 20 + CARD_H / 2
-        this.cardRow(state, upgrades, row1, CARD_H)
-        const row2 = row1 + CARD_H / 2 + CARD_GAP + SMALL_H / 2
-        this.cardRow(state, others, row2, SMALL_H)
+        const step = CARD_W + CARD_GAP
+        stock.forEach((_, slot) => {
+            const row = Math.floor(slot / COLS)
+            const inRow = Math.min(COLS, stock.length - row * COLS)
+            const x = width / 2 + ((slot % COLS) - (inRow - 1) / 2) * step
+            const y = TOP + 8 + CARD_H / 2 + row * (CARD_H + CARD_GAP)
+            this.card(state, slot, x, y)
+        })
 
-        const restockY = row2 + SMALL_H / 2 + 66
         this.addButton(
-            width / 2,
-            restockY,
-            320,
-            80,
+            MARGIN + 160,
+            RESTOCK_Y,
+            300,
+            64,
             restockText(state).replace("\n", " · "),
             canRestock(state),
             () => this.act({ type: "restockShop" }),
-            22,
+            20,
             "green",
             "ui-icon-restock"
         )
-        this.addText(width / 2, restockY + 66, freeRestockText(state), 20)
+        this.addText(width - MARGIN - 170, RESTOCK_Y, freeRestockText(state), 19)
     }
 
-    // One row of stock cards centred at height y.
-    private cardRow(state: GameState, slots: number[], y: number, h: number): void {
-        const { width } = this.scale
-        const step = CARD_W + CARD_GAP
-        const x0 = width / 2 - ((slots.length - 1) * step) / 2
-        slots.forEach((slot, i) => {
-            const item = state.shop.stock![slot]
-            const x = x0 + i * step
-            const top = y - h / 2
-            const band =
-                item.kind === "upgrade"
-                    ? COLORS.tier[item.tier]
-                    : item.kind === "powerUp"
-                      ? POWER_UP_BAND
-                      : LIFE_BAND
-            const picture =
-                item.kind === "upgrade"
-                    ? upgradeIcon(item.id)
-                    : item.kind === "powerUp"
-                      ? powerUpIcon(item.id)
-                      : "shop-life"
-            const maxed = isMaxed(state, slot, this.data_.crops)
-            const faded = item.sold || maxed ? 0.5 : 1
-            const card = new Slice(this, "ui-card-parchment", x, y, CARD_W, h).setAlpha(faded)
-            const ribbon = new Slice(this, "ui-card-band", x, top + 24, CARD_W - 20, 32)
-                .setTint(band)
-                .setAlpha(faded)
-            const icon = addIcon(this, picture, x, top + 84, 78).setAlpha(faded)
-            const label = this.add
-                .text(
-                    x,
-                    top + 130,
-                    shopItemText(state, slot),
-                    body(16, { align: "center", lineSpacing: 2, wordWrap: { width: CARD_W - 22 } })
-                )
-                .setOrigin(0.5, 0)
-                .setAlpha(faded)
-            this.parts.push(card, ribbon, icon, label)
-            const buyY = y + h / 2 - BUY_H / 2 - 12
-            const price = shopPriceText(state, slot, this.data_.crops)
-            if (item.sold || maxed) {
-                // SOLD or Maxed: a badge where the button was.
-                if (maxed && !item.sold) {
-                    this.parts.push(this.add.image(x, buyY, "ui-badge-maxed").setScale(1.4))
-                }
-                this.addText(x, buyY, price, 20)
-                return
-            }
-            this.addButton(
+    // One stock card centred at (x, y): the ribbon, the picture, the text and its Buy button.
+    private card(state: GameState, slot: number, x: number, y: number): void {
+        const item = state.shop.stock![slot]
+        const h = CARD_H
+        const top = y - h / 2
+        const band =
+            item.kind === "upgrade"
+                ? COLORS.tier[item.tier]
+                : item.kind === "powerUp"
+                  ? POWER_UP_BAND
+                  : LIFE_BAND
+        const picture =
+            item.kind === "upgrade"
+                ? upgradeIcon(item.id)
+                : item.kind === "powerUp"
+                  ? powerUpIcon(item.id)
+                  : "shop-life"
+        const maxed = isMaxed(state, slot, this.data_.crops)
+        const faded = item.sold || maxed ? 0.5 : 1
+        const card = new Slice(this, "ui-card-parchment", x, y, CARD_W, h).setAlpha(faded)
+        const ribbon = new Slice(this, "ui-card-band", x, top + 22, CARD_W - 20, 28)
+            .setTint(band)
+            .setAlpha(faded)
+        const icon = addIcon(this, picture, x, top + 72, 66).setAlpha(faded)
+        const label = this.add
+            .text(
                 x,
-                buyY,
-                CARD_W - 34,
-                BUY_H,
-                price,
-                canBuyAny(state, slot, this.data_.crops),
-                () => {
-                    if (!needsTarget(state, slot)) this.act({ type: "buyItem", slot })
-                    else {
-                        this.choosing = slot
-                        this.refresh()
-                    }
-                },
-                20,
-                "yellow",
-                "ui-icon-coin"
+                top + 110,
+                shopItemText(state, slot),
+                body(15, { align: "center", lineSpacing: 1, wordWrap: { width: CARD_W - 20 } })
             )
-        })
+            .setOrigin(0.5, 0)
+            .setAlpha(faded)
+        this.parts.push(card, ribbon, icon, label)
+        const buyY = y + h / 2 - BUY_H / 2 - 10
+        const price = shopPriceText(state, slot, this.data_.crops)
+        if (item.sold || maxed) {
+            // SOLD or Maxed: a badge where the button was.
+            if (maxed && !item.sold) {
+                this.parts.push(this.add.image(x, buyY, "ui-badge-maxed").setScale(1.2))
+            }
+            this.addText(x, buyY, price, 19)
+            return
+        }
+        this.addButton(
+            x,
+            buyY,
+            CARD_W - 40,
+            BUY_H,
+            price,
+            canBuyAny(state, slot, this.data_.crops),
+            () => {
+                if (!needsTarget(state, slot)) this.act({ type: "buyItem", slot })
+                else {
+                    this.choosing = slot
+                    this.refresh()
+                }
+            },
+            19,
+            "yellow",
+            "ui-icon-coin"
+        )
     }
 
     // Second step for a targeted buy: one button per target, then Back.
@@ -387,137 +386,76 @@ export class Shop extends Scene {
     }
 
     // ------------------------------------------------------------------------------------------
-    // Storage section
+    // Storage, under the stock on the Shop tab
 
+    // The storage bar and the fertilizer held, then a row per crop: how many are held, Sell 1,
+    // Sell all and Compost (make one fertilizer).
     private showStorage(state: GameState): void {
         const { width } = this.scale
         const crops = this.data_.crops
-        const ids = Object.keys(crops).sort()
-        const held = state.inventory[this.cropId] ?? 0
-        const amount = sellAmount(String(this.amount), held)
-        const crop = crops[this.cropId]
-
-        // Storage bar.
-        const barY = TOP + 44
         const full = isStorageFull(state)
-        const crate = addIcon(this, "ui-icon-storage-crate", MARGIN + 36, barY, 72)
-        const bar = new Bar(this, MARGIN + 84, barY + 16, width - 2 * MARGIN - 84, 24).set(
+        const crate = addIcon(this, "ui-icon-storage-crate", MARGIN + 30, STORAGE_Y, 60)
+        const storage = full ? `${storageText(state)}  FULL` : storageText(state)
+        const label = this.add.text(MARGIN + 70, STORAGE_Y - 14, storage, ink(21)).setOrigin(0, 0.5)
+        const bar = new Bar(this, MARGIN + 70, STORAGE_Y + 14, 330, 16).set(
             storageFill(state),
             full ? ART.red : ART.green
         )
-        const storage = full ? `${storageText(state)}  FULL` : storageText(state)
-        const label = this.add.text(MARGIN + 86, barY - 16, storage, ink(24)).setOrigin(0, 0.5)
-        this.parts.push(crate, bar, label)
+        const fertIcon = addIcon(this, "ui-icon-fertilizer", width - MARGIN - 200, STORAGE_Y, 44)
+        const fert = this.add
+            .text(width - MARGIN - 170, STORAGE_Y, `Fertilizer ${state.fertilizer}`, ink(21))
+            .setOrigin(0, 0.5)
+        this.parts.push(crate, label, bar, fertIcon, fert)
 
-        // One button per crop; clicking one selects it.
-        const cropW = 200
-        const step = cropW + 14
-        const x0 = width / 2 - ((ids.length - 1) * step) / 2
-        ids.forEach((id, i) => {
-            const b = this.addButton(
-                x0 + i * step,
-                TOP + 140,
-                cropW,
-                84,
-                barnCropText(id, state),
-                true,
-                () => {
-                    this.cropId = id
-                    this.amount = 1
-                    this.refresh()
-                },
-                19,
-                "neutral",
-                cropIcon(id)
-            )
-            b.setSelected(id === this.cropId)
-        })
-
-        // - amount +
-        const rowY = TOP + 250
-        this.addButton(
-            width / 2 - 110,
-            rowY,
-            70,
-            BUTTON_H,
-            "−",
-            amount > 1,
-            () => {
-                this.amount = Math.max(1, amount - 1)
-                this.refresh()
-            },
-            30,
-            "neutral"
-        )
-        const amountBox = new Slice(this, "ui-pill-parchment", width / 2, rowY, 120, BUTTON_H)
-        const amountText = this.add
-            .text(width / 2, rowY, String(held > 0 ? amount : 0), ink(30))
-            .setOrigin(0.5)
-        this.parts.push(amountBox, amountText)
-        this.addButton(
-            width / 2 + 110,
-            rowY,
-            70,
-            BUTTON_H,
-            "+",
-            amount < held,
-            () => {
-                this.amount = Math.min(held, amount + 1)
-                this.refresh()
-            },
-            30,
-            "neutral"
-        )
-
-        // Sell, Sell all.
-        const sellY = TOP + 350
-        this.addButton(
-            width / 2 - 135,
-            sellY,
-            250,
-            80,
-            sellButtonText(state, crop, amount),
-            held > 0,
-            () => {
-                this.act({ type: "sellCrop", cropId: this.cropId, amount })
-                this.amount = 1
-                this.refresh()
-            },
-            19,
-            "yellow",
-            "ui-icon-sell"
-        )
-        this.addButton(
-            width / 2 + 135,
-            sellY,
-            250,
-            80,
-            "Sell all",
-            held > 0,
-            () => {
-                this.act({ type: "sellCrop", cropId: this.cropId, amount: held })
-                this.amount = 1
-                this.refresh()
-            },
-            22,
-            "yellow",
-            "ui-icon-sell"
-        )
-
-        // Make fertilizer.
         const allowed = fertilizerAllowed(state)
-        this.addButton(
-            width / 2,
-            TOP + 460,
-            360,
-            84,
-            makeFertilizerText(crop, allowed),
-            allowed && held >= crop.fertilizerCost,
-            () => this.act({ type: "makeFertilizer", cropId: this.cropId }),
-            19,
-            "blue",
-            "ui-icon-compost"
-        )
+        const listW = width - 2 * MARGIN
+        const right = width - MARGIN - 12
+        Object.keys(crops)
+            .sort()
+            .forEach((id, i) => {
+                const crop = crops[id]
+                const held = state.inventory[id] ?? 0
+                const y = CROP_TOP + CROP_H / 2 + i * (CROP_H + CROP_GAP)
+                const box = new Slice(this, "ui-card-parchment", width / 2, y, listW, CROP_H)
+                const icon = addIcon(this, cropIcon(id), MARGIN + 38, y, 52)
+                const name = this.add
+                    .text(MARGIN + 74, y, `${cropName(crop)}\n${held} held`, body(17))
+                    .setOrigin(0, 0.5)
+                this.parts.push(box, icon, name)
+                this.addButton(
+                    right - 418,
+                    y,
+                    126,
+                    54,
+                    sellButtonText(state, crop, 1),
+                    held > 0,
+                    () => this.act({ type: "sellCrop", cropId: id, amount: 1 }),
+                    14,
+                    "yellow"
+                )
+                this.addButton(
+                    right - 282,
+                    y,
+                    136,
+                    54,
+                    sellAllText(state, crop, held),
+                    held > 0,
+                    () => this.act({ type: "sellCrop", cropId: id, amount: held }),
+                    14,
+                    "yellow"
+                )
+                this.addButton(
+                    right - 76,
+                    y,
+                    152,
+                    54,
+                    compostText(crop, allowed),
+                    allowed && held >= crop.fertilizerCost,
+                    () => this.act({ type: "makeFertilizer", cropId: id }),
+                    14,
+                    "blue"
+                )
+            })
     }
 
     // ------------------------------------------------------------------------------------------
@@ -540,12 +478,13 @@ export class Shop extends Scene {
                 .rectangle(MARGIN + 6, y, 10, ROW_H - 18, COLORS.tier[copy.tier])
                 .setOrigin(0, 0.5)
             const icon = addIcon(this, upgradeIcon(copy.id), MARGIN + 52, y, 56)
+            const def = UPGRADES.upgrades[copy.id]
             const name = this.add
                 .text(
                     MARGIN + 92,
                     y,
-                    ownedUpgradeText(copy),
-                    body(18, { wordWrap: { width: listW - sellW - 110 } })
+                    `${ownedUpgradeText(copy)}\n${upgradeDescription(def, copy.tier)}`,
+                    body(17, { lineSpacing: 2, wordWrap: { width: listW - sellW - 110 } })
                 )
                 .setOrigin(0, 0.5)
             this.parts.push(box, strip, icon, name)

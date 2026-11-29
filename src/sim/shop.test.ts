@@ -6,6 +6,7 @@ import {
     canOpenShop,
     shopPool,
     rollStock,
+    stockSlots,
     interestFor,
     itemPrice,
     restockPrice,
@@ -155,7 +156,8 @@ describe("validateShop", () => {
         ["a missing mode", (r) => delete r.timed],
         ["ordersPerFreeRestock of 0", (r) => (r.survival.ordersPerFreeRestock = 0)],
         ["a fractional ordersPerFreeRestock", (r) => (r.timed.ordersPerFreeRestock = 1.5)],
-        ["a negative stock size", (r) => (r.stock.upgrades = -1)],
+        ["a stock size of 0", (r) => (r.stock.size = 0)],
+        ["more power-ups and life than slots", (r) => (r.stock.powerUps = r.stock.size)],
         ["a missing life flag", (r) => delete r.stock.life],
         ["a missing tier price", (r) => delete r.tierPrice.epic],
         ["an extra tier price", (r) => (r.tierPrice.mythic = 99)],
@@ -378,17 +380,36 @@ describe("free restocks", () => {
 describe("stock", () => {
     it("gives different upgrade cards, then power-ups, then a life in Survival only", () => {
         const [stock] = rollStock(makeState(), crops)
+        expect(stock).toHaveLength(SHOP.stock.size)
         const upgrades = stock.filter((i) => i.kind === "upgrade")
-        expect(upgrades).toHaveLength(SHOP.stock.upgrades)
+        const cards = SHOP.stock.size - SHOP.stock.powerUps - 1
+        expect(upgrades).toHaveLength(cards)
         expect(new Set(upgrades.map((i) => (i as { id: string }).id)).size).toBe(upgrades.length)
         expect(stock.map((i) => i.kind)).toEqual([
-            ...Array(SHOP.stock.upgrades).fill("upgrade"),
+            ...Array(cards).fill("upgrade"),
             ...Array(SHOP.stock.powerUps).fill("powerUp"),
             "life"
         ])
-        const [timedStock] = rollStock(makeState({}, timed), crops)
-        expect(timedStock.some((i) => i.kind === "life")).toBe(false)
         expect(stock.every((i) => !i.sold)).toBe(true)
+    })
+
+    it("fills every slot in Timed too: upgrade cards take the life slot's place", () => {
+        const [timedStock] = rollStock(makeState({}, timed), crops)
+        expect(timedStock).toHaveLength(SHOP.stock.size)
+        expect(timedStock.some((i) => i.kind === "life")).toBe(false)
+        expect(stockSlots(makeState({}, timed))).toEqual({
+            upgrades: SHOP.stock.size - SHOP.stock.powerUps,
+            powerUps: SHOP.stock.powerUps,
+            life: false
+        })
+    })
+
+    it("gives the power-up slots to upgrade cards with power-ups off", () => {
+        const off = makeState({ allowPowerUps: false })
+        const [stock] = rollStock(off, crops)
+        expect(stock.some((i) => i.kind === "powerUp")).toBe(false)
+        expect(stock).toHaveLength(SHOP.stock.size)
+        expect(stockSlots(off)).toEqual({ upgrades: SHOP.stock.size - 1, powerUps: 0, life: true })
     })
 
     it("stocks shop-only upgrades, never another mode's, maxed-out ones, Coin bag or Merchant call", () => {

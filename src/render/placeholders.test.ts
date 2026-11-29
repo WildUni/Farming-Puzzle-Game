@@ -5,10 +5,16 @@ import {
     PLAYER,
     PROFILE_SECTIONS,
     RUN_HISTORY,
+    HISTORY_FILTERS,
+    LOCKED_CROPS,
+    SKINS,
+    CROP_TRADEOFFS,
     STORE_SECTIONS,
     STORE_STOCK,
+    filterRuns,
     formatCount,
-    profileSummary
+    profileSummary,
+    runDetailText
 } from "./placeholders"
 import { PLAYABLE_MODES } from "./format"
 import { UPGRADES } from "../sim/upgrades"
@@ -48,6 +54,36 @@ describe("placeholder data", () => {
     it("has three profile sections, a run history and an almanac", () => {
         expect(PROFILE_SECTIONS).toEqual(["Stats", "Run history", "Almanac"])
         expect(RUN_HISTORY.length).toBeGreaterThan(0)
-        expect(ALMANAC.map((g) => g.title)).toEqual(["Crops", "Power-ups", "Events", "Upgrades"])
+        expect(ALMANAC.map((g) => g.title)).toEqual(["Power-ups", "Events", "Upgrades"])
+    })
+})
+
+describe("run history", () => {
+    it("filters by mode, keeping the order, and shows the length and orders filled", () => {
+        expect(HISTORY_FILTERS).toEqual(["All", "Survival", "Timed"])
+        expect(filterRuns(RUN_HISTORY, "All")).toEqual(RUN_HISTORY)
+        const timed = filterRuns(RUN_HISTORY, "Timed")
+        expect(timed.length).toBeGreaterThan(0)
+        expect(timed.every((r) => r.mode === "timed")).toBe(true)
+        expect(timed).toEqual(RUN_HISTORY.filter((r) => r.mode === "timed"))
+        expect(runDetailText(RUN_HISTORY[0])).toBe(
+            `${RUN_HISTORY[0].length} · ${RUN_HISTORY[0].filled} orders`
+        )
+    })
+})
+
+describe("inventory", () => {
+    it("gives every crop with skins, and every locked crop, a tradeoff line", () => {
+        for (const id of [...Object.keys(SKINS), ...LOCKED_CROPS.map((c) => c.id)]) {
+            expect(CROP_TRADEOFFS[id]).toBeTruthy()
+        }
+    })
+
+    it("equips exactly one owned skin per crop that has a default", () => {
+        for (const skins of Object.values(SKINS)) {
+            const equipped = skins.filter((s) => s.equipped)
+            expect(equipped.length).toBeLessThanOrEqual(1)
+            expect(equipped.every((s) => s.owned)).toBe(true)
+        }
     })
 })

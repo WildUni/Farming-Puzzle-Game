@@ -693,7 +693,7 @@ describe("replay: events", () => {
             }
         }
         expect([...seen].sort()).toEqual(["clover", "news", "scarecrow"])
-    })
+    }, 30_000) // 40 runs of 4000 ticks, played and replayed, on up to 15 plots
 
     it("replays runs that water crops in a Drought and dig up Birds' seeds equal", () => {
         // Digs up every seeded plot and waters every other growing one, then plays as usual,
@@ -719,5 +719,5 @@ describe("replay: events", () => {
         }
         expect(used).toContain("waterPlot")
         expect(used).toContain("digUp")
-    })
+    }, 30_000) // 40 runs of 4000 ticks, played and replayed, on up to 15 plots
 })

@@ -1,0 +1,249 @@
+# Farming Puzzle Game — UI Plan
+
+Nov 25, 2026 · @uni
+
+## Overview
+
+The game has five out-of-run pages around one hub: Loading leads into the hub, the hub starts runs, and Inventory, Store and Profile sit one tap away on a bottom tab bar. A leaderboard pop-up opens from the hub. The in-run screens (play screen, shop page, free upgrade pick) are set in the design doc; section 6 records the changes the Figma wireframe makes to them.
+
+_(Screen map: 9 screens, hub at the center. The diagram lives in the online version of this doc.)_
+
+A finished run always returns to the hub and writes itself to Profile's run history. The tab pages link back to the hub through the same tab bar.
+
+### Shared parts on every out-of-run page
+
+- Portrait layout at 720 × 1280, the same canvas as the game, scaled to fit the window
+- Top bar: player name on the left, meta currency balance on the right (paid coins added later), settings gear
+- Bottom tab bar with four tabs: Hub, Inventory, Store, Profile; the current tab is highlighted, and the bar hides during a run
+- Tier colors reused from the upgrade cards, so a rare skin and a rare upgrade share a color
+- One back gesture or button on every sheet and detail view, returning to the page it opened from
+
+## 1. Loading screen
+
+The loading screen covers Phaser's Boot scene while config and art load, then waits for one tap before going to the hub. The tap matters: phone browsers block sound until the player touches the page.
+
+Layout, top to bottom:
+
+1. Game logo, centered in the top third
+2. A small looping animation, such as a sprout growing from seed to ready (reuses the crop sprites)
+3. Progress bar with a percent, filled from Phaser's load progress
+4. One rotating tip, taken from the how-to-play panels (orders, storage, upgrades and the shop, events)
+5. Version number in a corner, small
+
+| State | What shows | Player action |
+| --- | --- | --- |
+| Loading | Progress bar and tip | None |
+| Ready | Bar swaps for a pulsing "Tap to start" | Tap anywhere goes to the hub |
+| Load failed | "Couldn't load the farm" and a Retry button | Retry reloads the assets |
+| First launch | Same as Ready, then the hub opens with a short how-to-play prompt | Play or skip the tutorial |
+
+While it loads, the screen also reads saved data from localStorage (high scores, sound setting, run history). If the save is unreadable, start fresh rather than block the game.
+
+## 2. Game hub (landing page)
+
+The hub is home base: one big Play action, a card per mode, and the bottom tabs to every other page. Every session starts and ends here.
+
+Layout, top to bottom:
+
+1. Top bar (shared): player name, meta currency, settings gear
+2. Farm banner: a small scene of the player's farm using their equipped crop skins, so skins show up outside a run. A trophy button in its top-left corner opens the leaderboard pop-up
+3. Mode cards, stacked vertically: Daily Challenge, Survival, Timed, Puzzle
+4. Pre-run sheet, which slides up when a mode card is tapped
+5. Bottom tab bar (shared)
+
+### Mode cards
+
+| Mode | Card shows | State |
+| --- | --- | --- |
+| Daily Challenge | Name, today's modifiers, countdown to the next challenge | Playable |
+| Survival | Name, one-line goal ("Last as long as you can"), best score, longest run | Playable |
+| Timed | Name, one-line goal ("Top score before the clock runs out"), best score, best combo | Playable |
+| Puzzle | Name, star total once levels exist | Locked card, "Coming soon" |
+
+Mode cards don't show leaderboard rank; ranks live in the leaderboard pop-up. The locked Puzzle card stays visible so players know more is coming. It is greyed out and does nothing on tap except a short toast.
+
+### Pre-run sheet
+
+Tapping a playable mode opens a bottom sheet (drawer) instead of starting straight away. Top to bottom:
+
+1. Mode name and its rules in two lines
+2. **Standard | Boosted** switch. Standard runs bring no power-ups and go on the Standard leaderboard; Boosted runs bring power-ups and go on the Boosted leaderboard
+3. Crop picks: choose which unlocked crops to bring (orders only ask for these)
+4. Power-up selector (Boosted only): pre-loaded power-ups in slots up to the held-slot limit, an empty slot shows "+". Greyed out when Standard is selected
+5. Seed input: an optional text field. Blank means a random seed; typing or pasting a seed replays that run's layout. "Play this seed" in run history opens this sheet with the seed filled in
+6. Note: "Boosted runs go on the Boosted leaderboard"
+7. Start button
+
+For the Daily Challenge the sheet hides the switch, power-up selector and seed input: the daily run has fixed modifiers, no power-ups and a shared seed.
+
+### Other hub entry points
+
+- Leaderboard: the trophy button on the farm banner opens the leaderboard pop-up
+- How to play: a small "?" button that opens the 4 how-to-play panels
+- Settings (gear): sound on/off, music on/off, reset save data (with a confirm)
+- New-best toast: after a run that beat a high score, the matching mode card glows once on return
+
+### Leaderboard pop-up
+
+A pop-up over the dimmed hub with a close button and three tabs in this order: **Daily, Survival, Timed**.
+
+- Daily tab: a strip with today's challenge and a countdown to the next board, then the board. No Standard / Boosted switch, since the daily run has no power-ups
+- Survival and Timed tabs: a **Standard | Boosted** switch above the board
+- Each board: the top entries with gold, silver and bronze badges for the top 3, then the player's own row pinned at the bottom
+- Needs the server; until then the trophy button can show "Coming soon"
+
+## 3. Inventory
+
+Inventory shows what the player owns between runs, in three tabs: Crops, Skins and Power-ups. It is a page to browse and equip, not to buy: buying lives in the store, and each tab links there when something is missing.
+
+### Crops tab
+
+A grid of crop cards, unlocked first, then locked ones as silhouettes.
+
+| Card part | Unlocked crop | Locked crop |
+| --- | --- | --- |
+| Picture | Crop sprite in its equipped skin | Dark silhouette |
+| Name | Shown | Shown |
+| Stats | Growth time (s), yield, order value, fertilizer rate | Hidden |
+| Tradeoff line | One line, such as "Slow, but fills big orders" | Shown, so players know what they are working toward |
+| Action | Open details | "Unlock for X points" button |
+
+Tapping an unlocked crop opens a detail sheet: the stats above, which skins it has, and how often it has been planted and harvested across all runs.
+
+### Skins tab
+
+Skins are grouped by crop, one row per crop, scrolling sideways. Each skin card shows the skin on all three growth stages (seed, growing, ready) and one of three states: Equipped (check mark), Owned (Equip button) or Not owned (lock and where to get it: store price or "From mystery boxes"). Skins are cosmetic only, so the card shows no stats.
+
+### Power-ups tab
+
+Power-ups can be pre-loaded before a run from the pre-run sheet, so this tab ships with that selector.
+
+- List, split into Lasting and Instant
+- Each row: icon, name, one-line effect, count owned
+- Tag on any power-up bought with paid coins, since bringing power-ups puts the run on the Boosted leaderboard
+
+### Empty and edge states
+
+- No skins owned yet: show the default skin as Equipped and a "Get more in the store" link
+- No power-ups owned: one line explaining that power-ups drop from harvests during a run
+
+## 4. Profile
+
+Profile is the player's record: a header, then three tabs for Stats, Run history and the Almanac (everything discovered so far). It is read-only apart from editing the player name.
+
+### Header
+
+Player name (tap to edit), a small avatar or favorite crop icon, total runs played, and Almanac progress as one number ("41 / 90 discovered").
+
+### Stats tab
+
+One card per mode, so Survival and Timed numbers never mix.
+
+| Stat | Survival | Timed |
+| --- | --- | --- |
+| Best score | Yes | Yes |
+| Runs played | Yes | Yes |
+| Orders filled / failed | Yes | Yes |
+| Longest run (time survived) | Yes | No |
+| Best combo | No | Yes |
+| Most-used crop | Yes | Yes |
+| Favorite upgrade (picked most often) | Yes | Yes |
+
+Once the server exists, each card links to that mode's tab in the leaderboard pop-up (Standard and Boosted boards).
+
+### Run history tab
+
+A list of past runs, newest first, with a mode filter (All, Survival, Timed). Keep the last 50 runs locally.
+
+- Each row: mode icon, score, run length, orders filled, date, and a "New best" tag where it applies
+- Tapping a row opens the run detail: upgrades taken (with tiers), power-ups used, events that hit, the cause of the end (last life lost or timer out) and the seed
+- "Play this seed" button on the detail, which opens the pre-run sheet with the seed filled in (every run's seed and action log are already saved)
+
+### Almanac tab
+
+The discovery list: three sections for Power-ups, Events and Upgrades, each with a count ("9 / 14"). An entry unlocks the first time the player sees it in a run.
+
+| Entry state | Shows |
+| --- | --- |
+| Discovered | Icon, name, effect, kind (lasting or instant; good or bad; tier range), times seen |
+| Not yet seen | Silhouette and "???" |
+
+Events also show the upgrade that counters them once both are discovered (for example Frost and Frost cover), which teaches the counter system without a tutorial.
+
+## 5. Store
+
+The store is the between-runs shop, where meta currency and (later) paid coins are spent. It is separate from the in-run shop page, which uses in-run coins and opens during play; the two should look related but never share a screen, so players don't mix up the currencies.
+
+Layout, top to bottom:
+
+1. Top bar with both balances: meta currency and paid coins (paid coins hidden until monetization ships; the wireframe shows the later state with both)
+2. Section buttons: Featured, Skins, Crops, Power-ups, Coins
+3. A grid of item cards for the chosen section
+
+| Section | What it sells | Paid with | Ships |
+| --- | --- | --- | --- |
+| Featured | A few rotating skins and any current bundle | Either currency | With skins |
+| Skins | Every skin, grouped by crop, with a preview of all three growth stages | Paid coins (design doc), maybe meta currency too | After launch |
+| Crops | Crop unlocks (same unlock as the Inventory button) | Unlock points | After launch |
+| Power-ups | Power-ups to pre-load before a run | Meta currency or paid coins (TBD) | After launch, with the pre-run power-up selector |
+| Coins | Currency packs and return packs | Real money | Later, needs the server |
+
+Mystery boxes are never sold here. They stay free rewards for finishing a mode, so the store can show them only as "Earn by finishing runs".
+
+### Buying flow
+
+1. Tap an item card to open a preview sheet: the item, its price, and the balance after buying
+2. Confirm button; disabled with "Not enough" when the balance is short, plus a link to the Coins section
+3. While the server verifies the purchase, the button shows a spinner; the balance never changes on the device first
+4. Success: the item shows "Owned" and an Equip button (skins) or a count (power-ups)
+5. Failure: the balance is unchanged and a Retry button shows
+
+Item cards marked with a paid-coin power-up tag remind the player that bringing it puts the run on the Boosted leaderboard.
+
+## 6. In-run screens (wireframe changes)
+
+The Figma wireframe changes two in-run screens from the design doc: the play screen and the shop page. The free upgrade pick pop-up is unchanged.
+
+### Play screen
+
+- **Header, one row:** lives as hearts in Survival or time left in Timed, orders completed, score, coins, pause
+- **News ticker** under the header for event warnings; it never stops play
+- **Orders:** a row of order cards, each with the crops wanted, a countdown bar (green, then orange when time is short), reward and time left
+- **Plots:** up to 15, in 5 rows of 3, centered. Plots unlock during play and stay hidden until unlocked, so a new run shows only the unlocked rows. Plot art uses a slightly angled front view
+- **Power-ups tab** on the left edge with the held power-up slots; it may overlap the outer plots
+- **Crop bar:** always visible; the selected crop stays selected so several plots can be planted in a row
+- **Bottom bar:** Storage (count and limit, e.g. 6 / 12), Drawer button, Shop button. This replaces the side Shop tab and drawer handle in the current wireframe
+
+Not yet in Figma: the one-row header and the bottom bar. The wireframe still shows a two-row header and a side Shop tab.
+
+### Shop page
+
+Two tabs instead of the design doc's three sections. Opening the page pauses the clock; "Back to farm" resumes it.
+
+- **Shop:** 6 items in 2 rows of 3 (upgrades, power-ups and, in Survival, lives), each with a tier band, icon, name, effect and price. Maxed items stay on show, greyed out. Below: the restock button, free restocks banked and progress to the next one. Below that, storage: a storage bar, fertilizer held, and a row per crop with Sell and Compost buttons
+- **Your upgrades:** one row per owned upgrade with an image, tier stripe, effect and a Sell back button
+
+## 7. Build order and open questions
+
+The 14-day build has only 1.5 hours for menus on Day 13, so ship a slim version of each screen at launch and fill them in as the after-launch systems arrive. Everything in the launch column runs on localStorage and lives in src/app/.
+
+| Screen | In the 14-day build | After launch | Data it needs |
+| --- | --- | --- | --- |
+| Loading | Logo, progress bar, tap to start, load error | Rotating tips, sprout animation | Asset load progress, save data |
+| Hub | Survival and Timed cards with best scores, Start, settings, how to play | Puzzle goes live; pre-run sheet with Standard / Boosted, crop picks, power-ups and seed; leaderboard pop-up | High scores per mode, settings |
+| Profile | Stats cards and run history (local) | Almanac, Play this seed, leaderboard rank | Run summaries, seeds, discovery flags |
+| Inventory | Hidden, or Crops tab read-only for the 3 crops | Skins, crop unlocks, power-ups | Owned skins, unlocked crops, power-up counts |
+| Store | Hidden | Skins and crop unlocks first, then paid coins | Server-owned balances, catalog |
+
+If Day 13 runs short, the hub alone is enough at launch: the run summary screen already shows the last run, and Profile can wait a week.
+
+### Open questions
+
+- [ ] What is the meta currency called, and how much does a finished run pay?
+- [ ] Are crop unlocks paid with meta currency or with separate unlock points?
+- [ ] Can skins be bought with meta currency, or only with paid coins?
+- [ ] How many pre-loaded power-up slots does a Boosted run get (the wireframe shows 3)?
+- [ ] Does a run started from a typed seed count on the leaderboards, or is it practice only?
+- [ ] The wireframe shows the Daily Challenge as playable: is it in the 14-day build, or after launch with the server?
+- [ ] Does the Almanac include upgrades, or only power-ups and events?
+- [ ] How many past runs to keep in history (50 is a placeholder)?
