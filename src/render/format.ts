@@ -233,6 +233,24 @@ function orderText(order: Order, state: GameState): string {
     return `${orderTitle(order)}\n${lines.join("\n")}`
 }
 
+// An order ticket's crop rows: the crop, how many it wants, and how many are held.
+function orderCropRows(
+    order: Order,
+    state: GameState
+): { cropId: string; amount: string; have: string }[] {
+    return Object.entries(order.required).map(([cropId, amount]) => ({
+        cropId,
+        amount: `x${amount}`,
+        have: `have ${state.inventory[cropId] ?? 0}`
+    }))
+}
+
+// The foot of an order ticket: what it pays and the time left ("?:??" in fog).
+function orderFooterText(order: Order, state: GameState): { value: string; time: string } {
+    const time = isFogged(state) ? "?:??" : formatClock(timeLeft(order, state.tick))
+    return { value: String(order.value), time }
+}
+
 // First line of an order card. "GIANT x3" marks a Giant order and how many orders it merged,
 // "RUSH" a rush wave order, "SMALL" one Small order halved, "MIXED" one a Mix-up changed, and
 // "TIP +10" the extra coins Generous customer added to it.
@@ -300,15 +318,40 @@ function cropButtonText(crop: Crop): string {
     return `${crop.id}\n${formatClock(crop.growTicks)}`
 }
 
+// The Inventory page: its title and the sections its toggle switches between.
+const INVENTORY_TITLE = "Inventory"
+const INVENTORY_SECTIONS = ["Crops", "Power-ups"] as const
+
+// A crop's id as a title: "carrot" -> "Carrot".
+function cropName(crop: Crop): string {
+    return crop.id.charAt(0).toUpperCase() + crop.id.slice(1)
+}
+
+// The stat pills on an Inventory crop card: grow time, crops per harvest, order value each.
+function cropStatsText(crop: Crop): string[] {
+    return [
+        `Grows in ${formatClock(crop.growTicks)}`,
+        `Yield ${crop.yield}`,
+        `Value ${crop.value} each`
+    ]
+}
+
 export {
     formatClock,
     timerText,
     comboText,
     plotText,
     orderText,
+    orderTitle,
+    orderCropRows,
+    orderFooterText,
     nextOrderText,
     statRows,
-    cropButtonText
+    cropButtonText,
+    cropName,
+    cropStatsText,
+    INVENTORY_TITLE,
+    INVENTORY_SECTIONS
 }
 export { isFogged }
 

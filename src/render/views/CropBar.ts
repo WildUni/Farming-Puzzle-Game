@@ -1,37 +1,58 @@
-// Crop bar: one button per crop, in id order, always on the play screen. Clicking one selects it
-// (white outline); an empty plot click then plants the selected crop, which stays selected so
-// several plots can be planted in a row. The selection is screen state kept by the Game scene,
-// never part of GameState. See specs/ui.md.
-import { Scene } from "phaser"
+// Crop bar: one wooden tile per crop, in id order, always on the play screen, with the crop's
+// picture, name and grow time. Clicking one selects it (yellow); an empty plot click then plants
+// the selected crop, which stays selected so several plots can be planted in a row. The
+// selection is screen state kept by the Game scene, never part of GameState. See specs/ui.md.
+import { GameObjects, Scene } from "phaser"
 import type { CropTable } from "../../sim/types"
-import { cropButtonText } from "../format"
-import { Button } from "./Button"
+import { cropName, formatClock } from "../format"
+import { ART, body, ink } from "../theme"
+import { Slice, addIcon, cropIcon } from "../art"
+import { PLAY } from "./layout"
 
-const CENTER_Y = 1050 // under the power-up bar and its effects line
-const BUTTON_W = 160
-const BUTTON_H = 56
-const GAP = 14
+const TILE_W = 216
+const TILE_H = 96
+const GAP = 10
+
+type Tile = { bg: Slice; ring: GameObjects.Graphics; parts: GameObjects.GameObject[] }
 
 export class CropBar {
     private ids: string[]
-    private buttons: Button[]
+    private tiles: Tile[]
+    private usable = true
 
     constructor(scene: Scene, crops: CropTable, onSelect: (cropId: string) => void) {
         this.ids = Object.keys(crops).sort()
-        const step = BUTTON_W + GAP
-        const x0 = scene.scale.width / 2 - ((this.ids.length - 1) * step) / 2
-        this.buttons = this.ids.map(
-            (id, i) =>
-                new Button(
-                    scene,
-                    x0 + i * step,
-                    CENTER_Y,
-                    BUTTON_W,
-                    BUTTON_H,
-                    cropButtonText(crops[id]),
-                    () => onSelect(id)
+        const step = TILE_W + GAP
+        const x0 = PLAY.width / 2 - ((this.ids.length - 1) * step) / 2
+        const y = PLAY.cropBarY
+        this.tiles = this.ids.map((id, i) => {
+            const x = x0 + i * step
+            const bg = new Slice(scene, "ui-crop-tile", x, y, TILE_W, TILE_H)
+            const ring = scene.add
+                .graphics()
+                .lineStyle(6, ART.yellow, 1)
+                .strokeRoundedRect(
+                    x - TILE_W / 2 - 3,
+                    y - TILE_H / 2 - 3,
+                    TILE_W + 6,
+                    TILE_H + 6,
+                    18
                 )
-        )
+            const parts = [
+                addIcon(scene, cropIcon(id, true), x - TILE_W / 2 + 46, y, 68),
+                scene.add
+                    .text(x - TILE_W / 2 + 90, y - 14, cropName(crops[id]), ink(22))
+                    .setOrigin(0, 0.5),
+                scene.add
+                    .text(x - TILE_W / 2 + 90, y + 18, formatClock(crops[id].growTicks), body(19))
+                    .setOrigin(0, 0.5)
+            ]
+            scene.add
+                .zone(x, y, TILE_W, TILE_H)
+                .setInteractive({ useHandCursor: true })
+                .on("pointerdown", () => this.usable && onSelect(id))
+            return { bg, ring, parts }
+        })
     }
 
     // The first crop, selected when a run starts.
@@ -39,8 +60,17 @@ export class CropBar {
         return this.ids[0]
     }
 
-    // `selected` is outlined; `usable` is false while the board is covered or the run is over.
+    // `selected` is drawn yellow; `usable` is false while the board is covered or the run is over.
     update(selected: string, usable: boolean): void {
-        this.buttons.forEach((b, i) => b.setSelected(this.ids[i] === selected).setEnabled(usable))
+        this.usable = usable
+        this.tiles.forEach((t, i) => {
+            const on = this.ids[i] === selected
+            t.ring.setVisible(on)
+            if (on) t.bg.setTint(0xffe27a)
+            else t.bg.clearTint()
+            const alpha = usable ? 1 : 0.55
+            t.bg.setAlpha(alpha)
+            for (const p of t.parts) (p as GameObjects.Image).setAlpha(alpha)
+        })
     }
 }

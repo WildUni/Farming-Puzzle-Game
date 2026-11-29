@@ -3,7 +3,8 @@
 import { GameObjects, Scene } from "phaser"
 import type { GameMode } from "../../sim/types"
 import { HOW_TO_PANELS, howToPageText } from "../format"
-import { COLORS, MARGIN, TEXT, addBackground } from "../theme"
+import { MARGIN, body, ink, light } from "../theme"
+import { Slice, addCover, addIcon } from "../art"
 import { Button } from "../views/Button"
 
 const CARD_W = 600
@@ -11,8 +12,7 @@ const CARD_H = 640
 const CARD_PAD = 36
 const BUTTON_W = 220
 const BUTTON_H = 80
-const CLOSE_W = 150
-const CLOSE_H = 56
+const CLOSE = 72
 
 type HowToData = { mode: GameMode }
 
@@ -35,31 +35,27 @@ export class HowTo extends Scene {
     }
 
     create() {
-        addBackground(this)
+        addCover(this, "bg-farm")
         const { centerX, centerY } = this.cameras.main
 
-        this.add
-            .text(centerX, centerY - CARD_H / 2 - 110, "How to play", {
-                ...TEXT.label,
-                fontSize: 52
-            })
-            .setOrigin(0.5)
-        this.add
-            .rectangle(centerX, centerY, CARD_W, CARD_H, COLORS.card)
-            .setStrokeStyle(4, COLORS.cardStroke)
+        const titleY = centerY - CARD_H / 2 - 90
+        new Slice(this, "ui-frame-wood", centerX, titleY, 420, 96)
+        this.add.text(centerX, titleY, "How to play", light(46, "#4a2a10")).setOrigin(0.5)
+        new Slice(this, "ui-frame-wood", centerX, centerY, CARD_W + 36, CARD_H + 36)
+        new Slice(this, "ui-card-parchment", centerX, centerY, CARD_W, CARD_H)
         this.title = this.add
-            .text(centerX, centerY - CARD_H / 2 + CARD_PAD, "", { ...TEXT.label, fontSize: 38 })
+            .text(centerX, centerY - CARD_H / 2 + CARD_PAD, "", ink(36, { align: "center" }))
             .setOrigin(0.5, 0)
         this.body = this.add
-            .text(centerX - CARD_W / 2 + CARD_PAD, centerY - CARD_H / 2 + CARD_PAD + 80, "", {
-                ...TEXT.body,
-                fontSize: 26,
-                lineSpacing: 8,
-                wordWrap: { width: CARD_W - CARD_PAD * 2 }
-            })
+            .text(
+                centerX - CARD_W / 2 + CARD_PAD,
+                centerY - CARD_H / 2 + CARD_PAD + 80,
+                "",
+                body(26, { lineSpacing: 8, wordWrap: { width: CARD_W - CARD_PAD * 2 } })
+            )
             .setOrigin(0)
         this.count = this.add
-            .text(centerX, centerY + CARD_H / 2 - CARD_PAD, "", { ...TEXT.body, fontSize: 22 })
+            .text(centerX, centerY + CARD_H / 2 - CARD_PAD, "", ink(22))
             .setOrigin(0.5, 1)
 
         const buttonY = centerY + CARD_H / 2 + 30 + BUTTON_H / 2
@@ -72,7 +68,7 @@ export class HowTo extends Scene {
             BUTTON_H,
             "Back",
             () => this.turn(-1),
-            { fontSize: 32 }
+            { fontSize: 32, style: "neutral", icon: "ui-icon-back", iconSize: 44 }
         )
         this.next = new Button(
             this,
@@ -82,18 +78,16 @@ export class HowTo extends Scene {
             BUTTON_H,
             "Next",
             () => this.turn(1),
-            { fontSize: 32 }
+            { fontSize: 32, style: "green" }
         )
-        new Button(
+        const close = addIcon(
             this,
-            this.scale.width - MARGIN - CLOSE_W / 2,
-            MARGIN + CLOSE_H / 2,
-            CLOSE_W,
-            CLOSE_H,
-            "Close",
-            () => this.close(),
-            { fontSize: 22 }
+            "ui-icon-close",
+            this.scale.width - MARGIN - CLOSE / 2,
+            MARGIN + CLOSE / 2,
+            CLOSE
         )
+        close.setInteractive({ useHandCursor: true }).on("pointerdown", () => this.close())
 
         const keys = this.input.keyboard!
         keys.on("keydown-LEFT", () => this.turn(-1))

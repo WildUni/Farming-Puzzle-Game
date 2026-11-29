@@ -1,5 +1,5 @@
 import { GameObjects, Scene } from "phaser"
-import { loadHubArt, sliceHubArt } from "../hubArt"
+import { loadArt } from "../art"
 
 const VERSION = "v0.1.0"
 const TIP = "Harvest crops to fill orders."
@@ -78,11 +78,10 @@ export class Preloader extends Scene {
         this.load.setPath("assets")
         this.load.image("logo", "logo.png")
         this.load.setPath("")
-        loadHubArt(this)
+        loadArt(this)
     }
 
     create() {
-        sliceHubArt(this)
         this.loaded = 1
     }
 

@@ -81,4 +81,47 @@ function addBackground(scene: Scene): GameObjects.Image {
     return bg.setScale(Math.max(width / bg.width, height / bg.height))
 }
 
-export { MARGIN, COLORS, TEXT, addBackground }
+// The Plot Rush art style's colours (see the art style guide): dark brown ink on cream and
+// parchment, cream with a dark outline on wood and green, selected yellow, growing green.
+const ART = {
+    ink: "#4b260e",
+    softInk: "#6b4626",
+    cream: "#fff8e6",
+    page: 0xf7ead0, // hub page background
+    yellow: 0xfeca04, // selected
+    green: 0x4fb404, // growing, ready, go
+    orange: 0xf08a24,
+    red: 0xd8342c,
+    blue: 0x4cb3f0,
+    purple: 0x9b6cd9, // power-ups
+    grey: 0x9a948a, // disabled tint
+    rushTint: 0xffc890, // a rush order's ticket
+    frozenTint: 0xbfe6ff
+}
+
+const FONT = "Arial Black, Arial"
+
+// Heading text in dark brown, for cream, parchment and yellow.
+function ink(fontSize: number, extra: TextStyle = {}): TextStyle {
+    return { fontFamily: FONT, fontSize, color: ART.ink, ...extra }
+}
+
+// Body text in dark brown, lighter weight.
+function body(fontSize: number, extra: TextStyle = {}): TextStyle {
+    return { fontFamily: "Arial", fontStyle: "bold", fontSize, color: ART.softInk, ...extra }
+}
+
+// Cream text with a dark outline, for wood, green, blue and the board.
+function light(fontSize: number, stroke = "#3b2410", extra: TextStyle = {}): TextStyle {
+    return {
+        fontFamily: FONT,
+        fontSize,
+        color: ART.cream,
+        stroke,
+        strokeThickness: Math.max(3, Math.round(fontSize / 6)),
+        ...extra
+    }
+}
+
+export { MARGIN, COLORS, TEXT, ART, FONT, addBackground, ink, body, light }
+export type { TextStyle }

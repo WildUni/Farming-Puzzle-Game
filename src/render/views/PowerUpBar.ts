@@ -1,103 +1,135 @@
-// Row of power-up slot buttons under the plots, plus a line listing running effects.
-// Hidden when power-ups are off. Reports clicks by slot index.
+// The power-up tab on the left edge of the board: one round slot per power-up slot, top to
+// bottom, each showing the held power-up's badge (or an empty dashed slot). Hidden when
+// power-ups are off. Reports clicks by slot index. Pointing at a slot, or aiming one, shows its
+// name and what it does (powerUpButtonText) on the line under the board; otherwise that line
+// lists the running effects.
 import { GameObjects, Scene } from "phaser"
 import type { GameState } from "../../sim/types"
 import { modifiersFor } from "../../sim/upgrades"
 import { POWER_UPS, canUsePowerUp, powerUpTargets } from "../../sim/powerups"
 import { activeEffectText, powerUpButtonText, scarecrowText, shownEffects } from "../format"
-import { COLORS, TEXT } from "../theme"
+import { ART, light } from "../theme"
+import { Slice, addIcon, fitIcon, powerUpIcon } from "../art"
+import { PLAY } from "./layout"
 
-const BUTTON_W = 200
-const BUTTON_H = 84
-const BUTTON_GAP = 14
-const TOP = 900 // below the plot grid
-const EFFECTS_GAP = 14 // between the buttons and the effects line
+const SLOT = 66
+const SLOT_GAP = 12
+const HEADER = 50
+const TAB_X = PLAY.sideTabW / 2 - 6
+const SLOT_X = TAB_X + 6 // the visible middle of the tab
 
-type Slot = { box: GameObjects.Rectangle; label: GameObjects.Text; enabled: boolean }
+type Slot = {
+    icon: GameObjects.Image
+    ring: GameObjects.Graphics
+    zone: GameObjects.Zone
+    enabled: boolean
+    text: string // powerUpButtonText, or "" for an empty slot
+}
 
 export class PowerUpBar {
     private scene: Scene
     private onClick: (slot: number) => void
+    private tab: Slice
+    private header: GameObjects.Image
     private slots: Slot[] = []
+    private hovered: number | null = null
+    private choosing: number | null = null
     private effects: GameObjects.Text
+    private effectsLine = ""
 
     constructor(scene: Scene, onClick: (slot: number) => void) {
         this.scene = scene
         this.onClick = onClick
+        this.tab = new Slice(scene, "ui-side-tab-left", TAB_X, PLAY.sideTop, PLAY.sideTabW, 200)
+        this.header = addIcon(scene, "ui-icon-powerups", SLOT_X, PLAY.sideTop + 30, 42)
         this.effects = scene.add
-            .text(scene.scale.width / 2, TOP + BUTTON_H + EFFECTS_GAP, "", TEXT.title)
-            .setOrigin(0.5, 0)
+            .text(PLAY.width / 2, PLAY.effectsY, "", light(20, "#3b2410", { align: "center" }))
+            .setOrigin(0.5)
+            .setDepth(30)
     }
 
-    // `choosing` is the slot whose plot target is being picked, or null.
+    // `choosing` is the slot whose target is being picked, or null.
     update(state: GameState, choosing: number | null): void {
         const visible = state.allowPowerUps
         const count = modifiersFor(state.upgrades).powerUpSlots
         if (this.slots.length !== count) this.build(count)
+        this.choosing = choosing
+        this.tab.setVisible(visible)
+        this.header.setVisible(visible)
 
         this.slots.forEach((slot, i) => {
-            slot.box.setVisible(visible)
-            slot.label.setVisible(visible)
+            for (const part of [slot.icon, slot.ring]) part.setVisible(visible)
+            slot.zone.input!.enabled = visible
             if (!visible) return
             const id = state.powerUps[i]
             if (id === undefined) {
                 slot.enabled = false
-                slot.label.setText("")
+                slot.text = ""
+                fitIcon(slot.icon, "ui-slot-empty", SLOT)
             } else {
                 const def = POWER_UPS.powerUps[id]
-                slot.label.setText(powerUpButtonText(def, state.upgrades))
+                slot.text = powerUpButtonText(def, state.upgrades)
                 const targets = def.target !== null ? powerUpTargets(state, i) : []
                 slot.enabled =
                     def.target !== null
                         ? targets.some((t) => canUsePowerUp(state, i, t))
                         : canUsePowerUp(state, i, null)
+                fitIcon(slot.icon, powerUpIcon(id), SLOT)
             }
-            const held = id !== undefined
-            slot.box.setFillStyle(
-                !held ? COLORS.slotEmpty : slot.enabled ? COLORS.powerUp : COLORS.buttonDisabled
-            )
-            slot.box.setStrokeStyle(
-                i === choosing ? 4 : 2,
-                i === choosing ? COLORS.highlight : COLORS.cardStroke
-            )
-            slot.label.setAlpha(slot.enabled ? 1 : 0.6)
-            slot.box.input!.cursor = slot.enabled ? "pointer" : "default"
+            slot.icon.setAlpha(id === undefined || slot.enabled ? 1 : 0.45)
+            slot.ring.setVisible(i === choosing)
+            slot.zone.input!.cursor = slot.enabled ? "pointer" : "default"
         })
 
         const lines = shownEffects(state).map((a) => activeEffectText(a, state.tick))
         const scarecrow = scarecrowText(state)
         if (scarecrow !== null) lines.push(scarecrow)
         // Shown even with power-ups off, since Scarecrow is an event.
-        this.effects.setVisible(lines.length > 0)
-        this.effects.setText(lines.join("   "))
+        this.effectsLine = lines.join("   ")
+        this.refreshCaption()
     }
 
-    // Lays out `count` slot buttons centered under the plots. Rebuilt when the count changes.
+    // The aimed or pointed-at slot's text, else the running effects.
+    private refreshCaption(): void {
+        const shown = this.choosing ?? this.hovered
+        const text = shown === null ? "" : (this.slots[shown]?.text ?? "")
+        const caption = text === "" ? this.effectsLine : text.replace("\n", ": ")
+        this.effects.setText(caption).setVisible(caption !== "")
+        this.effects.setColor(text === "" ? ART.cream : "#fff2a8")
+    }
+
+    // Lays out `count` slots down the tab. Rebuilt when the count changes.
     private build(count: number): void {
         this.slots.forEach((s) => {
-            s.box.destroy()
-            s.label.destroy()
+            s.icon.destroy()
+            s.ring.destroy()
+            s.zone.destroy()
         })
-        const step = BUTTON_W + BUTTON_GAP
-        const x0 = this.scene.scale.width / 2 - ((count - 1) * step) / 2
+        const height = HEADER + count * (SLOT + SLOT_GAP) + 20
+        this.tab.resize(PLAY.sideTabW, height).setY(PLAY.sideTop + height / 2)
+        this.header.setY(PLAY.sideTop + 30)
         this.slots = Array.from({ length: count }, (_, i) => {
-            const x = x0 + i * step
+            const x = SLOT_X
+            const y = PLAY.sideTop + HEADER + 8 + i * (SLOT + SLOT_GAP) + SLOT / 2
             const slot: Slot = {
                 enabled: false,
-                box: this.scene.add
-                    .rectangle(x, TOP + BUTTON_H / 2, BUTTON_W, BUTTON_H, COLORS.slotEmpty)
-                    .setInteractive({ useHandCursor: true }),
-                label: this.scene.add
-                    .text(x, TOP + BUTTON_H / 2, "", {
-                        ...TEXT.label,
-                        fontSize: 15,
-                        wordWrap: { width: BUTTON_W - 16 }
-                    })
-                    .setOrigin(0.5)
+                text: "",
+                icon: addIcon(this.scene, "ui-slot-empty", x, y, SLOT),
+                ring: this.scene.add
+                    .graphics()
+                    .lineStyle(5, ART.yellow, 1)
+                    .strokeCircle(x, y, SLOT / 2 + 4),
+                zone: this.scene.add.zone(x, y, SLOT + 8, SLOT + 8).setInteractive()
             }
-            slot.box
-                .on("pointerover", () => slot.enabled && slot.box.setFillStyle(COLORS.powerUpHover))
-                .on("pointerout", () => slot.enabled && slot.box.setFillStyle(COLORS.powerUp))
+            slot.zone
+                .on("pointerover", () => {
+                    this.hovered = i
+                    this.refreshCaption()
+                })
+                .on("pointerout", () => {
+                    if (this.hovered === i) this.hovered = null
+                    this.refreshCaption()
+                })
                 .on("pointerdown", () => slot.enabled && this.onClick(i))
             return slot
         })

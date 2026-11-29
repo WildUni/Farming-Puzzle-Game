@@ -1,5 +1,7 @@
 // The shop page: a scene launched over the Game scene while the shop is open (the clock is
-// stopped). The Game scene keeps the GameState, the tick loop and the action log; it hands this
+// stopped). Drawn from the art pack: a wooden header with the coins held and a close button,
+// yellow section tabs, parchment stock cards with a ribbon in the item's colour, and a green
+// Back to farm button. The Game scene keeps the GameState, the tick loop and the action log; it hands this
 // page a way to read the state and its act() function, so every move made here is checked by
 // the sim and logged. Three sections: Shop (stock, Restock), Storage (selling crops, making
 // fertilizer) and Your upgrades (selling copies back). See specs/ui.md.
@@ -29,14 +31,15 @@ import {
     sellRefundText,
     shopItemText,
     shopPriceText,
-    shopTitleText,
     storageFill,
     storageText,
     targetText,
     targetTitle
 } from "../format"
-import { COLORS, MARGIN, TEXT } from "../theme"
+import { ART, COLORS, MARGIN, body, ink, light } from "../theme"
+import { Bar, Slice, addIcon, cropIcon, powerUpIcon, upgradeIcon } from "../art"
 import { Button } from "../views/Button"
+import type { ButtonStyle } from "../views/Button"
 
 type Section = "shop" | "storage" | "upgrades"
 
@@ -54,23 +57,27 @@ type ShopData = {
     close: () => void
 }
 
-const TITLE_Y = 60
-const TABS_Y = 130
-const TAB_W = 210
-const TAB_H = 56
-const TOP = 190 // where a section's content starts
-const CLOSE_Y = 1200
+const HEADER_H = 104
+const TITLE_Y = 50
+const TABS_Y = 146
+const TAB_W = 216
+const TAB_H = 62
+const TOP = 196 // where a section's content starts
+const CLOSE_Y = 1206
 const BUTTON_W = 220
-const BUTTON_H = 64
-const CARD_W = 210
-const CARD_H = 240
-const SMALL_H = 180 // power-up and life cards
-const CARD_GAP = 16
-const STROKE = 5
-const BUY_H = 44
-const ROW_H = 64 // one owned copy in Your upgrades
+const BUTTON_H = 66
+const CARD_W = 214
+const CARD_H = 330
+const SMALL_H = 292 // power-up and life cards
+const CARD_GAP = 14
+const BUY_H = 52
+const ROW_H = 76 // one owned copy in Your upgrades
 const ROW_GAP = 8
 const LIST_BOTTOM = 1110 // Your upgrades scrolls past this
+
+// Ribbon colour on a stock card: the tier for an upgrade, purple for a power-up, red for a life.
+const POWER_UP_BAND = ART.purple
+const LIFE_BAND = ART.red
 
 export class Shop extends Scene {
     private data_!: ShopData
@@ -79,7 +86,7 @@ export class Shop extends Scene {
     private cropId = "" // crop picked in Storage
     private amount = 1 // how many to sell in Storage
     private scroll = 0 // first row shown in Your upgrades
-    private title!: GameObjects.Text
+    private coins!: GameObjects.Text
     private tabs: Button[] = []
     private parts: { destroy(): void }[] = [] // the open section, rebuilt when it changes
     private built: string | null = null // key of what the section was built for
@@ -102,11 +109,19 @@ export class Shop extends Scene {
     create() {
         const { width, height } = this.scale
         // Covers the play screen and swallows its clicks.
-        this.add.rectangle(0, 0, width, height, COLORS.cardStroke).setOrigin(0).setInteractive()
-        this.title = this.add
-            .text(width / 2, TITLE_Y, "", { ...TEXT.label, fontSize: 36 })
-            .setOrigin(0.5)
-        const step = TAB_W + 12
+        this.add.rectangle(0, 0, width, height, ART.page).setOrigin(0).setInteractive()
+
+        // Header: Shop and the paused sign, the coins held, and a close button.
+        new Slice(this, "ui-frame-wood", width / 2, HEADER_H / 2 - 8, width + 24, HEADER_H + 16)
+        this.add.text(MARGIN + 4, TITLE_Y, "Shop", light(42, "#4a2a10")).setOrigin(0, 0.5)
+        addIcon(this, "ui-icon-paused", MARGIN + 160, TITLE_Y - 2, 50)
+        new Slice(this, "ui-button-yellow", 488, TITLE_Y, 190, 58)
+        addIcon(this, "ui-icon-coin", 418, TITLE_Y, 42)
+        this.coins = this.add.text(504, TITLE_Y, "", ink(28)).setOrigin(0.5)
+        const closeIcon = addIcon(this, "ui-icon-close", width - 52, TITLE_Y, 64)
+        closeIcon.setInteractive({ useHandCursor: true }).on("pointerdown", () => this.close())
+
+        const step = TAB_W + 10
         this.tabs = SECTIONS.map(
             ([section, name], i) =>
                 new Button(
@@ -117,11 +132,12 @@ export class Shop extends Scene {
                     TAB_H,
                     name,
                     () => this.show(section),
-                    { fontSize: 20 }
+                    { style: "neutral", fontSize: 22 }
                 )
         )
-        new Button(this, width / 2, CLOSE_Y, BUTTON_W, BUTTON_H, "Close", () => this.close(), {
-            fontSize: 22
+        new Button(this, width / 2, CLOSE_Y, 380, 86, "Back to farm", () => this.close(), {
+            style: "green",
+            fontSize: 32
         })
         this.input.on("wheel", (_p: unknown, _o: unknown, _dx: number, dy: number) => {
             if (this.section === "upgrades") this.scrollBy(Math.sign(dy))
@@ -178,7 +194,7 @@ export class Shop extends Scene {
     // Rebuilds the open section when anything it shows has changed.
     private refresh(): void {
         const state = this.state
-        this.title.setText(shopTitleText(state))
+        this.coins.setText(String(state.coins))
         this.tabs.forEach((b, i) => b.setSelected(SECTIONS[i][0] === this.section))
         const key = JSON.stringify([
             this.section,
@@ -222,11 +238,20 @@ export class Shop extends Scene {
         const row2 = row1 + CARD_H / 2 + CARD_GAP + SMALL_H / 2
         this.cardRow(state, others, row2, SMALL_H)
 
-        const restockY = row2 + SMALL_H / 2 + 70
-        this.addButton(width / 2, restockY, 280, 76, restockText(state), canRestock(state), () =>
-            this.act({ type: "restockShop" })
+        const restockY = row2 + SMALL_H / 2 + 66
+        this.addButton(
+            width / 2,
+            restockY,
+            320,
+            80,
+            restockText(state).replace("\n", " · "),
+            canRestock(state),
+            () => this.act({ type: "restockShop" }),
+            22,
+            "green",
+            "ui-icon-restock"
         )
-        this.addText(width / 2, restockY + 64, freeRestockText(state), 20)
+        this.addText(width / 2, restockY + 66, freeRestockText(state), 20)
     }
 
     // One row of stock cards centred at height y.
@@ -237,40 +262,50 @@ export class Shop extends Scene {
         slots.forEach((slot, i) => {
             const item = state.shop.stock![slot]
             const x = x0 + i * step
-            const frame =
+            const top = y - h / 2
+            const band =
                 item.kind === "upgrade"
                     ? COLORS.tier[item.tier]
                     : item.kind === "powerUp"
-                      ? COLORS.powerUp
-                      : COLORS.eventTarget
+                      ? POWER_UP_BAND
+                      : LIFE_BAND
+            const picture =
+                item.kind === "upgrade"
+                    ? upgradeIcon(item.id)
+                    : item.kind === "powerUp"
+                      ? powerUpIcon(item.id)
+                      : "shop-life"
             const maxed = isMaxed(state, slot, this.data_.crops)
             const faded = item.sold || maxed ? 0.5 : 1
-            const box = this.add
-                .rectangle(x, y, CARD_W, h, COLORS.card)
-                .setStrokeStyle(STROKE, frame)
+            const card = new Slice(this, "ui-card-parchment", x, y, CARD_W, h).setAlpha(faded)
+            const ribbon = new Slice(this, "ui-card-band", x, top + 24, CARD_W - 20, 32)
+                .setTint(band)
                 .setAlpha(faded)
+            const icon = addIcon(this, picture, x, top + 84, 78).setAlpha(faded)
             const label = this.add
-                .text(x, y - BUY_H / 2 - 4, shopItemText(state, slot), {
-                    ...TEXT.body,
-                    fontSize: 19,
-                    align: "center",
-                    lineSpacing: 6,
-                    wordWrap: { width: CARD_W - 20 }
-                })
-                .setOrigin(0.5)
+                .text(
+                    x,
+                    top + 130,
+                    shopItemText(state, slot),
+                    body(16, { align: "center", lineSpacing: 2, wordWrap: { width: CARD_W - 22 } })
+                )
+                .setOrigin(0.5, 0)
                 .setAlpha(faded)
-            this.parts.push(box, label)
-            const buyY = y + h / 2 - BUY_H / 2 - 10
+            this.parts.push(card, ribbon, icon, label)
+            const buyY = y + h / 2 - BUY_H / 2 - 12
             const price = shopPriceText(state, slot, this.data_.crops)
             if (item.sold || maxed) {
-                // SOLD or Maxed: a label where the button was.
-                this.addText(x, buyY, price, 22)
+                // SOLD or Maxed: a badge where the button was.
+                if (maxed && !item.sold) {
+                    this.parts.push(this.add.image(x, buyY, "ui-badge-maxed").setScale(1.4))
+                }
+                this.addText(x, buyY, price, 20)
                 return
             }
             this.addButton(
                 x,
                 buyY,
-                CARD_W - 30,
+                CARD_W - 34,
                 BUY_H,
                 price,
                 canBuyAny(state, slot, this.data_.crops),
@@ -280,7 +315,10 @@ export class Shop extends Scene {
                         this.choosing = slot
                         this.refresh()
                     }
-                }
+                },
+                20,
+                "yellow",
+                "ui-icon-coin"
             )
         })
     }
@@ -330,11 +368,21 @@ export class Shop extends Scene {
                     )
                     this.refresh()
                 },
-                promote ? 16 : 20
+                promote ? 16 : 20,
+                "neutral"
             )
         })
-        this.addButton(width / 2, LIST_BOTTOM - 40, BUTTON_W, BUTTON_H, "Back", true, () =>
-            this.back()
+        this.addButton(
+            width / 2,
+            LIST_BOTTOM - 40,
+            BUTTON_W,
+            BUTTON_H,
+            "Back",
+            true,
+            () => this.back(),
+            22,
+            "neutral",
+            "ui-icon-back"
         )
     }
 
@@ -350,24 +398,16 @@ export class Shop extends Scene {
         const crop = crops[this.cropId]
 
         // Storage bar.
-        const barW = width - 2 * MARGIN
-        const barY = TOP + 30
+        const barY = TOP + 44
         const full = isStorageFull(state)
-        const track = this.add
-            .rectangle(MARGIN, barY, barW, 30, COLORS.barTrack)
-            .setOrigin(0, 0.5)
-            .setStrokeStyle(2, COLORS.card)
-        const fill = this.add
-            .rectangle(
-                MARGIN,
-                barY,
-                barW * storageFill(state),
-                30,
-                full ? COLORS.barUrgent : COLORS.barFill
-            )
-            .setOrigin(0, 0.5)
-        this.parts.push(track, fill)
-        this.addText(width / 2, barY, full ? `${storageText(state)}  FULL` : storageText(state), 20)
+        const crate = addIcon(this, "ui-icon-storage-crate", MARGIN + 36, barY, 72)
+        const bar = new Bar(this, MARGIN + 84, barY + 16, width - 2 * MARGIN - 84, 24).set(
+            storageFill(state),
+            full ? ART.red : ART.green
+        )
+        const storage = full ? `${storageText(state)}  FULL` : storageText(state)
+        const label = this.add.text(MARGIN + 86, barY - 16, storage, ink(24)).setOrigin(0, 0.5)
+        this.parts.push(crate, bar, label)
 
         // One button per crop; clicking one selects it.
         const cropW = 200
@@ -376,22 +416,25 @@ export class Shop extends Scene {
         ids.forEach((id, i) => {
             const b = this.addButton(
                 x0 + i * step,
-                TOP + 120,
+                TOP + 140,
                 cropW,
-                BUTTON_H,
+                84,
                 barnCropText(id, state),
                 true,
                 () => {
                     this.cropId = id
                     this.amount = 1
                     this.refresh()
-                }
+                },
+                19,
+                "neutral",
+                cropIcon(id)
             )
             b.setSelected(id === this.cropId)
         })
 
         // - amount +
-        const rowY = TOP + 220
+        const rowY = TOP + 250
         this.addButton(
             width / 2 - 110,
             rowY,
@@ -403,13 +446,12 @@ export class Shop extends Scene {
                 this.amount = Math.max(1, amount - 1)
                 this.refresh()
             },
-            28
+            30,
+            "neutral"
         )
-        const amountBox = this.add
-            .rectangle(width / 2, rowY, 110, BUTTON_H, COLORS.card)
-            .setStrokeStyle(2, COLORS.cardStroke)
+        const amountBox = new Slice(this, "ui-pill-parchment", width / 2, rowY, 120, BUTTON_H)
         const amountText = this.add
-            .text(width / 2, rowY, String(held > 0 ? amount : 0), { ...TEXT.body, fontSize: 28 })
+            .text(width / 2, rowY, String(held > 0 ? amount : 0), ink(30))
             .setOrigin(0.5)
         this.parts.push(amountBox, amountText)
         this.addButton(
@@ -423,41 +465,58 @@ export class Shop extends Scene {
                 this.amount = Math.min(held, amount + 1)
                 this.refresh()
             },
-            28
+            30,
+            "neutral"
         )
 
         // Sell, Sell all.
-        const sellY = TOP + 310
+        const sellY = TOP + 350
         this.addButton(
-            width / 2 - 125,
+            width / 2 - 135,
             sellY,
-            230,
-            BUTTON_H,
+            250,
+            80,
             sellButtonText(state, crop, amount),
             held > 0,
             () => {
                 this.act({ type: "sellCrop", cropId: this.cropId, amount })
                 this.amount = 1
                 this.refresh()
-            }
+            },
+            19,
+            "yellow",
+            "ui-icon-sell"
         )
-        this.addButton(width / 2 + 125, sellY, 230, BUTTON_H, "Sell all", held > 0, () => {
-            this.act({ type: "sellCrop", cropId: this.cropId, amount: held })
-            this.amount = 1
-            this.refresh()
-        })
+        this.addButton(
+            width / 2 + 135,
+            sellY,
+            250,
+            80,
+            "Sell all",
+            held > 0,
+            () => {
+                this.act({ type: "sellCrop", cropId: this.cropId, amount: held })
+                this.amount = 1
+                this.refresh()
+            },
+            22,
+            "yellow",
+            "ui-icon-sell"
+        )
 
         // Make fertilizer.
         const allowed = fertilizerAllowed(state)
         this.addButton(
             width / 2,
-            TOP + 410,
-            300,
-            BUTTON_H,
+            TOP + 460,
+            360,
+            84,
             makeFertilizerText(crop, allowed),
             allowed && held >= crop.fertilizerCost,
             () => this.act({ type: "makeFertilizer", cropId: this.cropId }),
-            18
+            19,
+            "blue",
+            "ui-icon-compost"
         )
     }
 
@@ -476,34 +535,45 @@ export class Shop extends Scene {
         state.upgrades.slice(this.scroll, this.scroll + shown).forEach((copy, row) => {
             const index = this.scroll + row
             const y = TOP + ROW_H / 2 + row * (ROW_H + ROW_GAP)
-            const box = this.add
-                .rectangle(MARGIN, y, listW, ROW_H, COLORS.card)
+            const box = new Slice(this, "ui-card-parchment", MARGIN + listW / 2, y, listW, ROW_H)
+            const strip = this.add
+                .rectangle(MARGIN + 6, y, 10, ROW_H - 18, COLORS.tier[copy.tier])
                 .setOrigin(0, 0.5)
-                .setStrokeStyle(4, COLORS.tier[copy.tier])
+            const icon = addIcon(this, upgradeIcon(copy.id), MARGIN + 52, y, 56)
             const name = this.add
-                .text(MARGIN + 16, y, ownedUpgradeText(copy), {
-                    ...TEXT.body,
-                    fontSize: 20,
-                    wordWrap: { width: listW - sellW - 40 }
-                })
+                .text(
+                    MARGIN + 92,
+                    y,
+                    ownedUpgradeText(copy),
+                    body(18, { wordWrap: { width: listW - sellW - 110 } })
+                )
                 .setOrigin(0, 0.5)
-            this.parts.push(box, name)
+            this.parts.push(box, strip, icon, name)
             this.addButton(
-                width - MARGIN - sellW / 2 - 8,
+                width - MARGIN - sellW / 2 - 10,
                 y,
                 sellW,
-                ROW_H - 12,
+                ROW_H - 20,
                 sellRefundText(state, index),
                 canSell(state, index),
                 () => this.act({ type: "sellUpgrade", index }),
-                17
+                17,
+                "yellow"
             )
         })
         // Scroll buttons, past what fits (the mouse wheel scrolls too).
         if (state.upgrades.length > shown) {
             const y = LIST_BOTTOM + 30
-            this.addButton(width / 2 - 70, y, 110, 44, "▲", this.scroll > 0, () =>
-                this.scrollBy(-1)
+            this.addButton(
+                width / 2 - 70,
+                y,
+                110,
+                48,
+                "▲",
+                this.scroll > 0,
+                () => this.scrollBy(-1),
+                20,
+                "neutral"
             )
             this.addButton(
                 width / 2 + 70,
@@ -512,7 +582,9 @@ export class Shop extends Scene {
                 44,
                 "▼",
                 this.scroll + shown < state.upgrades.length,
-                () => this.scrollBy(1)
+                () => this.scrollBy(1),
+                20,
+                "neutral"
             )
         }
     }
@@ -520,7 +592,7 @@ export class Shop extends Scene {
     // ------------------------------------------------------------------------------------------
 
     private addText(x: number, y: number, text: string, size: number): void {
-        const t = this.add.text(x, y, text, { ...TEXT.label, fontSize: size }).setOrigin(0.5)
+        const t = this.add.text(x, y, text, ink(size, { align: "center" })).setOrigin(0.5)
         this.parts.push(t)
     }
 
@@ -532,9 +604,16 @@ export class Shop extends Scene {
         text: string,
         enabled: boolean,
         onClick: () => void,
-        fontSize = 20
+        fontSize = 20,
+        style: ButtonStyle = "green",
+        icon?: string
     ): Button {
-        const b = new Button(this, x, y, w, h, text, onClick, { fontSize }).setEnabled(enabled)
+        const b = new Button(this, x, y, w, h, text, onClick, {
+            fontSize,
+            style,
+            icon,
+            iconSize: Math.min(52, Math.round(h * 0.66))
+        }).setEnabled(enabled)
         this.parts.push(b)
         return b
     }

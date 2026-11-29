@@ -6,7 +6,9 @@ import { bestScoreText, debugText, MAX_SEED } from "../format"
 import { recordScore } from "../../app/saves"
 import { finalScore } from "../../sim/scoring"
 import { getSave, putSave } from "../saves"
-import { COLORS, MARGIN, TEXT } from "../theme"
+import { MARGIN, TEXT, light } from "../theme"
+import { addCover } from "../art"
+import { PLAY } from "../views/layout"
 import { OrdersView } from "../views/OrdersView"
 import { StatsView } from "../views/StatsView"
 import { PlotsView } from "../views/PlotsView"
@@ -85,7 +87,7 @@ export class Game extends Scene {
     }
 
     create() {
-        this.cameras.main.setBackgroundColor(COLORS.background)
+        addCover(this, "bg-board")
 
         this.crops = this.registry.get("crops") as CropTable
         this.state = createGame(this.seed, {
@@ -109,16 +111,9 @@ export class Game extends Scene {
         this.cropBar = new CropBar(this, this.crops, (cropId) => this.onCropPick(cropId))
         this.selectedCrop = this.cropBar.first
         this.stats.update(this.state) // builds the table so its height is known
-        this.pause = new PauseView(this, this.scale.width - MARGIN, this.stats.bottom + GAP, {
-            onToggle: () => this.togglePause(),
-            onRestart: () => this.restartNewSeed(),
-            onQuit: () => this.scene.start("MainMenu", { mode: this.mode })
-        })
-        this.buyLife = new BuyLifeView(
-            this,
-            this.scale.width - MARGIN,
-            this.pause.bottom + GAP,
-            () => this.act({ type: "buyLife" })
+        this.buyLife = new BuyLifeView(this, PLAY.sideTop, () => this.act({ type: "buyLife" }))
+        this.miracle = new MiracleGrowView(this, this.buyLife.bottom + GAP, () =>
+            this.toggleMiracle()
         )
         this.upgradePick = new UpgradePickView(
             this,
@@ -132,22 +127,16 @@ export class Game extends Scene {
             () => this.act({ type: "rerollOffer" })
         )
         this.powerUpBar = new PowerUpBar(this, (slot) => this.onPowerUpClick(slot))
-        this.shopButton = new ShopButtonView(
-            this,
-            this.scale.width - MARGIN,
-            this.buyLife.bottom + GAP,
-            () => this.openShop()
-        )
-        this.miracle = new MiracleGrowView(
-            this,
-            this.scale.width - MARGIN,
-            this.shopButton.bottom + GAP,
-            () => this.toggleMiracle()
-        )
         this.eventBanner = new EventBanner(this)
         this.rushBanner = new RushBanner(this)
         this.drawer = new DrawerView(this, () => this.toggleFertilizing())
+        this.shopButton = new ShopButtonView(this, () => this.openShop())
         this.raccoon = new RaccoonView(this, () => this.act({ type: "shooRaccoon" }))
+        this.pause = new PauseView(this, {
+            onToggle: () => this.togglePause(),
+            onRestart: () => this.restartNewSeed(),
+            onQuit: () => this.scene.start("MainMenu", { mode: this.mode })
+        })
         this.debugPanel = import.meta.env.DEV
             ? new DebugPanel(this.crops, (change) => this.applyDebug(change))
             : null
@@ -161,8 +150,9 @@ export class Game extends Scene {
             () => this.scene.start("MainMenu", { mode: this.mode })
         )
         this.debug = this.add
-            .text(MARGIN, this.scale.height - MARGIN, "", TEXT.debug)
+            .text(MARGIN, PLAY.barTop - 4, "", { ...TEXT.debug, fontSize: 13 })
             .setOrigin(0, 1)
+            .setAlpha(0.7)
             .setDepth(1000)
 
         const keys = this.input.keyboard!
@@ -238,8 +228,8 @@ export class Game extends Scene {
         this.shopButton.update(this.state, this.paused)
         this.powerUpBar.update(this.state, this.choosingSlot)
         this.miracle.update(this.state, this.miracling)
-        this.eventBanner.update(this.state)
-        this.rushBanner.update(this.state)
+        this.eventBanner.update(this.state, this.orders.bottom)
+        this.rushBanner.update(this.state, this.orders.bottom)
         this.pause.update(this.paused)
         this.buyLife.update(this.state)
         this.upgradePick.update(this.state)
@@ -276,7 +266,7 @@ export class Game extends Scene {
                 ? this.stats.scorePoint
                 : { x: card.x + card.w / 2, y: card.y + card.h / 2 }
         const text = this.add
-            .text(at.x, at.y, `+${points}`, { ...TEXT.label, fontSize: 40, color: "#ffe14d" })
+            .text(at.x, at.y, `+${points}`, light(42, "#4a2a10", { color: "#ffe14d" }))
             .setOrigin(0.5)
             .setDepth(140) // above the board, below the upgrade pick
         this.tweens.add({

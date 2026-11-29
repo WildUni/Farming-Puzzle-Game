@@ -21,6 +21,13 @@ import {
     isFogged,
     statRows,
     cropButtonText,
+    orderTitle,
+    orderCropRows,
+    orderFooterText,
+    cropName,
+    cropStatsText,
+    INVENTORY_TITLE,
+    INVENTORY_SECTIONS,
     orderTimeFraction,
     isOrderUrgent,
     parseSeed,
@@ -138,6 +145,28 @@ describe("orderText", () => {
         }
         const state = { ...game("timed"), tick: 100, inventory: { garlic: 2 } }
         expect(orderText(order, state)).toBe("Order #3\ngarlic x4  (have 2)\nvalue 8   0:50")
+    })
+
+    it("orderCropRows and orderFooterText split it up for the order ticket", () => {
+        const order: Order = {
+            id: 3,
+            required: { garlic: 4, carrot: 1 },
+            value: 8,
+            expiresAt: 600,
+            timeLimit: 600,
+            small: false,
+            rush: false,
+            tip: 0,
+            mixed: false,
+            giant: null
+        }
+        const state = { ...game("timed"), tick: 100, inventory: { garlic: 2 } }
+        expect(orderTitle(order)).toBe("Order #3")
+        expect(orderCropRows(order, state)).toEqual([
+            { cropId: "garlic", amount: "x4", have: "have 2" },
+            { cropId: "carrot", amount: "x1", have: "have 0" }
+        ])
+        expect(orderFooterText(order, state)).toEqual({ value: "8", time: "0:50" })
     })
 })
 
@@ -410,6 +439,22 @@ describe("gameOverText", () => {
 describe("cropButtonText", () => {
     it("shows the crop id and its grow time", () => {
         expect(cropButtonText(crops.carrot)).toBe("carrot\n0:15")
+    })
+})
+
+describe("Inventory text", () => {
+    it("cropName capitalises the crop id", () => {
+        expect(cropName(crops.carrot)).toBe("Carrot")
+        expect(cropName(crops.garlic)).toBe("Garlic")
+    })
+
+    it("cropStatsText lists grow time, yield and order value", () => {
+        expect(cropStatsText(crops.carrot)).toEqual(["Grows in 0:15", "Yield 2", "Value 8 each"])
+    })
+
+    it("has a title and two sections", () => {
+        expect(INVENTORY_TITLE).toBe("Inventory")
+        expect(INVENTORY_SECTIONS).toEqual(["Crops", "Power-ups"])
     })
 })
 
@@ -718,6 +763,7 @@ describe("second batch text: fog, worms, sneak peek, steady pace", () => {
             giant: null
         }
         expect(orderText(order, fogged(12))).toBe("Order #2\ngarlic x3  (have 0)\nvalue 6   ?:??")
+        expect(orderFooterText(order, fogged(12)).time).toBe("?:??")
     })
 
     it("marks an order Small order halved", () => {

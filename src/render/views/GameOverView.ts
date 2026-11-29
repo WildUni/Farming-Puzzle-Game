@@ -1,52 +1,79 @@
-// End-of-run panel: a shade over the board, a title and summary for the mode, the high-score line,
-// and Restart / Menu buttons. The shade swallows clicks so the finished board can't be used.
+// End-of-run panel: a shade over the board, and a wooden panel with the title, a parchment card
+// with the summary for the mode and the high-score line, and Restart / Menu buttons. The shade
+// swallows clicks so the finished board can't be used.
 import { GameObjects, Scene } from "phaser"
 import type { GameState } from "../../sim/types"
 import { gameOverText, gameOverTitle } from "../format"
-import { COLORS, TEXT } from "../theme"
+import { COLORS, body, light } from "../theme"
+import { Slice, addIcon } from "../art"
+import { Button } from "./Button"
 
-const PANEL_W = 480
-const PANEL_H = 570 // room for the score breakdown, the run's stats and the best line (up to 9)
-const BUTTON_W = 190
-const BUTTON_H = 72
+const PANEL_W = 540
+const PANEL_H = 760 // room for the score breakdown, the run's stats and the best line (up to 9)
+const CARD_W = 460
+const CARD_H = 470
+const BUTTON_W = 200
+const BUTTON_H = 80
 const BUTTON_GAP = 24
-const DEPTH = 300 // above the pause shade and the plant picker
+const DEPTH = 300 // above the pause shade
 
 export class GameOverView {
-    private root: GameObjects.Container
     private shade: GameObjects.Rectangle
+    private parts: { setVisible(v: boolean): unknown }[]
+    private buttons: Button[]
     private title: GameObjects.Text
     private summary: GameObjects.Text
 
     constructor(scene: Scene, onRestart: () => void, onMenu: () => void) {
         const { width, height } = scene.scale
+        const cx = width / 2
+        const cy = height / 2
 
         this.shade = scene.add
-            .rectangle(0, 0, width, height, COLORS.shade, 0.6)
+            .rectangle(0, 0, width, height, COLORS.shade, 0.55)
             .setOrigin(0)
             .setDepth(DEPTH)
             .setInteractive()
 
-        const panel = scene.add
-            .rectangle(0, 0, PANEL_W, PANEL_H, COLORS.card)
-            .setStrokeStyle(4, COLORS.cardStroke)
+        const top = cy - PANEL_H / 2
         this.title = scene.add
-            .text(0, -PANEL_H / 2 + 50, "", { ...TEXT.label, fontSize: 48 })
+            .text(cx, top + 70, "", light(50, "#4a2a10"))
             .setOrigin(0.5)
+            .setDepth(DEPTH + 2)
         this.summary = scene.add
-            .text(0, -20, "", { ...TEXT.body, fontSize: 26, align: "center", lineSpacing: 8 })
+            .text(cx, top + 150 + CARD_H / 2, "", body(24, { align: "center", lineSpacing: 8 }))
             .setOrigin(0.5)
-
-        const buttonY = PANEL_H / 2 - 30 - BUTTON_H / 2
-        const offset = (BUTTON_W + BUTTON_GAP) / 2
-        const buttons = [
-            ...this.makeButton(scene, -offset, buttonY, "Restart", onRestart),
-            ...this.makeButton(scene, offset, buttonY, "Menu", onMenu)
+            .setDepth(DEPTH + 2)
+        this.parts = [
+            new Slice(scene, "ui-frame-wood", cx, cy, PANEL_W, PANEL_H).setDepth(DEPTH + 1),
+            new Slice(
+                scene,
+                "ui-card-parchment",
+                cx,
+                top + 150 + CARD_H / 2,
+                CARD_W,
+                CARD_H
+            ).setDepth(DEPTH + 1),
+            addIcon(scene, "ui-icon-trophy", cx - 200, top + 70, 56).setDepth(DEPTH + 2),
+            addIcon(scene, "ui-icon-trophy", cx + 200, top + 70, 56).setDepth(DEPTH + 2),
+            this.title,
+            this.summary
         ]
 
-        this.root = scene.add
-            .container(width / 2, height / 2, [panel, this.title, this.summary, ...buttons])
-            .setDepth(DEPTH + 1)
+        const buttonY = cy + PANEL_H / 2 - 40 - BUTTON_H / 2
+        const offset = (BUTTON_W + BUTTON_GAP) / 2
+        this.buttons = [
+            new Button(scene, cx - offset, buttonY, BUTTON_W, BUTTON_H, "Restart", onRestart, {
+                style: "green",
+                fontSize: 30,
+                depth: DEPTH + 2
+            }),
+            new Button(scene, cx + offset, buttonY, BUTTON_W, BUTTON_H, "Menu", onMenu, {
+                style: "yellow",
+                fontSize: 30,
+                depth: DEPTH + 2
+            })
+        ]
 
         this.update(null)
     }
@@ -55,7 +82,8 @@ export class GameOverView {
     // hides it otherwise.
     update(state: GameState | null, bestLine = ""): void {
         const visible = state !== null && state.status === "ended"
-        this.root.setVisible(visible)
+        for (const part of this.parts) part.setVisible(visible)
+        for (const b of this.buttons) b.setVisible(visible)
         this.shade.setVisible(visible)
         this.shade.input!.enabled = visible
         if (!visible) return
@@ -66,23 +94,5 @@ export class GameOverView {
                 : `${gameOverText(state)}
 ${bestLine}`
         )
-    }
-
-    private makeButton(
-        scene: Scene,
-        x: number,
-        y: number,
-        text: string,
-        onClick: () => void
-    ): GameObjects.GameObject[] {
-        const box = scene.add
-            .rectangle(x, y, BUTTON_W, BUTTON_H, COLORS.button)
-            .setStrokeStyle(3, COLORS.cardStroke)
-            .setInteractive({ useHandCursor: true })
-            .on("pointerover", () => box.setFillStyle(COLORS.buttonHover))
-            .on("pointerout", () => box.setFillStyle(COLORS.button))
-            .on("pointerdown", onClick)
-        const label = scene.add.text(x, y, text, { ...TEXT.label, fontSize: 32 }).setOrigin(0.5)
-        return [box, label]
     }
 }

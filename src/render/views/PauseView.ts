@@ -1,7 +1,9 @@
-// Pause/Resume button plus the pause menu: a shade over the board with Resume, Restart and Quit.
-// The shade swallows clicks so nothing can be planted, harvested or delivered while paused.
+// The pause button at the right end of the HUD, plus the pause menu: a shade over the board and
+// a wooden panel with Resume, Restart and Quit. The shade swallows clicks so nothing can be
+// planted, harvested or delivered while paused.
 import { GameObjects, Scene } from "phaser"
-import { COLORS, TEXT } from "../theme"
+import { COLORS, light } from "../theme"
+import { Slice } from "../art"
 import { Button } from "./Button"
 
 type PauseHandlers = {
@@ -10,66 +12,63 @@ type PauseHandlers = {
     onQuit: () => void
 }
 
-const BUTTON_W = 200
-const BUTTON_H = 56
-const DEPTH = 200 // above the plant picker
-const MENU_W = 280
-const MENU_H = 76
-const MENU_GAP = 20
+const CORNER_X = 674
+const CORNER_Y = 40
+const DEPTH = 200 // above the board and the drawer
+const PANEL_W = 440
+const PANEL_H = 470
+const MENU_W = 300
+const MENU_H = 84
+const MENU_GAP = 22
 
 export class PauseView {
     private shade: GameObjects.Rectangle
-    private banner: GameObjects.Text
-    private label: GameObjects.Text
+    private panel: GameObjects.GameObject[]
     private menu: Button[]
-    readonly bottom: number // y just below the button, for laying out what goes under it
 
-    // (right, top) is the button's top-right corner.
-    constructor(scene: Scene, right: number, top: number, handlers: PauseHandlers) {
+    constructor(scene: Scene, handlers: PauseHandlers) {
         const { onToggle, onRestart, onQuit } = handlers
         const { width, height } = scene.scale
-        this.bottom = top + BUTTON_H
 
         this.shade = scene.add
-            .rectangle(0, 0, width, height, COLORS.shade, 0.5)
+            .rectangle(0, 0, width, height, COLORS.shade, 0.45)
             .setOrigin(0)
             .setDepth(DEPTH)
             .setInteractive()
-        this.banner = scene.add
-            .text(width / 2, height / 2 - 160, "Paused", { ...TEXT.label, fontSize: 64 })
-            .setOrigin(0.5)
-            .setDepth(DEPTH)
 
-        const box = scene.add
-            .rectangle(right - BUTTON_W, top, BUTTON_W, BUTTON_H, COLORS.button)
-            .setOrigin(0)
-            .setStrokeStyle(2, COLORS.cardStroke)
-            .setDepth(DEPTH + 1)
-            .setInteractive({ useHandCursor: true })
-            .on("pointerover", () => box.setFillStyle(COLORS.buttonHover))
-            .on("pointerout", () => box.setFillStyle(COLORS.button))
-            .on("pointerdown", onToggle)
-        this.label = scene.add
-            .text(right - BUTTON_W / 2, top + BUTTON_H / 2, "", TEXT.label)
-            .setOrigin(0.5)
-            .setDepth(DEPTH + 1)
-
-        const items: [string, () => void][] = [
-            ["Resume", onToggle],
-            ["Restart", onRestart],
-            ["Quit", onQuit]
+        const cy = height / 2 - 20
+        this.panel = [
+            new Slice(scene, "ui-frame-wood", width / 2, cy, PANEL_W, PANEL_H).setDepth(DEPTH),
+            scene.add
+                .text(width / 2, cy - PANEL_H / 2 + 62, "Paused", light(56, "#4a2a10"))
+                .setOrigin(0.5)
+                .setDepth(DEPTH + 1)
         ]
+
+        new Button(scene, CORNER_X, CORNER_Y, 66, 58, "", onToggle, {
+            style: "neutral",
+            icon: "ui-icon-pause",
+            iconSize: 40,
+            depth: DEPTH + 1
+        })
+
+        const items: [string, () => void, "green" | "yellow" | "neutral"][] = [
+            ["Resume", onToggle, "green"],
+            ["Restart", onRestart, "yellow"],
+            ["Quit", onQuit, "neutral"]
+        ]
+        const top = cy - PANEL_H / 2 + 150
         this.menu = items.map(
-            ([text, onClick], i) =>
+            ([text, onClick, style], i) =>
                 new Button(
                     scene,
                     width / 2,
-                    height / 2 - 40 + i * (MENU_H + MENU_GAP),
+                    top + i * (MENU_H + MENU_GAP),
                     MENU_W,
                     MENU_H,
                     text,
                     onClick,
-                    { fontSize: 32, depth: DEPTH + 1 }
+                    { fontSize: 34, style, depth: DEPTH + 1 }
                 )
         )
 
@@ -77,10 +76,9 @@ export class PauseView {
     }
 
     update(paused: boolean): void {
-        this.label.setText(paused ? "Resume" : "Pause")
         this.shade.setVisible(paused)
         this.shade.input!.enabled = paused
-        this.banner.setVisible(paused)
+        for (const part of this.panel) (part as GameObjects.Text).setVisible(paused)
         for (const button of this.menu) button.setVisible(paused)
     }
 }
