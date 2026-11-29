@@ -1,22 +1,15 @@
-// The Inventory page, a hub tab: the wooden top bar with the title, a toggle between Crops and
+// The Inventory page, a hub tab: the wooden top bar, a toggle between Crops and
 // Power-ups, and a card for each one with what it does. The game keeps no items between runs
 // yet, so for now it is a guide to every crop and power-up. See specs/ui.md.
 import { Scene } from "phaser"
 import type { GameObjects } from "phaser"
 import type { Crop, CropTable } from "../../sim/types"
 import { POWER_UPS } from "../../sim/powerups"
-import {
-    COMING_SOON_TEXT,
-    INVENTORY_SECTIONS,
-    INVENTORY_TITLE,
-    cropName,
-    cropStatsText,
-    powerUpButtonText
-} from "../format"
+import { INVENTORY_SECTIONS, cropName, cropStatsText, powerUpButtonText } from "../format"
 import { Slice, addIcon, cropStage, hasCropArt, powerUpIcon } from "../art"
-import { ART, body, ink, light } from "../theme"
+import { ART, body, ink } from "../theme"
 import { Button } from "../views/Button"
-import { addHubTabBar, addToast, addTopBar } from "../views/HubTabBar"
+import { addHubTabBar, addTopBar } from "../views/HubTabBar"
 
 type Section = (typeof INVENTORY_SECTIONS)[number]
 
@@ -50,8 +43,7 @@ export class Inventory extends Scene {
 
     create() {
         this.add.rectangle(0, 0, W, this.scale.height, ART.page).setOrigin(0)
-        const y = addTopBar(this)
-        this.add.text(W / 2, y, INVENTORY_TITLE, light(40, "#4a2a10")).setOrigin(0.5)
+        addTopBar(this, null, () => this.menuData)
 
         const crops = this.registry.get("crops") as CropTable
         this.sections = {
@@ -74,13 +66,7 @@ export class Inventory extends Scene {
         })
         this.show("Crops")
 
-        const showToast = addToast(this)
-        addHubTabBar(
-            this,
-            "inventory",
-            () => showToast(COMING_SOON_TEXT),
-            () => this.menuData
-        )
+        addHubTabBar(this, "inventory", () => this.menuData)
     }
 
     private show(section: Section): void {

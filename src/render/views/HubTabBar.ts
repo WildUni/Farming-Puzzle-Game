@@ -1,9 +1,12 @@
-// The hub pages' shared pieces: the wooden top bar, the wooden bottom tab bar (Hub, Inventory,
-// Store, Profile) and a short toast message. See specs/ui.md.
+// The hub pages' shared pieces: the wooden top bar (the player's name, the seed currency and the
+// settings gear), the wooden bottom tab bar (Hub, Inventory, Store, Profile) and a short toast
+// message. See specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
 import { HUB_TABS } from "../format"
 import { Slice, addIcon } from "../art"
 import { ART, ink, light } from "../theme"
+import { PLAYER, formatCount } from "../placeholders"
+import { SettingsView } from "./SettingsView"
 
 type HubTab = "hub" | "inventory" | "store" | "profile"
 
@@ -15,18 +18,17 @@ const TAB_H = 118
 const TAB_KEYS: HubTab[] = ["hub", "inventory", "store", "profile"]
 const TOP_BAR_H = 92
 
-// The scene each tab opens; tabs without a page yet aren't listed.
-const TAB_SCENES: Partial<Record<HubTab, string>> = { hub: "MainMenu", inventory: "Inventory" }
+// The scene each tab opens.
+const TAB_SCENES: Record<HubTab, string> = {
+    hub: "MainMenu",
+    inventory: "Inventory",
+    store: "Store",
+    profile: "Profile"
+}
 
 // Draws the tab bar with `selected` highlighted. Tapping another tab opens its page, handing
-// it `data()` (so the hub's selected mode survives a round trip); a tab with no page yet calls
-// `onComingSoon`.
-function addHubTabBar(
-    scene: Scene,
-    selected: HubTab,
-    onComingSoon: () => void,
-    data: () => object = () => ({})
-): void {
+// it `data()` (so the hub's selected mode survives a round trip).
+function addHubTabBar(scene: Scene, selected: HubTab, data: () => object = () => ({})): void {
     new Slice(scene, "ui-frame-wood", W / 2, (NAV_TOP + 1280) / 2 + 6, W + 24, 1280 - NAV_TOP + 12)
     const gap = (W - 2 * 18 - 4 * TAB_W) / 3
     TAB_KEYS.forEach((key, i) => {
@@ -42,26 +44,48 @@ function addHubTabBar(
         scene.add
             .zone(x, NAV_Y, TAB_W, TAB_H)
             .setInteractive({ useHandCursor: true })
-            .on("pointerdown", () => {
-                const target = TAB_SCENES[key]
-                if (target === undefined) onComingSoon()
-                else scene.scene.start(target, data())
-            })
+            .on("pointerdown", () => scene.scene.start(TAB_SCENES[key], data()))
     })
 }
 
-// The wooden plank across the top of a hub page. Returns its centre line.
-function addTopBar(scene: Scene): number {
+// The wooden plank across the top of a hub page: the player's avatar and name on the left (it
+// opens the Profile page), the seed currency and the gear on the right. The gear opens the
+// Settings pop-up; the hub hands over its seed field so the pop-up can show it. `data()` is
+// handed to the Profile page, like the tab bar does.
+function addTopBar(
+    scene: Scene,
+    seedField: HTMLInputElement | null = null,
+    data: () => object = () => ({})
+): { y: number; settings: SettingsView } {
+    const y = TOP_BAR_H / 2 - 2
     new Slice(scene, "ui-frame-wood", W / 2, TOP_BAR_H / 2 - 6, W + 24, TOP_BAR_H + 12)
-    return TOP_BAR_H / 2 - 2
-}
 
-// A wooden title header under the top bar (pages other than the hub). Returns its bottom.
-function addPageTitle(scene: Scene, title: string, y: number): number {
-    const h = 72
-    new Slice(scene, "ui-card-parchment", W / 2, y + h / 2, 360, h).setTint(0xf4d9a6)
-    scene.add.text(W / 2, y + h / 2, title, ink(38)).setOrigin(0.5)
-    return y + h
+    new Slice(scene, "ui-pill-parchment", 178, y, 320, 60)
+    addIcon(scene, PLAYER.avatar, 50, y, 50)
+    addIcon(scene, "ui-avatar-frame", 50, y, 58)
+    scene.add.text(88, y, PLAYER.name, ink(26)).setOrigin(0, 0.5)
+    if (scene.scene.key !== "Profile") {
+        scene.add
+            .zone(178, y, 320, 60)
+            .setInteractive({ useHandCursor: true })
+            .on("pointerdown", () => scene.scene.start("Profile", data()))
+    }
+
+    new Slice(scene, "ui-button-yellow", 522, y, 180, 56)
+    addIcon(scene, "ui-icon-meta", 458, y, 40)
+    scene.add.text(538, y, formatCount(PLAYER.seeds), ink(26)).setOrigin(0.5)
+
+    const settings = new SettingsView(scene, seedField)
+    const gear = addIcon(scene, "ui-icon-settings", 670, y, 60)
+    const scale = gear.scale
+    gear.setInteractive({ useHandCursor: true })
+        .on("pointerdown", () => {
+            gear.setScale(scale * 0.92)
+            settings.open()
+        })
+        .on("pointerup", () => gear.setScale(scale))
+        .on("pointerout", () => gear.setScale(scale))
+    return { y, settings }
 }
 
 // A message that shows above the tab bar and fades out. Returns the function that shows it.
@@ -78,5 +102,5 @@ function addToast(scene: Scene): (text: string) => void {
     }
 }
 
-export { addHubTabBar, addTopBar, addPageTitle, addToast, NAV_TOP, TOP_BAR_H }
+export { addHubTabBar, addTopBar, addToast, NAV_TOP, TOP_BAR_H }
 export type { HubTab }

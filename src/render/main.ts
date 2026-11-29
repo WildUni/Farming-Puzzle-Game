@@ -6,6 +6,8 @@ import { Inventory } from "./scenes/Inventory"
 import { MainMenu } from "./scenes/MainMenu"
 import { AUTO, Game, Scale } from "phaser"
 import { Preloader } from "./scenes/Preloader"
+import { Profile } from "./scenes/Profile"
+import { Store } from "./scenes/Store"
 import { Shop } from "./scenes/Shop"
 
 // Portrait canvas that scales to fit the window. `dom` lets scenes place HTML
@@ -21,7 +23,7 @@ const config: Phaser.Types.Core.GameConfig = {
         autoCenter: Scale.CENTER_BOTH
     },
     dom: { createContainer: true },
-    scene: [Boot, Preloader, MainMenu, Inventory, HowTo, MainGame, Shop, GameOver]
+    scene: [Boot, Preloader, MainMenu, Inventory, Store, Profile, HowTo, MainGame, Shop, GameOver]
 }
 
 const StartGame = (parent: string) => {

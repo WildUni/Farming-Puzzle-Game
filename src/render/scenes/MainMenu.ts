@@ -1,6 +1,7 @@
-// The game hub (title screen): a top bar with the seed field and the sound toggle, the farm
-// banner with the logo, one card per playable mode, the modes still to come shown locked, a
-// How to play button, and the bottom tab bar. A blank seed picks one at random.
+// The game hub (title screen): the top bar (the player's name, the seed currency and the
+// settings gear, whose pop-up holds the sound toggle and the seed field), the farm banner with
+// the logo, one card per playable mode, the modes still to come shown locked, a How to play
+// button, and the bottom tab bar. A blank seed picks one at random.
 // See specs/ui.md.
 import { Scene, GameObjects } from "phaser"
 import type { GameMode } from "../../sim/types"
@@ -11,17 +12,16 @@ import {
     modeName,
     modeDescription,
     modeBestText,
-    soundButtonText,
     LOCKED_HUB_ROWS,
     COMING_SOON_TEXT,
     SEED_PLACEHOLDER
 } from "../format"
-import { setSoundOn } from "../../app/saves"
-import { getSave, putSave } from "../saves"
+import { getSave } from "../saves"
 import { Slice, addIcon } from "../art"
-import { ART, body, ink, light } from "../theme"
+import { ART, body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { addHubTabBar, addToast, addTopBar } from "../views/HubTabBar"
+import type { SettingsView } from "../views/SettingsView"
 
 const W = 720
 
@@ -52,7 +52,7 @@ type ModeCard = { mode: GameMode; ring: GameObjects.Graphics }
 
 export class MainMenu extends Scene {
     private seedField: HTMLInputElement
-    private error: GameObjects.Text
+    private settings: SettingsView
     private showToast: (text: string) => void
     private mode: GameMode
     private cards: ModeCard[]
@@ -69,13 +69,9 @@ export class MainMenu extends Scene {
     create() {
         this.add.rectangle(0, 0, W, this.scale.height, ART.page).setOrigin(0)
 
-        const bannerBottom = this.addBanner()
-        this.addTopBar()
-
-        this.error = this.add
-            .text(W / 2, bannerBottom + 6, "", light(20, "#a3140c"))
-            .setOrigin(0.5, 0)
-            .setDepth(5)
+        this.addBanner()
+        this.seedField = this.makeSeedField()
+        this.settings = addTopBar(this, this.seedField, () => ({ mode: this.mode })).settings
 
         this.cards = PLAYABLE_MODES.map((mode, i) => this.addModeCard(mode, CARD_TOP[i]))
         this.selectMode(this.mode)
@@ -85,16 +81,11 @@ export class MainMenu extends Scene {
         )
         this.addHelpButton(W - 70, (LOCKED_TOP[0] + LOCKED_TOP[1] + LOCKED_H) / 2)
         this.showToast = addToast(this)
-        addHubTabBar(
-            this,
-            "hub",
-            () => this.showToast(COMING_SOON_TEXT),
-            () => ({ mode: this.mode })
-        )
+        addHubTabBar(this, "hub", () => ({ mode: this.mode }))
     }
 
     // The farm scene in a wooden frame, crops growing in its beds and the logo over the barn.
-    private addBanner(): number {
+    private addBanner(): void {
         const s = BANNER_W / this.textures.get("hub-banner-bg").getSourceImage().width
         const h = this.textures.get("hub-banner-bg").getSourceImage().height * s
         const left = W / 2 - BANNER_W / 2
@@ -123,23 +114,19 @@ export class MainMenu extends Scene {
             repeat: -1,
             ease: "Sine.easeInOut"
         })
-        return BANNER_TOP + h + 10
     }
 
-    // Wooden plank across the top: the seed field on the left, the sound toggle on the right.
-    private addTopBar(): void {
-        const y = addTopBar(this)
-        new Slice(this, "ui-pill-parchment", 190, y, 330, 56)
-
-        // A real <input> so typing, pasting and mobile keyboards work as expected.
-        this.seedField = document.createElement("input")
-        this.seedField.type = "text"
-        this.seedField.inputMode = "numeric"
-        this.seedField.placeholder = SEED_PLACEHOLDER
-        this.seedField.maxLength = String(MAX_SEED).length
-        this.seedField.setAttribute("aria-label", "Seed")
-        Object.assign(this.seedField.style, {
-            width: "280px",
+    // The seed field, shown in the Settings pop-up. A real <input> so typing, pasting and mobile
+    // keyboards work as expected; Enter starts the selected mode.
+    private makeSeedField(): HTMLInputElement {
+        const field = document.createElement("input")
+        field.type = "text"
+        field.inputMode = "numeric"
+        field.placeholder = SEED_PLACEHOLDER
+        field.maxLength = String(MAX_SEED).length
+        field.setAttribute("aria-label", "Seed")
+        Object.assign(field.style, {
+            width: "250px",
             height: "44px",
             boxSizing: "border-box",
             padding: "0 4px",
@@ -150,32 +137,10 @@ export class MainMenu extends Scene {
             background: "transparent",
             color: ART.ink
         })
-        this.seedField.addEventListener("keydown", (e) => {
+        field.addEventListener("keydown", (e) => {
             if (e.key === "Enter") this.play(this.mode)
         })
-        this.add.dom(190, y, this.seedField)
-
-        const toggle = () => {
-            const save = setSoundOn(getSave(this), !getSave(this).soundOn)
-            putSave(this, save)
-            sound.setText(soundButtonText(save.soundOn))
-        }
-        const sound = new Button(
-            this,
-            532,
-            y,
-            188,
-            54,
-            soundButtonText(getSave(this).soundOn),
-            toggle,
-            {
-                style: "neutral",
-                fontSize: 21
-            }
-        )
-        const gear = addIcon(this, "ui-icon-settings", 670, y, 58)
-        gear.setInteractive({ useHandCursor: true }).on("pointerdown", toggle)
-        this.addPress(gear)
+        return field
     }
 
     // One playable mode: icon, name, description, saved best and a Play button.
@@ -271,7 +236,7 @@ export class MainMenu extends Scene {
     private play(mode: GameMode): void {
         const parsed = parseSeed(this.seedField.value)
         if (parsed === null) {
-            this.error.setText(`Seed must be a whole number from 0 to ${MAX_SEED}`)
+            this.settings.open(`Seed must be a whole number from 0 to ${MAX_SEED}`)
             return
         }
         const seed = parsed ?? Math.floor(Math.random() * (MAX_SEED + 1))

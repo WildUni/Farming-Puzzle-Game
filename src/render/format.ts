@@ -318,8 +318,7 @@ function cropButtonText(crop: Crop): string {
     return `${crop.id}\n${formatClock(crop.growTicks)}`
 }
 
-// The Inventory page: its title and the sections its toggle switches between.
-const INVENTORY_TITLE = "Inventory"
+// The sections the Inventory page's toggle switches between.
 const INVENTORY_SECTIONS = ["Crops", "Power-ups"] as const
 
 // A crop's id as a title: "carrot" -> "Carrot".
@@ -350,7 +349,6 @@ export {
     cropButtonText,
     cropName,
     cropStatsText,
-    INVENTORY_TITLE,
     INVENTORY_SECTIONS
 }
 export { isFogged }

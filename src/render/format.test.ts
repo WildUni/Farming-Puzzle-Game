@@ -26,7 +26,6 @@ import {
     orderFooterText,
     cropName,
     cropStatsText,
-    INVENTORY_TITLE,
     INVENTORY_SECTIONS,
     orderTimeFraction,
     isOrderUrgent,
@@ -452,8 +451,7 @@ describe("Inventory text", () => {
         expect(cropStatsText(crops.carrot)).toEqual(["Grows in 0:15", "Yield 2", "Value 8 each"])
     })
 
-    it("has a title and two sections", () => {
-        expect(INVENTORY_TITLE).toBe("Inventory")
+    it("has two sections", () => {
         expect(INVENTORY_SECTIONS).toEqual(["Crops", "Power-ups"])
     })
 })

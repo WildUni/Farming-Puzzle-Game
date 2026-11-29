@@ -18,26 +18,52 @@ Every screen except the loading screen is drawn from the Plot Rush art pack (`sr
 
 The landing page is the game hub, after the wireframe's Hub frame. Top to bottom:
 
-- **Top bar** (wooden plank): the **seed field** on the left (placeholder `SEED_PLACEHOLDER`, `Seed: random`), and on the right the **Sound** toggle (`soundButtonText`: `Sound: on` / `Sound: off`) with a gear icon. Tapping either flips the saved setting and mutes or unmutes the game at once.
+- **Top bar** (wooden plank, shared by every hub page, `addTopBar` in `views/HubTabBar.ts`): the player's avatar and **name** on the left (tapping it opens the Profile page), and on the right the **seed currency** (golden seed token and `1,250`) and the **gear**. Name, avatar and currency are hard-coded in `render/placeholders.ts` (`PLAYER`) until accounts exist.
+- **Settings pop-up** (the gear): a wooden panel over a shade with the **Sound** toggle (`soundButtonText`: `Sound: on` / `Sound: off`; flips the saved setting and mutes or unmutes the game at once) and, on the hub only, the **seed field** (placeholder `SEED_PLACEHOLDER`, `Seed: random`). The × or a tap on the shade closes it.
 - **Banner:** the farm scene (`hub-banner-bg`) in a wooden frame, a ripe crop in each garden bed and the Plot Rush logo (`logo-emblem` + `logo-title`) over the barn.
 - **Mode cards** (parchment), one per playable mode, in this order: **Survival**, **Timed**. Each shows the mode's icon (`mode-icon-*`), name (`modeName`), description (`modeDescription`), saved high score (`modeBestText`: `Best 465` or `No best yet`, see [saves.md](saves.md)) and its own green **Play** button.
     - Exactly one mode is selected at a time and has the yellow ring. Tapping a card selects it; it does not start the run.
     - Survival is selected when the menu opens. Coming back from a run selects the mode that was just played.
-    - A card's **Play** starts that mode; Enter in the seed field starts the selected mode. Either uses the typed seed, or a random one if the field is blank. A bad seed shows the error under the banner and starts nothing.
+    - A card's **Play** starts that mode; Enter in the seed field starts the selected mode. Either uses the typed seed, or a random one if the field is blank. A bad seed opens the Settings pop-up with the error under the field and starts nothing.
     - The Game scene receives `{ seed, mode }` and passes `mode` to `createGame`.
 - **Locked rows** (`LOCKED_HUB_ROWS`): **Puzzle** and **Daily Challenge**, greyed out with their mode icon and a padlock plank reading `Coming soon` (`COMING_SOON_TEXT`). Tapping one shows `Coming soon`.
 - A round **?** button (`ui-icon-help`) opens the How to play screen. Coming back keeps the selected mode.
-- **Bottom tabs** (`HUB_TABS`, drawn by `views/HubTabBar.ts`): **Hub**, **Inventory**, **Store**, **Profile**, each a parchment tile with its `ui-tab-*` icon on a wooden bar. Hub is this page and its tile is yellow. Inventory opens the Inventory page; Store and Profile show `Coming soon` until their pages exist.
+- **Bottom tabs** (`HUB_TABS`, drawn by `views/HubTabBar.ts`): **Hub**, **Inventory**, **Store**, **Profile**, each a parchment tile with its `ui-tab-*` icon on a wooden bar. The current page's tile is yellow; each other tile opens its page. Every hub page receives the hub's `{ mode }` and hands it on, so the selected mode survives a round trip.
 
 ## Inventory (Inventory scene)
 
 A hub tab in the hub's style, without the banner. The game keeps no items between runs yet, so for now it is a guide to every crop and power-up.
 
-- The wooden top bar with the title (`INVENTORY_TITLE`, `Inventory`).
+- The shared wooden top bar.
 - A two-way toggle (`INVENTORY_SECTIONS`): **Crops** (shown first) and **Power-ups**. The selected one is yellow.
 - **Crops:** a two-column grid of parchment cards, one per crop in the crop table: the ripe crop on its garden bed (a crop with no field art shows its portrait in a wooden ring), the name (`cropName`: `Carrot`) and three stat lines (`cropStatsText`: `Grows in 0:15`, `Yield 2`, `Value 8 each`).
 - **Power-ups:** a two-column grid, one card per power-up: its badge (`powerup-*`), the name and what it does (`powerUpButtonText` with no upgrades owned).
 - The bottom tab bar with Inventory selected. It receives the hub's `{ mode }` and hands it back when going to Hub, so the selected mode stays selected.
+
+## Store (Store scene)
+
+A hub tab after the wireframe's Store frame. Nothing can be bought yet: the stock is hard-coded (`STORE_STOCK` in `placeholders.ts`) and tapping an item shows `Purchases coming soon` (`STORE_SOON_TEXT`).
+
+- The shared top bar, then a row of section tabs (`STORE_SECTIONS`): **Featured** (shown first), **Skins**, **Crops**, **Power-ups**, **Coins**. The open one is yellow.
+- A two-column grid of parchment item cards: the item's picture on a cream inset (skins, bundles, packs, crops, power-ups), its name, and a yellow price pill (the seed token and the price, or a money price such as `$1.99` with no token). An owned item (the crops already in the game) shows `Owned` with a check instead and takes no tap.
+- Under the grid, a wooden strip: **Mystery boxes**, `Never sold · Earn them by finishing runs`.
+- The bottom tab bar with Store selected.
+
+## Profile (Profile scene)
+
+A hub tab after the wireframe's Profile frame. Everything but each mode's best score (from the save) is hard-coded in `placeholders.ts` until runs are recorded.
+
+- The shared top bar (its name pill doesn't open Profile again).
+- A header card: the avatar in a wooden ring, the name with `(tap to edit)` (tapping shows `Name editing coming soon`), and `profileSummary`: `128 runs played`, `Almanac: 41 / 90 discovered`.
+- Three section tabs (`PROFILE_SECTIONS`): **Stats** (shown first), **Run history**, **Almanac**.
+- **Stats:** a card per playable mode with its icon and name and six stats with icons: Best score (the saved best, or `None yet`), Runs played, Orders filled / failed, Longest run (Survival) or Best combo (Timed), Most-used crop and Favorite upgrade (`MODE_STATS`). Under them: `Leaderboard rank comes once the server exists` (`LEADERBOARD_NOTE`).
+- **Run history:** a row per recent run (`RUN_HISTORY`): the mode's icon and name, a detail line, the score and when.
+- **Almanac:** a card per group (`ALMANAC`: Crops, Power-ups, Events, Upgrades) with its count (`3 / 4`) and every entry's icon; unseen entries are dark silhouettes.
+- The bottom tab bar with Profile selected.
+
+### `formatCount(n)`, `profileSummary(player)` (`placeholders.ts`)
+
+`1250` → `1,250`; `["128 runs played", "Almanac: 41 / 90 discovered"]`.
 
 ### `cropName(crop): string`, `cropStatsText(crop): string[]`
 
@@ -386,7 +412,8 @@ Three sections, top to bottom:
 ## Open items
 
 - [ ] Garlic has no field art in the art pack (it grows as a sprout and shows its menu portrait when ready); the pack's launch crops are wheat, carrot and pumpkin. Add `crop-garlic-*` art, or change the crop list.
-- [ ] Not built from the wireframes yet: the pre-run sheet, the leaderboard pop-up, the Profile and Store pages, crop skins, and Store goods. Their art is loaded but unused.
+- [ ] Not built from the wireframes yet: the pre-run sheet and the leaderboard pop-up. Crop skins can't be equipped yet.
+- [ ] The Store and Profile pages show hard-coded data (`placeholders.ts`): the player's name, avatar and seed currency, lifetime stats, run history, the almanac and the store stock. Replace them once runs are recorded and accounts exist; purchases and name editing are not built.
 
 - [x] A Giant order that merged several crops overflowed its fixed 100 px card. Cards now grow to fit their text.
 - [ ] Day 8b layout choices made as defaults, to confirm: the first crop starts selected in the crop bar; the drawer starts open and holds the storage bar and Fertilize only (power-ups, Miracle grow and Buy life stay where they are); Buy life stays on the play screen as well as in the shop.
