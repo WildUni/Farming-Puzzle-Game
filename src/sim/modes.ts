@@ -7,7 +7,6 @@ type SurvivalMode = {
     startLives: number
     maxLives: number // Survival lives can't go above this, plus Extra heart
     storageCap: number // most crops storage holds, before Bigger barn
-    plotUnlockOrders: number // a row of plots unlocks every this many filled orders
     giantPenalty: { ticks: number; extraOrders: number } // a failed Giant order: more orders
 }
 
@@ -33,7 +32,6 @@ type TimedMode = {
     runTicks: number // a Timed run ends on this tick
     openOrders: number // step keeps this many orders open in Timed
     storageCap: number // most crops storage holds, before Bigger barn
-    plotUnlockOrders: number // a row of plots unlocks every this many filled orders
     finaleTicks: number // Grand finale: the run's last finaleTicks score more
     pairTicks: number // Double delivery: a fill within pairTicks of an unpaired one pairs with it
     giantPenalty: { ticks: number } // a failed Giant order: no new orders for this long
@@ -77,12 +75,6 @@ function validateModes(raw: unknown): ModesConfig {
     const startLives = wholeAtLeast(survival, "startLives", 1, "survival.startLives")
     const maxLives = wholeAtLeast(survival, "maxLives", startLives, "survival.maxLives")
     const survivalCap = wholeAtLeast(survival, "storageCap", 1, "survival.storageCap")
-    const survivalUnlock = wholeAtLeast(
-        survival,
-        "plotUnlockOrders",
-        1,
-        "survival.plotUnlockOrders"
-    )
     const survivalPenalty = survival.giantPenalty
     if (!isObject(survivalPenalty)) fail("survival.giantPenalty", "an object")
     const survivalPenaltySeconds = wholeAtLeast(
@@ -103,7 +95,6 @@ function validateModes(raw: unknown): ModesConfig {
     const runSeconds = wholeAtLeast(timed, "runSeconds", 1, "timed.runSeconds")
     const openOrders = wholeAtLeast(timed, "openOrders", 1, "timed.openOrders")
     const timedCap = wholeAtLeast(timed, "storageCap", 1, "timed.storageCap")
-    const timedUnlock = wholeAtLeast(timed, "plotUnlockOrders", 1, "timed.plotUnlockOrders")
     const finaleSeconds = wholeAtLeast(timed, "finaleSeconds", 1, "timed.finaleSeconds")
     if (finaleSeconds > runSeconds) fail("timed.finaleSeconds", "at most timed.runSeconds")
     const pairSeconds = wholeAtLeast(timed, "pairSeconds", 1, "timed.pairSeconds")
@@ -127,14 +118,12 @@ function validateModes(raw: unknown): ModesConfig {
             startLives,
             maxLives,
             storageCap: survivalCap,
-            plotUnlockOrders: survivalUnlock,
             giantPenalty: { ticks: survivalPenaltySeconds * TICKS_PER_SECOND, extraOrders }
         },
         timed: {
             runTicks: runSeconds * TICKS_PER_SECOND,
             openOrders,
             storageCap: timedCap,
-            plotUnlockOrders: timedUnlock,
             finaleTicks: finaleSeconds * TICKS_PER_SECOND,
             pairTicks: pairSeconds * TICKS_PER_SECOND,
             giantPenalty: { ticks: timedPenaltySeconds * TICKS_PER_SECOND },

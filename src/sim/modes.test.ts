@@ -10,14 +10,12 @@ const raw = {
         startLives: 2,
         maxLives: 4,
         storageCap: 15,
-        plotUnlockOrders: 5,
         giantPenalty: { seconds: 20, extraOrders: 2 }
     },
     timed: {
         runSeconds: 60,
         openOrders: 2,
         storageCap: 18,
-        plotUnlockOrders: 2,
         finaleSeconds: 10,
         pairSeconds: 2,
         giantPenalty: { seconds: 5 },
@@ -46,7 +44,6 @@ describe("validateModes", () => {
                 startLives: shipped.survival.startLives,
                 maxLives: shipped.survival.maxLives,
                 storageCap: shipped.survival.storageCap,
-                plotUnlockOrders: shipped.survival.plotUnlockOrders,
                 giantPenalty: {
                     ticks: shipped.survival.giantPenalty.seconds * TICKS_PER_SECOND,
                     extraOrders: shipped.survival.giantPenalty.extraOrders
@@ -56,7 +53,6 @@ describe("validateModes", () => {
                 runTicks: shipped.timed.runSeconds * TICKS_PER_SECOND,
                 openOrders: shipped.timed.openOrders,
                 storageCap: shipped.timed.storageCap,
-                plotUnlockOrders: shipped.timed.plotUnlockOrders,
                 finaleTicks: shipped.timed.finaleSeconds * TICKS_PER_SECOND,
                 pairTicks: shipped.timed.pairSeconds * TICKS_PER_SECOND,
                 giantPenalty: { ticks: shipped.timed.giantPenalty.seconds * TICKS_PER_SECOND },
@@ -88,14 +84,12 @@ describe("validateModes", () => {
                 startLives: 2,
                 maxLives: 4,
                 storageCap: 15,
-                plotUnlockOrders: 5,
                 giantPenalty: { ticks: 20 * TICKS_PER_SECOND, extraOrders: 2 }
             },
             timed: {
                 runTicks: 60 * TICKS_PER_SECOND,
                 openOrders: 2,
                 storageCap: 18,
-                plotUnlockOrders: 2,
                 finaleTicks: 10 * TICKS_PER_SECOND,
                 pairTicks: 2 * TICKS_PER_SECOND,
                 giantPenalty: { ticks: 5 * TICKS_PER_SECOND },
@@ -135,8 +129,6 @@ describe("validateModes", () => {
         ["survival.storageCap 0", broken((c) => (c.survival.storageCap = 0))],
         ["timed.storageCap missing", broken((c) => delete c.timed.storageCap)],
         ["timed.storageCap fractional", broken((c) => (c.timed.storageCap = 12.5))],
-        ["survival.plotUnlockOrders missing", broken((c) => delete c.survival.plotUnlockOrders)],
-        ["timed.plotUnlockOrders 0", broken((c) => (c.timed.plotUnlockOrders = 0))],
         ["timed.finaleSeconds missing", broken((c) => delete c.timed.finaleSeconds)],
         ["timed.finaleSeconds 0", broken((c) => (c.timed.finaleSeconds = 0))],
         ["timed.finaleSeconds past the run", broken((c) => (c.timed.finaleSeconds = 61))],

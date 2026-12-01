@@ -3,7 +3,7 @@
         "extraPlots": {
             "base": 0,
             "min": 0,
-            "max": 6
+            "max": 9
         },
         "growthPct": {
             "base": 100,
@@ -420,7 +420,7 @@
             "text": "A row of {0} more plots to plant on",
             "pools": ["shop"],
             "tier": "rare",
-            "maxCopies": 2,
+            "maxCopies": 3,
             "sellable": false,
             "effects": [
                 {

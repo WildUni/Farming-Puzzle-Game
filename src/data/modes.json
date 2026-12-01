@@ -3,14 +3,12 @@
         "startLives": 3,
         "maxLives": 3,
         "storageCap": 25,
-        "plotUnlockOrders": 12,
         "giantPenalty": { "seconds": 30, "extraOrders": 1 }
     },
     "timed": {
         "runSeconds": 300,
         "openOrders": 3,
         "storageCap": 30,
-        "plotUnlockOrders": 9,
         "finaleSeconds": 30,
         "pairSeconds": 3,
         "giantPenalty": { "seconds": 10 },

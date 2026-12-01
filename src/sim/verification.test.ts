@@ -430,7 +430,7 @@ describe("replay: rejects bad logs", () => {
             return [pickCard(state, Math.max(0, i)), ...botMoves(state).slice(1)]
         }
         let withBumper = 0
-        for (const seed of [1, 2, 3, 4, 5, 6]) {
+        for (const seed of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
             const fresh = createGame(seed, survival)
             const { state, log } = play(seed, survival, 100_000, bumperPicker)
             if (state.upgrades.some((u) => u.id === "bumperHarvest")) {

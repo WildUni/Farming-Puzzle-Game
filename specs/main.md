@@ -149,14 +149,13 @@ Returns a **new** state, or `null` if the move is not allowed. A `null` result m
 
 Appends `copy` to `upgrades` (a new array) and adds empty plots if `extraPlots` went up (`withPlots`), as `chooseUpgrade` describes. In Survival, if `extraLives` went up (Extra heart), the cap goes up by that much and that many lives are added, filling the new hearts.
 
-### Plot unlocks: `plotCountFor(state): number`, `ordersToNextPlot(state): number | null`
+### Plot count: `plotCountFor(state): number`
 
-The farm grows as the player plays (Design Doc: at most 15 plots, in 5 rows of 3, each hidden until it unlocks).
+The farm grows only through upgrades (Design Doc: at most 15 plots, in 5 rows of 3, each hidden until it unlocks). Filling orders never adds a plot.
 
-- `plotCountFor(state)` = `min(MAX_PLOTS, START_PLOTS + PLOTS_PER_UNLOCK × floor(ordersCompleted / plotUnlockOrders) + extraPlots)`, with the mode's `plotUnlockOrders` from [modes.md](modes.md) and `extraPlots` from `modifiersFor` (Extra plot: a row of 3 per copy, clamped by its stat cap). So the farm grows a full row at a time: 6, 9, 12, 15. Puzzle unlocks none.
-- Every filled order (`deliver`, Finish one, Finish all, a Giant order: anything that adds to `ordersCompleted`) ends with `withPlots`, which adds empty plots to the end of `plots` until there are `plotCountFor(state)`. It never removes a plot, and adds none when the count is already reached. `withUpgrade` ends with it too.
-- `ordersToNextPlot(state)`: filled orders until the next row unlocks, `plotUnlockOrders − ordersCompleted mod plotUnlockOrders`; `null` once `plotCountFor` is `MAX_PLOTS`, and in Puzzle.
-- Unlocks use no randomness, so replays are unchanged by them.
+- `plotCountFor(state)` = `min(MAX_PLOTS, START_PLOTS + extraPlots)`, with `extraPlots` from `modifiersFor` (Extra plot: a row of 3 per copy, clamped by its stat cap). So the farm grows a full row at a time.
+- `withUpgrade` ends with `withPlots`, which adds empty plots to the end of `plots` until there are `plotCountFor(state)`. It never removes a plot, and adds none when the count is already reached.
+- The count uses no randomness, so replays are unchanged by it.
 
 ### Shop actions and the shop step
 
@@ -233,7 +232,7 @@ Returns a **new** state. The steps run in this order, each one using the result 
 
 ## Tests (`main.test.ts`)
 
-- Plot unlocks: a run starts with `START_PLOTS` plots and `ordersToNextPlot` equal to the mode's `plotUnlockOrders`; the fill that reaches `plotUnlockOrders` adds a row of `PLOTS_PER_UNLOCK` empty plots at the end (the others unchanged), a fill short of it adds none; Extra plot counts a row on top; the count never passes `MAX_PLOTS`, where `ordersToNextPlot` is `null` and a fill adds nothing.
+- Plot count: a run starts with `START_PLOTS` plots in every mode; filling an order adds no plot, however many have been filled; Extra plot counts a row on top; the count never passes `MAX_PLOTS`.
 
 **`createGame`**
 
@@ -370,7 +369,7 @@ Returns a **new** state. The steps run in this order, each one using the result 
 
 ## Open items
 
-- [ ] Plot unlocks (Design Doc, Nov 2026): a run starts with 6 plots and a row of 3 unlocks every `plotUnlockOrders` filled orders (12 in Survival, 9 in Timed), up to `MAX_PLOTS`. The order counts are placeholders to tune.
+- [ ] Plot count (Dec 2026): a run starts with 6 plots and only the Extra plot upgrade adds more, a row of 3 per copy. Its cap (3 copies, `extraPlots` max 9) lets a farm reach `MAX_PLOTS`, 15. Its price is a placeholder to tune.
 
 - [ ] Consider renaming to `game.ts` as it grows.
 - [x] Score fills through `orderPoints` in `scoring.ts`, with the level, combo and speed bonuses (see [scoring.md](scoring.md)).

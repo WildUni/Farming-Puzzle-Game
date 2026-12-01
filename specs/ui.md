@@ -150,7 +150,7 @@ UI plan, section 6 (`views/layout.ts` holds the positions), top to bottom, over 
 - **Header**, one wooden row (`StatsView`): lives as hearts (Survival) or the time left (Timed), orders completed, the Score pill, the Coins pill, and the pause button.
 - **News ticker** (`NewsTicker`) under the header.
 - **Order tickets** (`OrdersView`) in a row.
-- The **plot grid** (`PlotsView`): up to 15 plots (`MAX_PLOTS`), 3 a row (`PLOT_COLUMNS`), centred, with the **power-up tab** on the left edge. Only unlocked plots are drawn (see `plotCountFor` in [main.md](main.md)), so a run starts with its first rows and the grid grows as plots unlock; the beds are as big as the rows allow, and shrink as rows are added. A last row that isn't full is centred. The grid starts below the order tickets, lower while a rush wave stacks them in two rows.
+- The **plot grid** (`PlotsView`): up to 15 plots (`MAX_PLOTS`), 3 a row (`PLOT_COLUMNS`), centred, with the **power-up tab** on the left edge. Only unlocked plots are drawn (see `plotCountFor` in [main.md](main.md)), so a run starts with its first 2 rows and the grid grows a row at a time as Extra plot is bought; the beds are as big as the rows allow, and shrink as rows are added. A last row that isn't full is centred. The grid starts below the order tickets, lower while a rush wave stacks them in two rows.
 - The **effects line** and the **crop bar**.
 - The **bottom bar** (wooden): the **Storage** pill (count and limit), the **Drawer** button and the **Shop** button. The drawer opens over the crop bar.
 

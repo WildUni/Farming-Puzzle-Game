@@ -16,7 +16,6 @@ import { randomInt, seedRNG, seedStream } from "./mulberry"
 import {
     START_PLOTS,
     MAX_PLOTS,
-    PLOTS_PER_UNLOCK,
     DEFAULT_ORDER_RULES,
     ORDERS_PER_UPGRADE,
     TICKS_PER_SECOND,
@@ -688,7 +687,7 @@ function giantOrder(state: GameState, coinsPct: number, timePct: number): Order 
 // Timed alike, for now): the base pay, Big tips, Gold rush, the order's tip (Generous customer),
 // and Early bird when at least half the order's time is left. deliver and the Finish power-ups
 // use it. In Timed a scored fill then extends the streak (see withCombo). Every fill counts
-// toward the next free shop restock (withFilledOrder) and may unlock a plot (withPlots).
+// toward the next free shop restock (withFilledOrder).
 function completeOrder(state: GameState, order: Order, scored: boolean): GameState {
     const combo = state.mode === "timed" && scored
     const points = scored ? orderPoints(state, order) : 0
@@ -711,7 +710,7 @@ function completeOrder(state: GameState, order: Order, scored: boolean): GameSta
         ordersCompleted: state.ordersCompleted + 1,
         coins: state.mode === "puzzle" ? state.coins : state.coins + pay
     }
-    return withPlots(withFilledOrder(combo ? withCombo(filled, state) : filled))
+    return withFilledOrder(combo ? withCombo(filled, state) : filled)
 }
 
 // One more order in the streak: combo + 1, the window restarts from this tick, best combo kept.
@@ -728,23 +727,11 @@ function withCombo(state: GameState, before: GameState): GameState {
     }
 }
 
-// How many plots the farm has now: START_PLOTS, plus a row of PLOTS_PER_UNLOCK for every
-// plotUnlockOrders filled orders (Survival and Timed), plus Extra plot's extraPlots (a row per
-// copy, clamped), never more than MAX_PLOTS.
+// How many plots the farm has now: START_PLOTS plus Extra plot's extraPlots (a row per copy,
+// clamped), never more than MAX_PLOTS. Only upgrades add plots; filling orders doesn't.
 function plotCountFor(state: GameState): number {
-    const unlockEvery = state.mode === "puzzle" ? 0 : MODES[state.mode].plotUnlockOrders
-    const unlocked =
-        unlockEvery > 0 ? PLOTS_PER_UNLOCK * Math.floor(state.ordersCompleted / unlockEvery) : 0
     const extra = modifiersFor(state.upgrades).extraPlots
-    return Math.min(MAX_PLOTS, START_PLOTS + unlocked + extra)
-}
-
-// Filled orders still needed to unlock the next row of plots, or null when no more will unlock that way
-// (the farm is full, or Puzzle).
-function ordersToNextPlot(state: GameState): number | null {
-    if (state.mode === "puzzle" || plotCountFor(state) >= MAX_PLOTS) return null
-    const every = MODES[state.mode].plotUnlockOrders
-    return every - (state.ordersCompleted % every)
+    return Math.min(MAX_PLOTS, START_PLOTS + extra)
 }
 
 // Adds empty plots to the end of `plots` until there are plotCountFor(state). Never removes one.
@@ -1040,6 +1027,5 @@ export {
     maxLivesFor,
     withUpgrade,
     plotCountFor,
-    ordersToNextPlot,
     nextOrderPreview
 }

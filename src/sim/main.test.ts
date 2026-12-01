@@ -14,8 +14,7 @@ import {
     canUseMiracleGrow,
     miracleTargets,
     miracleRechargeTicks,
-    plotCountFor,
-    ordersToNextPlot
+    plotCountFor
 } from "./main"
 import { buildCropTable, updateGrowth } from "./plot"
 import { createOrder } from "./orders"
@@ -24,7 +23,6 @@ import {
     START_PLOTS,
     MAX_PLOTS,
     PLOT_COLUMNS,
-    PLOTS_PER_UNLOCK,
     MAX_OPEN_ORDERS,
     ORDER_TICKS,
     DEFAULT_ORDER_RULES,
@@ -1149,51 +1147,36 @@ describe("upgrades: modifiers change the rules", () => {
     })
 })
 
-describe("plot unlocks", () => {
-    const every = MODES.survival.plotUnlockOrders
-    // A state one fill short of `filled` orders, with one carrot order ready to deliver.
-    const oneShort = (filled: number, overrides: Partial<GameState> = {}) =>
-        makeState({
-            ordersCompleted: filled - 1,
-            orders: [makeOrder({ id: 9 })],
-            inventory: { carrot: 3 },
-            ...overrides
-        })
-
-    it("a run starts with START_PLOTS plots, the next unlocking after plotUnlockOrders fills", () => {
+describe("plot count", () => {
+    it("a run starts with START_PLOTS plots", () => {
         const s = makeState()
         expect(s.plots).toHaveLength(START_PLOTS)
         expect(plotCountFor(s)).toBe(START_PLOTS)
-        expect(ordersToNextPlot(s)).toBe(every)
-        expect(ordersToNextPlot(makeTimed())).toBe(MODES.timed.plotUnlockOrders)
+        expect(plotCountFor(makeTimed())).toBe(START_PLOTS)
     })
 
-    it("the fill that reaches plotUnlockOrders adds a row of empty plots at the end", () => {
-        const state = oneShort(every)
-        const next = apply(state, { type: "deliver", orderId: 9 })
-        expect(next.plots).toHaveLength(START_PLOTS + PLOTS_PER_UNLOCK)
-        expect(next.plots.slice(0, START_PLOTS)).toEqual(state.plots)
-        expect(next.plots.slice(START_PLOTS)).toEqual(
-            Array.from({ length: PLOTS_PER_UNLOCK }, () => ({ state: "empty" }))
-        )
-        expect(ordersToNextPlot(next)).toBe(every)
-    })
-
-    it("a fill short of the next unlock adds no plot", () => {
-        const state = oneShort(every - 1)
+    it("filling orders adds no plot", () => {
+        const state = makeState({
+            ordersCompleted: 99,
+            orders: [makeOrder({ id: 9 })],
+            inventory: { carrot: 3 }
+        })
+        expect(plotCountFor(state)).toBe(START_PLOTS)
         expect(apply(state, { type: "deliver", orderId: 9 }).plots).toBe(state.plots)
     })
 
-    it("counts Extra plot on top, and never goes past MAX_PLOTS", () => {
+    it("counts Extra plot, and never goes past MAX_PLOTS", () => {
         expect(plotCountFor(makeState({ upgrades: [own("extraPlot", "rare")] }))).toBe(
             START_PLOTS + PLOT_COLUMNS
         )
-        const far = makeState({ ordersCompleted: every * MAX_PLOTS })
-        expect(plotCountFor(far)).toBe(MAX_PLOTS)
-        expect(ordersToNextPlot(far)).toBeNull()
-        const full = Array.from({ length: MAX_PLOTS }, (): Plot => ({ state: "empty" }))
-        const state = oneShort(every * MAX_PLOTS, { plots: full })
-        expect(apply(state, { type: "deliver", orderId: 9 }).plots).toBe(full)
+        const many = Array.from({ length: 10 }, () => own("extraPlot", "rare"))
+        expect(plotCountFor(makeState({ upgrades: many }))).toBeLessThanOrEqual(MAX_PLOTS)
+    })
+
+    it("every allowed Extra plot copy together fills the farm to MAX_PLOTS", () => {
+        const copies = UPGRADES.upgrades.extraPlot.maxCopies!
+        const all = Array.from({ length: copies }, () => own("extraPlot", "rare"))
+        expect(plotCountFor(makeState({ upgrades: all }))).toBe(MAX_PLOTS)
     })
 })
 

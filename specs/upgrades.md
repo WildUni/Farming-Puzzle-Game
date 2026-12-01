@@ -44,7 +44,7 @@ One object with three parts:
             "text": "A row of {0} more plots to plant on",
             "pools": ["shop"],
             "tier": "rare",
-            "maxCopies": 2,
+            "maxCopies": 3,
             "sellable": false,
             "effects": [{ "stat": "extraPlots", "amount": 3 }]
         }
@@ -104,13 +104,13 @@ All numbers are placeholders until playtesting.
 | `lifeDiscount`     | Life discount     | survival        | tiered | 5         | `lifePricePct` −3, −6, −10, −15, −25                               | –                 | yes      |
 | `bumperHarvest`    | Bumper harvest    | survival, timed | tiered | 5         | `bumperChance` +5, +8, +12, +18, +25                               | –                 | yes      |
 | `favoriteCrop`     | Favorite crop     | survival, timed | tiered | 3         | `growthPct` −3, −6, −10, −15, −25; `yieldBonus` +1, +1, +1, +2, +3 | crop, `stackable` | yes      |
-| `extraPlot`        | Extra plot        | shop            | rare   | 2         | `extraPlots` +3 (a row)                                            | –                 | no       |
+| `extraPlot`        | Extra plot        | shop            | rare   | 3         | `extraPlots` +3 (a row)                                            | –                 | no       |
 
 Shipped stats:
 
 | Stat            | base | min | max | Meaning                                             |
 | --------------- | ---- | --- | --- | --------------------------------------------------- |
-| `extraPlots`    | 0    | 0   | 6   | Plots added on top of `START_PLOTS`                 |
+| `extraPlots`    | 0    | 0   | 9   | Plots added on top of `START_PLOTS`                 |
 | `growthPct`     | 100  | 20  | 100 | % of a crop's `growTicks`; 80 = takes 20% less time |
 | `yieldBonus`    | 0    | 0   | 3   | Extra crops per harvest                             |
 | `bumperChance`  | 0    | 0   | 50  | % chance that a harvest gives 1 more crop           |
@@ -409,7 +409,7 @@ Rules:
 
     It appends `{ id, tier: <the card's tier>, target }` to `upgrades` (a new array) and sets `upgradeOffer` to `null`.
 
-5. **Extra plots:** after a pick, `plots.length` must equal `plotCountFor(state)` (`START_PLOTS`, plus plots unlocked by filled orders, plus the clamped `extraPlots`, at most `MAX_PLOTS`; see [main.md](main.md)). If the pick raised `extraPlots`, empty plots are added to the end of `plots`. Because the clamped total is used, a pick past the cap (or past `MAX_PLOTS`) adds no plot.
+5. **Extra plots:** after a pick, `plots.length` must equal `plotCountFor(state)` (`START_PLOTS` plus the clamped `extraPlots`, at most `MAX_PLOTS`; see [main.md](main.md)). If the pick raised `extraPlots`, empty plots are added to the end of `plots`. Because the clamped total is used, a pick past the cap (or past `MAX_PLOTS`) adds no plot.
 
 The random draws for offers come from `rng.upgrades`, separate from `rng.orders`. So the Nth order a run creates is the same whatever the player picks, and later rerolls won't change which orders come next.
 

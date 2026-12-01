@@ -26,7 +26,7 @@ The game has three modes built on the same loop, plus shared systems for events,
 - **Buying lives:** the price rises each time, or scales with elapsed time, depending on mode.
 - **Power-ups:** available in both Survival and Timed. Dropped randomly from harvests or bought with coins. Can also be pre-loaded before a run from the pre-run sheet, which makes the run a Boosted run (see Leaderboards); which currency buys them is TBD.
 - **Currencies:** in-run coins have three uses during a run: the shop, rerolling the free upgrade pick, and lives (Survival only). They reset when the run ends. Meta currency (earned from finished runs) and paid coins (bought with real money) carry over between runs.
-- **Plots:** limited, so players must choose what to plant. A farm has at most 15 plots, in 5 rows of 3. More unlock as the player plays, and a plot stays hidden until it is unlocked.
+- **Plots:** limited, so players must choose what to plant. A farm has at most 15 plots, in 5 rows of 3. A run starts with 6 (2 rows); more unlock only through the Extra plot upgrade, a full row of 3 at a time, and a plot stays hidden until it is unlocked.
 - **Storage:** a limit on how many harvested crops the player can hold. Storage upgrades raise it. When storage is full, the player can't harvest until they free up space: sell crops for coins, turn some crops into fertilizer, or raise their storage. Selling crops and making fertilizer happen in the storage part of the shop page's Shop tab; using fertilizer on a plot happens from the drawer on the play screen. Fertilizer speeds up growth for one crop on one plot. Each crop has its own fertilizer rate: how many of that crop make one fertilizer, so a pumpkin is worth more fertilizer than a garlic. Making and using fertilizer needs the Compost upgrade (epic, not tiered); a config switch can make it a basic action instead. Each mode has its own storage limit.
 - **Events:** bad events (hindrances such as weeds, crows, picky customers and blocked plots) and good events. Every event gives a warning before it hits; some are announced by a news broadcast or newspaper. See Events (draft) below. Events with tradeoffs are planned (TBD).
 - **Crops:** players earn points to unlock new crops with different tradeoffs. Before a run, players pick which crops to bring, and orders only ask for those crops.
@@ -115,7 +115,7 @@ Once a stat reaches its cap, upgrades for it stop being offered, in both the fre
 | Head start | Combos start above 1x | Starting multiplier | Timed |
 | Grand finale | Points are boosted in the last 30 seconds | Points bonus | Timed |
 | Double delivery | Filling two orders back to back pays extra | Bonus size | Timed |
-| Extra plot | One more plot to plant on | Not tiered (one tier, TBD) | Shop only |
+| Extra plot | A row of 3 more plots to plant on (up to 3 copies) | Not tiered (one tier, TBD) | Shop only |
 | Interest | Unspent coins grow every 30 s of play, by at most 15 coins each time (numbers to tune); the clock it counts stops while the shop is open | Interest rate | Shop only |
 | Discount card | Shop prices drop | Price cut | Shop only |
 | Lucky stars | Free picks roll higher tiers more often | Tier odds boost | Shop only |
@@ -269,4 +269,4 @@ Paid coins, bought with real money, carry over between runs and are separate fro
 - [ ] Tune how hard orders are: amounts, time limits and how they change with difficulty.
 - [ ] Calm skies: for now it lengthens the gap between every event, good ones too, while Good fortune raises the share of good events. Should Calm skies cut only bad events instead?
 - [ ] Pest control: for now one upgrade bans Drought, Birds and Crows together. Should it be three upgrades, one per event?
-- [ ] Plot unlocks: every run starts with 6 plots (2 rows), and plots unlock a full row of 3 at a time: every 12 filled orders in Survival and every 9 in Timed, up to 15. The Extra plot upgrade also adds a row of 3 (still within 15). How fast should rows unlock?
+- [x] Plot unlocks: every run starts with 6 plots (2 rows). Filling orders adds none; only the Extra plot upgrade adds plots, a full row of 3 per copy, up to 3 copies, so a farm can reach all 15.

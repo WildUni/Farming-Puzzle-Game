@@ -70,3 +70,12 @@
 * fertilizers can only be used once per plot, and dont count towards total store. might add a limit later.
 * added shop
 * 
+
+
+## 11/29
+* decide how plots are added
+* need to add standard vs boosted mode
+* add more crops for crop selection
+* add mixed orders
+* optimize UI + background
+* topi
