@@ -4,12 +4,12 @@ What the player sees for each mode, after the UI plan (`notes/UI Plan.md`). Phas
 
 ## Art
 
-Every screen except the loading screen is drawn from the Plot Rush art pack (`src/assets/PlotRush/Plot-Rush-Shared-UI`, `-Loading-and-Hub`, `-Section-3` … `-Section-6`), laid out after the Figma wireframes and the asset list. `render/art.ts` loads the whole pack in Preloader (texture key = file name without `.png`) and holds the helpers:
+Every screen except the loading screen is drawn from the Plot Rush art pack (`src/assets/PlotRush/Plot-Rush-Shared-UI`, `-Loading-and-Hub`, `-Section-3` … `-Section-6`, and `crops/<crop>/` for every crop sprite: each crop's icon and crop-bar picture, growth stages and skins; the round menu portraits there are unused), laid out after the Figma wireframes and the asset list. `render/art.ts` loads the whole pack in Preloader (texture key = file name without `.png`) and holds the helpers:
 
 - `Slice`: a frame cut in nine so it stretches with sharp corners (wood frames, parchment cards, tickets, tiles, bars). Unlike Phaser's NineSlice it can be tinted, which tier ribbons, bars and disabled buttons need. Pill-shaped pieces (buttons, bars, ribbons) scale to their height so their caps stay round.
 - `Bar`: the cream bar track with a fill tinted green, red or blue.
 - `cropIcon`, `cropStage`, `powerUpIcon`, `upgradeIcon`, `eventIcon`: the picture for a crop, growth stage, power-up, upgrade or event, matched by id (`readyOne` → `powerup-ready-one`). Upgrades with no picture borrow one (`autoHarvester`, `fourLeaf`, `longLasting`, `smallOrder`); anything else missing falls back to the mystery box or news icon.
-- Garlic has no field art in the pack: its icon is its round menu portrait, it grows as a plain sprout and shows the portrait once ready.
+- Every crop has its icon (`crop-*-icon`, 64 px) and crop-bar picture (`crop-*-bar`, 96 px), both the crop out of the ground, and its growth stages. Garlic's icon and crop-bar picture were made from its harvested picture (`crop-garlic-harvested`), framed like the others.
 - The pack is drawn at 4x the 270 × 480 base screen, so on the 720 × 1280 canvas an image shows at 2/3 of its file size (`ART_SCALE`).
 - Colours and text styles (`ART`, `ink`, `body`, `light` in `theme.ts`): dark brown on cream and parchment, cream with a dark outline on wood; selected is yellow, go and growing are green, tools are blue, power-ups purple.
 - `views/Button.ts` is a pill button from the pack: green, yellow, neutral (cream), blue, or red (a tinted neutral), with an optional icon left of the label. Selected switches to yellow; disabled is greyed out.
@@ -56,7 +56,7 @@ The ×, a tap on the shade or Esc closes the sheet. The Game scene builds its cr
 UI plan, section 3. A hub tab without the banner: what the player owns between runs. Crop levels and the meta currency come from the save; skin and power-up ownership is hard-coded in `placeholders.ts` until saves track it.
 
 - The shared wooden top bar, then three tabs (`INVENTORY_SECTIONS`): **Crops** (shown first), **Skins**, **Power-ups**. The open one is yellow.
-- **Crops:** a two-column grid of parchment cards. Unlocked crops (the crop table) first: the ripe crop on its garden bed (a crop with no field art shows its portrait in a wooden ring), the name (`cropName`), its level (`cropLevelText`: `Level 2`) over a green XP bar (`cropXpText`: `40 / 200 XP`, or `Max level` with the bar full), four stat lines (`cropStatsText`: `Grows in 0:15`, `Yield 2`, `Value 8 each`, `Fertilizer: 2 → 1`), what the level does in Classic runs (`levelBonusText`: `No level bonus yet`, `Grows 8% faster · +1 per harvest`), its tradeoff line (`CROP_TRADEOFFS`) and a yellow **Level up** button with the meta token (`levelUpText`: `Level up · 160`). Level up buys the next level (`levelUpCrop`), saves and redraws the page with the new balance; without enough meta currency it shows `Not enough meta currency`. At the max level the button is plain and reads `Max level`. Then the locked crops (`LOCKED_CROPS`, Wheat for now) as dark silhouettes with a padlock, their tradeoff line and an `Unlock for 500 points` button, which shows `Coming soon`.
+- **Crops:** a two-column grid of parchment cards. Unlocked crops (the crop table) first: the crop out of the ground on its own (its crop-bar picture, no bed), the name (`cropName`), its level (`cropLevelText`: `Level 2`) over a green XP bar (`cropXpText`: `40 / 200 XP`, or `Max level` with the bar full), four stat lines (`cropStatsText`: `Grows in 0:15`, `Yield 2`, `Value 8 each`, `Fertilizer: 2 → 1`), what the level does in Classic runs (`levelBonusText`: `No level bonus yet`, `Grows 8% faster · +1 per harvest`), its tradeoff line (`CROP_TRADEOFFS`) and a yellow **Level up** button with the meta token (`levelUpText`: `Level up · 160`). Level up buys the next level (`levelUpCrop`), saves and redraws the page with the new balance; without enough meta currency it shows `Not enough meta currency`. At the max level the button is plain and reads `Max level`. Then the locked crops (`LOCKED_CROPS`, none for now: Wheat joined the crop table) as dark silhouettes with a padlock, their tradeoff line and an `Unlock for 500 points` button, which shows `Coming soon`.
 - **Skins:** one row per crop (`SKINS`), each skin card showing the skin on three growth stages, its name and its state: **Equipped** (a check), **Owned** (an Equip button, `Coming soon` for now) or **Not owned** (a padlock and where to get it: a store price or `From mystery boxes`). Under the rows, **Get more in the store** opens the Store page.
 - **Power-ups:** while none are owned, the line `Power-ups drop from harvests during a run`; then the list split into **Lasting** (power-ups with a duration) and **Instant**, a row each: badge, name, what it does (`powerUpButtonText` with no upgrades owned) and the count owned (`x0`, `OWNED_POWER_UPS`).
 - The bottom tab bar with Inventory selected. It receives the hub's `{ mode }` and hands it back when going to Hub, so the selected mode stays selected.
@@ -232,7 +232,7 @@ Crops grow 7% faster
 
 > Day 8b: replaces the plant picker that opened when an empty plot was clicked.
 
-A row of wooden crop tiles on the play screen, always visible while the run is on, one per crop in id order: the crop's picture, its name (`cropName`) and grow time (`formatClock`).
+A row of wooden crop tiles on the play screen, always visible while the run is on, one per crop in id order: the crop's picture, its name (`cropName`) and grow time (`formatClock`). With four crops brought (garlic, carrot, pumpkin, wheat) the tiles narrow to fit the screen, with a smaller picture and text. The pre-run sheet's crop buttons narrow the same way.
 
 - Clicking a crop selects it (yellow ring and a golden tile). One crop is selected at a time; the first crop is selected when the run starts. Clicking the selected crop again keeps it selected.
 - Clicking an empty plot sends `plant { plot, cropId }` with the selected crop through `act()`. The crop stays selected, so several plots can be planted in a row.
@@ -283,7 +283,7 @@ A newsprint strip (`ui-news-banner`) right under the header, always shown, that 
 
 ### Plot overlays
 
-Each plot is a garden bed (`plot-soil`) with its crop drawn at its stage: the seed mound for the first quarter of growth, then `crop-*-stage2`, `stage3` from 60%, and `stage4` with a sparkle ring (`fx-ready-glow`) once ready. A growing crop has a growth bar under its bed. Drawn by `PlotsView` from the state:
+Each plot is a raised garden bed (`Honey-orange raised garden plot` from Section 4, cut to its drawn part as the `bed` frame by `plotBed` in `art.ts`) with its crop drawn at its stage: the seed mound for the first quarter of growth, then `crop-*-stage2`, `stage3` from 60%, and `stage4` with a sparkle ring (`fx-ready-glow`) once ready. A growing crop has a growth bar under its bed. Drawn by `PlotsView` from the state:
 
 | When                                       | Overlay                                                                                                        |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -439,7 +439,8 @@ Three sections, top to bottom:
 
 ## Open items
 
-- [ ] Garlic has no field art in the art pack (it grows as a sprout and shows its menu portrait when ready); the pack's launch crops are wheat, carrot and pumpkin. Add `crop-garlic-*` art, or change the crop list.
+- [x] Garlic uses its own art everywhere: growth stages on the plots, and an icon and crop-bar picture made from its harvested picture in orders, storage, the crop bar and the Inventory. The round menu portrait is no longer used.
+- [ ] A use for garlic's growth-and-harvest strip.
 - [ ] Not built from the UI plan yet: the leaderboard pop-up (the trophy shows a toast; needs the server), the Daily Challenge (locked until its fixed modifiers and shared seed are decided), Boosted runs and pre-loaded power-ups, the crop detail sheet, equipping skins (the farm banner doesn't show equipped skins yet), the run detail and Play this seed, the first-launch how-to-play prompt, the music toggle (the game has no music yet), the store's buying flow, rotating loading tips and the sprout animation, the new-best glow on the hub, and the angled front view for plot art.
 - [ ] Mode cards show the best score only: the longest run (Survival) and best combo (Timed) need saves to record them.
 - [x] UI plan, section 6: one-row header, news ticker under it, up to 15 plots in rows of 3, bottom bar with Storage, Drawer and Shop, and a two-tab shop page with storage under the stock.

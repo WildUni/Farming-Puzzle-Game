@@ -201,10 +201,10 @@ const STORE_STOCK: Record<StoreSection, StoreItem[]> = {
         HARVEST_BUNDLE
     ],
     Crops: [
-        { name: "Wheat", art: "crop-wheat-stage4", price: "500", currency: "meta" },
-        { name: "Garlic", art: "portrait-garlic", price: "", currency: "meta", owned: true },
+        { name: "Garlic", art: "crop-garlic-stage4", price: "", currency: "meta", owned: true },
         { name: "Carrot", art: "crop-carrot-stage4", price: "", currency: "meta", owned: true },
-        { name: "Pumpkin", art: "crop-pumpkin-stage4", price: "", currency: "meta", owned: true }
+        { name: "Pumpkin", art: "crop-pumpkin-stage4", price: "", currency: "meta", owned: true },
+        { name: "Wheat", art: "crop-wheat-stage4", price: "", currency: "meta", owned: true }
     ],
     "Power-ups": [
         { name: "Order freeze x3", art: "powerup-order-freeze", price: "30", currency: "paid" },
@@ -228,13 +228,12 @@ const CROP_TRADEOFFS: Record<string, string> = {
     wheat: "Grows in bunches for bulk orders"
 }
 
-// Crops the player hasn't unlocked yet, shown as silhouettes. Wheat has art in the pack but is
-// not in crops.json yet. `points` is the unlock price (unlock points, TBD).
+// Crops the player hasn't unlocked yet, shown as silhouettes. None for now: every crop with art
+// (garlic, carrot, pumpkin, wheat) is in crops.json. `points` is the unlock price (unlock
+// points, TBD).
 type LockedCrop = { id: string; name: string; art: string; points: number }
 
-const LOCKED_CROPS: LockedCrop[] = [
-    { id: "wheat", name: "Wheat", art: "crop-wheat-stage4", points: 500 }
-]
+const LOCKED_CROPS: LockedCrop[] = []
 
 // Inventory, Skins tab: the skins for each crop, one row per crop. Every crop has its default
 // skin, owned and equipped; the art pack's three skins aren't owned yet, so they show where
@@ -272,6 +271,7 @@ const SKINS: Record<string, SkinInfo[]> = {
         }
     ],
     wheat: [
+        { name: "Default", art: null, owned: true, equipped: true, source: "" },
         {
             name: "Golden",
             art: "skin-wheat-golden",

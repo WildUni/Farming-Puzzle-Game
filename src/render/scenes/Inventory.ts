@@ -25,7 +25,7 @@ import { xpToNext } from "../../sim/crop_levels"
 import { getSave, putSave } from "../saves"
 import { CROP_TRADEOFFS, LOCKED_CROPS, OWNED_POWER_UPS, SKINS } from "../placeholders"
 import type { LockedCrop, SkinInfo } from "../placeholders"
-import { Slice, addIcon, cropStage, hasCropArt, powerUpIcon } from "../art"
+import { Slice, addIcon, cropIcon, cropStage, powerUpIcon } from "../art"
 import { ART, body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { addHubTabBar, addToast, addTopBar } from "../views/HubTabBar"
@@ -256,29 +256,16 @@ export class Inventory extends Scene {
         return objects
     }
 
+    // The crop out of the ground (its crop-bar picture), on its own; a dark silhouette when locked.
     private cropPicture(
         cropId: string,
         cx: number,
         top: number,
         silhouette: boolean
     ): GameObjects.Image[] {
-        if (hasCropArt(cropId)) {
-            const crop = this.add
-                .image(cx, top + 122, cropStage(cropId, 4))
-                .setOrigin(0.5, 200 / 224)
-                .setScale(0.5)
-            const soil = this.add.image(cx, top + 94, "plot-soil").setScale(0.62)
-            if (silhouette) {
-                crop.setTint(SILHOUETTE).setTintMode(TintModes.FILL).setAlpha(0.8)
-                soil.setAlpha(0.5)
-            }
-            return [soil, crop]
-        }
-        // No field art for this crop yet: its round portrait in a wooden ring.
-        return [
-            addIcon(this, `portrait-${cropId}`, cx, top + 78, 116),
-            addIcon(this, "ui-avatar-frame", cx, top + 78, 128)
-        ]
+        const crop = addIcon(this, cropIcon(cropId, true), cx, top + 78, 128)
+        if (silhouette) crop.setTint(SILHOUETTE).setTintMode(TintModes.FILL).setAlpha(0.8)
+        return [crop]
     }
 
     private tradeoff(cropId: string, cx: number, y: number, w: number): GameObjects.Text {

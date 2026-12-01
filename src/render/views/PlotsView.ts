@@ -16,13 +16,13 @@ import { PLOT_COLUMNS } from "../../sim/game_constants"
 import { isFogged, plotOverlays } from "../format"
 import type { PlotOverlay } from "../format"
 import { ART, light } from "../theme"
-import { Slice, cropStage, eventIcon, fitIcon } from "../art"
+import { PLOT_BED, Slice, cropStage, eventIcon, fitIcon, plotBed } from "../art"
 import { PLAY } from "./layout"
 
 const COL_GAP = 18
 const MAX_CELL_W = 172
 const ROW_ROOM = 40 // under each bed: its growth bar, and room for the next row's crops
-const SOIL_ASPECT = 176 / 256
+const SOIL_ASPECT = PLOT_BED.height / PLOT_BED.width // the raised garden bed
 const BAR_H = 14
 const BADGE = 30
 const CRITTER_MS = 320 // a critter's two frames swap this often
@@ -117,16 +117,10 @@ export class PlotsView {
             // The crop at its stage.
             sq.crop.setVisible(plot.state !== "empty")
             if (plot.state !== "empty") {
-                const key = cropStage(plot.cropId, stageOf(plot, state.tick))
-                if (key.startsWith("portrait-")) {
-                    // A round portrait (a crop with no field art) floats over the bed.
-                    fitIcon(sq.crop, key, w * 0.5).setOrigin(0.5, 0.8)
-                } else {
-                    sq.crop
-                        .setTexture(key)
-                        .setScale(s * 0.95)
-                        .setOrigin(0.5, 200 / 224)
-                }
+                sq.crop
+                    .setTexture(cropStage(plot.cropId, stageOf(plot, state.tick)))
+                    .setScale(s * 0.95)
+                    .setOrigin(0.5, 200 / 224)
             }
             sq.glow.setVisible(plot.state === "ready")
 
@@ -137,7 +131,8 @@ export class PlotsView {
                   ? "overlay-drought"
                   : null
             sq.cover.setVisible(cover !== null)
-            if (cover !== null) sq.cover.setTexture(cover).setScale(s)
+            // Stretched over the bed's soil, inside its wooden rim.
+            if (cover !== null) sq.cover.setTexture(cover).setDisplaySize(w * 0.86, soilH * 0.8)
             const warm = here.includes("fast") ? 0xffe8a0 : null
             const cold = here.includes("frozen") ? ART.frozenTint : null
             const tint = cold ?? warm
@@ -262,12 +257,13 @@ export class PlotsView {
             const inRow = Math.min(cols, count - row * cols)
             const x = PLAY.width / 2 + ((i % cols) - (inRow - 1) / 2) * pitchX
             const y = y0 + row * pitchY
-            const soil = this.scene.add.image(0, 0, "plot-soil").setScale(s)
+            const soil = this.scene.add.image(0, 0, ...plotBed(this.scene))
+            soil.setScale(w / PLOT_BED.width)
             const glow = this.scene.add.image(0, 4, "fx-ready-glow").setScale(s * 1.12)
             const crop = this.scene.add
                 .image(0, soilH * 0.16, "plot-seed-mound")
                 .setOrigin(0.5, 200 / 224)
-            const cover = this.scene.add.image(0, 0, "overlay-frost").setScale(s)
+            const cover = this.scene.add.image(0, 0, "overlay-frost")
             const critter = this.scene.add.image(w * 0.28, -soilH * 0.18, "critter-crow-frame1")
             const badges = Array.from({ length: 4 }, () =>
                 this.scene.add.image(0, 0, "ui-icon-coin")

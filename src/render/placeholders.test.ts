@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import cropList from "../data/crops.json"
 import {
     ALMANAC,
     MODE_STATS,
@@ -77,6 +78,15 @@ describe("inventory", () => {
         for (const id of [...Object.keys(SKINS), ...LOCKED_CROPS.map((c) => c.id)]) {
             expect(CROP_TRADEOFFS[id]).toBeTruthy()
         }
+    })
+
+    it("every shipped crop has a tradeoff line and its default skin equipped, none locked", () => {
+        for (const { id } of cropList) {
+            expect(CROP_TRADEOFFS[id]).toBeTruthy()
+            expect(SKINS[id]?.find((s) => s.name === "Default")?.equipped).toBe(true)
+            expect(LOCKED_CROPS.map((c) => c.id)).not.toContain(id)
+        }
+        expect(cropList.map((c) => c.id)).toContain("wheat")
     })
 
     it("equips exactly one owned skin per crop that has a default", () => {

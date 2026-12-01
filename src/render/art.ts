@@ -5,7 +5,6 @@
 // an image shows at ART_SCALE (2/3) of its file size. See notes/ and the asset list.
 import { GameObjects } from "phaser"
 import type { Scene } from "phaser"
-import garlicPortrait from "../assets/PlotRush/Plot-Rush-Menu-Assets/inventory/crop-garlic.png"
 
 const ART_SCALE = 2 / 3
 
@@ -16,7 +15,12 @@ const PACK = import.meta.glob(
         "../assets/PlotRush/Plot-Rush-Section-3/*.png",
         "../assets/PlotRush/Plot-Rush-Section-4/*.png",
         "../assets/PlotRush/Plot-Rush-Section-5/*.png",
-        "../assets/PlotRush/Plot-Rush-Section-6/*.png"
+        "../assets/PlotRush/Plot-Rush-Section-6/*.png",
+        // Each crop's sprites live in crops/<crop>/: its icon and crop-bar picture (the crop out
+        // of the ground), its growth stages and its skins. The round menu portraits
+        // (crop-<crop>.png) and garlic's harvested picture and strip sit there too, unused.
+        "../assets/PlotRush/crops/*/crop-*-{icon,bar,stage2,stage3,stage4}.png",
+        "../assets/PlotRush/crops/*/skin-*.png"
     ],
     { eager: true, import: "default" }
 ) as Record<string, string>
@@ -34,7 +38,6 @@ const URLS: Record<string, string> = Object.fromEntries(
 
 function loadArt(scene: Scene): void {
     for (const [key, url] of Object.entries(URLS)) scene.load.image(key, url)
-    scene.load.image("portrait-garlic", garlicPortrait)
 }
 
 // "readyOne" -> "ready-one", for matching data ids to file names.
@@ -42,31 +45,28 @@ function kebab(id: string): string {
     return id.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
 }
 
-// Crop portraits from the menu art, for crops with no field art yet.
-const PORTRAITS = new Set(["portrait-garlic"])
-
 function has(key: string): boolean {
-    return key in URLS || PORTRAITS.has(key)
+    return key in URLS
 }
 
-// Crops the pack has field art for. Others (garlic) fall back to their portrait or a sprout.
+// Crops with growth-stage art for the plots. Others grow as a sprout.
 function hasCropArt(cropId: string): boolean {
-    return has(`crop-${cropId}-icon`)
+    return has(`crop-${cropId}-stage4`)
 }
 
-// Small crop icon (orders, storage); the bigger one for the crop bar.
+// The crop out of the ground: the small icon (orders, storage) or the bigger picture (crop bar,
+// Inventory). A crop with no art gets the seed mound.
 function cropIcon(cropId: string, big = false): string {
-    if (!hasCropArt(cropId))
-        return has(`portrait-${cropId}`) ? `portrait-${cropId}` : "plot-seed-mound"
-    return big ? `crop-${cropId}-bar` : `crop-${cropId}-icon`
+    if (big && has(`crop-${cropId}-bar`)) return `crop-${cropId}-bar`
+    if (has(`crop-${cropId}-icon`)) return `crop-${cropId}-icon`
+    return "plot-seed-mound"
 }
 
 // The crop on a plot. Stage 1 is the seed mound every crop shares; 4 is ready to harvest.
 function cropStage(cropId: string, stage: 1 | 2 | 3 | 4): string {
     if (stage === 1) return "plot-seed-mound"
     if (hasCropArt(cropId)) return `crop-${cropId}-stage${stage}`
-    // No field art for this crop yet: a sprout while growing, its portrait once ready.
-    if (stage === 4 && has(`portrait-${cropId}`)) return `portrait-${cropId}`
+    // No field art for this crop: a sprout.
     return "crop-carrot-stage2"
 }
 
@@ -232,6 +232,26 @@ function addIcon(scene: Scene, key: string, x: number, y: number, size: number):
 }
 
 // Fits an existing image to a size x size box (after its texture changed).
+// The garden bed every plot is drawn on: "Honey-orange raised garden plot" from Section 4. The
+// file has wide transparent margins, so the bed is a frame cut to the drawn part (file pixels).
+const PLOT_BED = {
+    key: "Honey-orange raised garden plot",
+    frame: "bed",
+    x: 108,
+    y: 214,
+    width: 1295,
+    height: 649
+}
+
+// The bed's texture key and frame, adding the frame the first time it is asked for.
+function plotBed(scene: Scene): [key: string, frame: string] {
+    const texture = scene.textures.get(PLOT_BED.key)
+    if (!texture.has(PLOT_BED.frame)) {
+        texture.add(PLOT_BED.frame, 0, PLOT_BED.x, PLOT_BED.y, PLOT_BED.width, PLOT_BED.height)
+    }
+    return [PLOT_BED.key, PLOT_BED.frame]
+}
+
 function fitIcon(image: GameObjects.Image, key: string, size: number): GameObjects.Image {
     if (image.texture.key !== key) image.setTexture(key)
     return image.setScale(size / Math.max(image.width, image.height))
@@ -306,6 +326,8 @@ class Bar {
 
 export {
     ART_SCALE,
+    PLOT_BED,
+    plotBed,
     loadArt,
     kebab,
     hasCropArt,

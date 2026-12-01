@@ -113,17 +113,21 @@ export class PreRunSheet {
         // Crop picks.
         const cropsY = TOP + 330
         this.text(48, cropsY - 54, "Crops to bring", ink(22)).setOrigin(0, 0.5)
-        const step = 206
+        // Buttons narrow to fit when there are four crops.
+        const step = Math.min(206, (W - 72) / this.cropIds.length)
+        const narrow = step < 206
         this.cropButtons = this.cropIds.map((id, i) =>
             this.button(
                 W / 2 + (i - (this.cropIds.length - 1) / 2) * step,
                 cropsY,
-                192,
+                step - 14,
                 70,
                 cropName(crops[id]),
                 () => this.toggleCrop(id),
-                20,
-                cropIcon(id)
+                narrow ? 17 : 20,
+                cropIcon(id),
+                "neutral",
+                narrow ? 38 : 48
             )
         )
 
@@ -279,13 +283,14 @@ export class PreRunSheet {
         onClick: () => void,
         fontSize: number,
         icon?: string,
-        style: "green" | "neutral" = "neutral"
+        style: "green" | "neutral" = "neutral",
+        iconSize = 48
     ): Button {
         const b = new Button(this.scene, x, y, w, h, label, onClick, {
             style,
             fontSize,
             icon,
-            iconSize: icon === undefined ? undefined : 48,
+            iconSize: icon === undefined ? undefined : iconSize,
             depth: DEPTH + 1
         })
         this.buttons.push(b)

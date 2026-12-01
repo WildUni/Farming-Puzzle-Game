@@ -14,6 +14,8 @@ empty --plant--> growing --updateGrowth (now reaches readyAt)--> ready --harvest
 
 Turns the list in `src/data/crops.json` into a table keyed by crop id. Run it once when the game loads.
 
+Shipped crops (`growTicks` at 10 ticks a second, `yield`, `value`, `fertilizerCost`): garlic 80 / 2 / 2 / 4, carrot 150 / 2 / 8 / 2, pumpkin 250 / 5 / 12 / 1, wheat 120 / 4 / 3 / 3 (quick bunches of low-value crops for bulk orders). Wheat's numbers are placeholders to tune.
+
 ### `plant(plot, cropId, now, crops, growthPct = 100, cutTicks = 0): Plot | null`
 
 `cutTicks` (Quick soil, see [shop.md](shop.md)) comes off the growth time after `growthPct`, never leaving less than 1 tick: `readyAt = now + max(1, scalePct(growTicks, growthPct) − cutTicks)`.
