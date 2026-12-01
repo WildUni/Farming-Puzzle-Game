@@ -80,7 +80,10 @@ type GameState = {
     upgrades: OwnedUpgrade[] // copies picked this run, in pick order
     upgradeOffer: OfferCard[] | null // cards on offer while the player chooses; time stops while set
     offersMade: number // upgrade offers made this run
-    allowPowerUps: boolean // copied from GameConfig so the rules can read it
+    allowPowerUps: boolean // copied from GameConfig so the rules can read it (false in Standard)
+    standard: boolean // a Standard run: no power-ups and no crop level bonuses
+    cropLevels: Record<string, number> // cropId -> level brought into the run; {} in Standard
+    cropOrders: Record<string, number> // cropId -> filled orders it was delivered in (for XP)
     powerUps: string[] // held power-up ids, one per slot, in drop order
     activeEffects: ActiveEffect[] // lasting effects working right now
     allowEvents: boolean // copied from GameConfig so the rules can read it
@@ -366,6 +369,8 @@ type GameConfig = {
     mode: GameMode
     allowPowerUps: boolean
     allowEvents: boolean
+    standard?: boolean // Standard run: power-ups off and crop levels ignored; default false
+    cropLevels?: Record<string, number> // cropId -> level (1 … maxLevel); missing means 1
 }
 
 export type {

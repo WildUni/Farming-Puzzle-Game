@@ -1,5 +1,5 @@
-// Hard-coded stand-ins for what the game doesn't track yet: the player's name and avatar, the
-// meta currency, lifetime stats, run history, the almanac and the store's stock. The Hub top
+// Hard-coded stand-ins for what the game doesn't track yet: the player's name and avatar,
+// lifetime stats, run history, the almanac and the store's stock. The Hub top
 // bar, the Store page and the Profile page draw from here until accounts and a server exist.
 // Kept Phaser-free (lint-enforced like format.ts) so it can be unit tested. See specs/ui.md.
 import type { GameMode } from "../sim/types"
@@ -7,7 +7,6 @@ import type { GameMode } from "../sim/types"
 type PlayerInfo = {
     name: string
     avatar: string // texture key, ui-avatar-1 … 6
-    meta: number // meta currency, earned from finished runs (name TBD; drawn as a seed token)
     runsPlayed: number
     almanacFound: number
     almanacTotal: number
@@ -16,7 +15,6 @@ type PlayerInfo = {
 const PLAYER: PlayerInfo = {
     name: "Sprout",
     avatar: "ui-avatar-1",
-    meta: 1250,
     runsPlayed: 128,
     almanacFound: 41,
     almanacTotal: 90

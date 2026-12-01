@@ -1,8 +1,11 @@
-// Local saves: high score per mode and the sound setting, kept in localStorage under one key.
+// Local saves: high score per board (each mode, and its Standard version), the sound setting,
+// the meta currency and each crop's level and XP, kept in localStorage under one key.
 // No Phaser here, so it can be unit tested. Every storage call is wrapped in try/catch:
 // localStorage can be missing, blocked (private browsing, some iframes) or full, and the
 // game must still run with in-memory values when it is. See specs/saves.md.
 import type { GameMode } from "../sim/types"
+import { START_PROGRESS, addXp, buyLevel, clampLevel } from "../sim/crop_levels"
+import type { CropProgress } from "../sim/crop_levels"
 
 // The part of the Web Storage API the saves use; tests pass a fake.
 type KeyValueStore = {
@@ -10,18 +13,43 @@ type KeyValueStore = {
     setItem(key: string, value: string): void
 }
 
+// A high-score board: each mode, plus Standard Survival and Standard Timed.
+type ScoreBoard = GameMode | "standardSurvival" | "standardTimed"
+
 type SaveData = {
-    highScores: Partial<Record<GameMode, number>>
+    highScores: Partial<Record<ScoreBoard, number>>
     soundOn: boolean
+    meta: number // meta currency held
+    crops: Record<string, CropProgress> // cropId -> level and XP; missing means level 1, 0 XP
 }
 
 const SAVE_KEY = "farming-puzzle-game/save"
 const SAVE_VERSION = 1
 
-const MODES: readonly GameMode[] = ["survival", "timed", "puzzle"]
+const BOARDS: readonly ScoreBoard[] = [
+    "survival",
+    "timed",
+    "puzzle",
+    "standardSurvival",
+    "standardTimed"
+]
+
+// Meta currency a new save starts with. A placeholder until finished runs pay meta currency,
+// so crops can be levelled up from the Inventory.
+const START_META = 1250
 
 function defaultSave(): SaveData {
-    return { highScores: {}, soundOn: true }
+    return { highScores: {}, soundOn: true, meta: START_META, crops: {} }
+}
+
+// The board a run's score goes on: the mode, or its Standard version.
+function boardFor(mode: GameMode, standard: boolean): ScoreBoard {
+    if (!standard || mode === "puzzle") return mode
+    return mode === "survival" ? "standardSurvival" : "standardTimed"
+}
+
+function isWhole(v: unknown, min: number): v is number {
+    return typeof v === "number" && Number.isInteger(v) && v >= min
 }
 
 // The browser's localStorage, or null when it can't be reached (reading the property
@@ -54,11 +82,20 @@ function loadSave(store: KeyValueStore | null): SaveData {
     if (typeof data.soundOn === "boolean") save.soundOn = data.soundOn
     const scores = data.highScores
     if (typeof scores === "object" && scores !== null) {
-        for (const mode of MODES) {
-            const value = (scores as Record<string, unknown>)[mode]
-            if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
-                save.highScores[mode] = value
-            }
+        for (const board of BOARDS) {
+            const value = (scores as Record<string, unknown>)[board]
+            if (isWhole(value, 0)) save.highScores[board] = value
+        }
+    }
+    if (isWhole(data.meta, 0)) save.meta = data.meta
+    const crops = data.crops
+    if (typeof crops === "object" && crops !== null) {
+        for (const [id, raw] of Object.entries(crops as Record<string, unknown>)) {
+            if (typeof raw !== "object" || raw === null) continue
+            const { level, xp } = raw as Record<string, unknown>
+            if (!isWhole(level, 1) || !isWhole(xp, 0)) continue
+            // Past the max level, or more XP than the level holds, is cut back to fit.
+            save.crops[id] = addXp({ level: clampLevel(level), xp: 0 }, xp)
         }
     }
     return save
@@ -79,13 +116,13 @@ function writeSave(store: KeyValueStore | null, save: SaveData): boolean {
 // beats the old best (none counts as 0). Returns a new save; the input is not changed.
 function recordScore(
     save: SaveData,
-    mode: GameMode,
+    board: ScoreBoard,
     score: number
 ): { save: SaveData; best: number; newBest: boolean } {
-    const old = save.highScores[mode] ?? 0
+    const old = save.highScores[board] ?? 0
     if (score <= old) return { save, best: old, newBest: false }
     return {
-        save: { ...save, highScores: { ...save.highScores, [mode]: score } },
+        save: { ...save, highScores: { ...save.highScores, [board]: score } },
         best: score,
         newBest: true
     }
@@ -95,6 +132,44 @@ function setSoundOn(save: SaveData, soundOn: boolean): SaveData {
     return { ...save, soundOn }
 }
 
-export type { KeyValueStore, SaveData }
-export { SAVE_KEY, SAVE_VERSION, defaultSave, browserStore, loadSave, writeSave }
-export { recordScore, setSoundOn }
+function cropProgress(save: SaveData, cropId: string): CropProgress {
+    return save.crops[cropId] ?? START_PROGRESS
+}
+
+// Each crop's level, for GameConfig.cropLevels.
+function cropLevels(save: SaveData): Record<string, number> {
+    return Object.fromEntries(Object.entries(save.crops).map(([id, p]) => [id, p.level]))
+}
+
+// One crop's XP from a finished run.
+type CropGain = { cropId: string; xp: number; before: CropProgress; after: CropProgress }
+
+// Adds each crop's XP from a run (runXp) to the save. Returns the new save and what each crop
+// gained, in the order given; the input is not changed.
+function awardXp(
+    save: SaveData,
+    xp: Record<string, number>
+): { save: SaveData; gains: CropGain[] } {
+    const crops = { ...save.crops }
+    const gains: CropGain[] = []
+    for (const [cropId, amount] of Object.entries(xp)) {
+        if (amount <= 0) continue
+        const before = cropProgress(save, cropId)
+        const after = addXp(before, amount)
+        crops[cropId] = after
+        gains.push({ cropId, xp: amount, before, after })
+    }
+    return { save: { ...save, crops }, gains }
+}
+
+// Buys a crop's next level with meta currency (buyLevel). null at the max level or when the
+// meta currency is short.
+function levelUpCrop(save: SaveData, cropId: string): SaveData | null {
+    const bought = buyLevel(cropProgress(save, cropId), save.meta)
+    if (bought === null) return null
+    return { ...save, meta: bought.meta, crops: { ...save.crops, [cropId]: bought.progress } }
+}
+
+export type { KeyValueStore, SaveData, ScoreBoard, CropGain }
+export { SAVE_KEY, SAVE_VERSION, START_META, defaultSave, browserStore, loadSave, writeSave }
+export { recordScore, setSoundOn, boardFor, cropProgress, cropLevels, awardXp, levelUpCrop }

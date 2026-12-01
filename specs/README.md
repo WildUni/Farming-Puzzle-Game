@@ -17,6 +17,7 @@ One spec per module in `src/sim/`. Each spec says what the module is for, what i
 | `src/sim/powerups.ts`       | [powerups.md](powerups.md)             | Power-ups: drops from harvests, held slots, using them                 |
 | `src/sim/events.ts`         | [events.md](events.md)                 | Events: scheduling, warnings, and what each event does                 |
 | `src/sim/debug.ts`          | [debug.md](debug.md)                   | Cheats for the debug menu: start events, add upgrades and power-ups    |
+| `src/sim/crop_levels.ts`    | [crop_levels.md](crop_levels.md)       | Crop levels: their bonuses, XP from runs and buying levels             |
 | `src/sim/plot.ts`           | [plot.md](plot.md)                     | Rules for a single plot, plus the crop table                           |
 | `src/sim/orders.ts`         | [orders.md](orders.md)                 | Rules for a single order: creating, filling, expiring                  |
 | `src/sim/scoring.ts`        | [scoring.md](scoring.md)               | Score calculation                                                      |
@@ -24,7 +25,7 @@ One spec per module in `src/sim/`. Each spec says what the module is for, what i
 
 Screens are specified in [ui.md](ui.md): mode select, the stats each mode shows, and the end-of-run panel.
 
-Local saves (`src/app/saves.ts`: high scores and the sound setting) are specified in [saves.md](saves.md). `src/app/` follows the same no-Phaser rule as `src/sim/`, but may use browser APIs such as `localStorage`.
+Local saves (`src/app/saves.ts`: high scores, the sound setting, meta currency and crop levels) are specified in [saves.md](saves.md). `src/app/` follows the same no-Phaser rule as `src/sim/`, but may use browser APIs such as `localStorage`.
 
 ## Rules for every sim module
 

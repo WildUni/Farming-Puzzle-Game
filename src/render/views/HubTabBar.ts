@@ -6,6 +6,7 @@ import { HUB_TABS } from "../format"
 import { Slice, addIcon } from "../art"
 import { ART, ink, light } from "../theme"
 import { PLAYER, formatCount } from "../placeholders"
+import { getSave } from "../saves"
 import { SettingsView } from "./SettingsView"
 
 type HubTab = "hub" | "inventory" | "store" | "profile"
@@ -72,7 +73,7 @@ function addTopBar(
 
     new Slice(scene, "ui-button-yellow", 522, y, 180, 56)
     addIcon(scene, "ui-icon-meta", 458, y, 40)
-    scene.add.text(538, y, formatCount(PLAYER.meta), ink(26)).setOrigin(0.5)
+    scene.add.text(538, y, formatCount(getSave(scene).meta), ink(26)).setOrigin(0.5)
 
     const settings = new SettingsView(scene, () => scene.scene.restart(data()))
     const gear = addIcon(scene, "ui-icon-settings", 670, y, 60)

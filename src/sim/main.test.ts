@@ -32,6 +32,7 @@ import {
 } from "./game_constants"
 import { DIFFICULTY, lifePrice, levelFor, orderRulesFor, runLevel } from "./difficulty"
 import { MODES, comboPct, rushWaveAt } from "./modes"
+import { CROP_LEVELS, levelBonus } from "./crop_levels"
 import { SCORING, comboPctFor, fillBonusPct, isFinale, isPairFill, orderPoints } from "./scoring"
 import {
     UPGRADES,
@@ -1144,6 +1145,76 @@ describe("upgrades: modifiers change the rules", () => {
         const state = makeState({ upgrades: owned, plots, upgradeOffer: offer })
         const next = apply(state, { type: "chooseUpgrade", upgradeId: "extraPlot" })
         expect(next.plots).toBe(state.plots)
+    })
+})
+
+describe("Standard runs and crop levels", () => {
+    const levelled: GameConfig = { ...config, allowPowerUps: true, cropLevels: { carrot: 6 } }
+    const standard: GameConfig = { ...levelled, standard: true }
+
+    it("a run brings its crop levels, clamped; a Standard run brings none and no power-ups", () => {
+        const g = createGame(1, { ...levelled, cropLevels: { carrot: 6, garlic: 40, pumpkin: 0 } })
+        expect(g.standard).toBe(false)
+        expect(g.allowPowerUps).toBe(true)
+        expect(g.cropLevels).toEqual({ carrot: 6, garlic: CROP_LEVELS.maxLevel, pumpkin: 1 })
+        expect(g.cropOrders).toEqual({})
+        const s = createGame(1, standard)
+        expect(s.standard).toBe(true)
+        expect(s.allowPowerUps).toBe(false)
+        expect(s.cropLevels).toEqual({})
+        expect(createGame(1, config).standard).toBe(false)
+    })
+
+    it("a levelled crop grows faster and harvests extra crops; Standard ignores the level", () => {
+        const bonus = levelBonus(6)
+        const run = createGame(1, levelled)
+        const planted = apply(run, { type: "plant", plot: 0, cropId: "carrot" })
+        expect(planted.plots[0]).toMatchObject({
+            readyAt: Math.round((crops.carrot.growTicks * bonus.growthPct) / 100)
+        })
+        const ready = { plots: [{ state: "ready", cropId: "carrot" } as Plot] }
+        expect(apply({ ...run, ...ready }, { type: "harvest", plot: 0 }).inventory).toEqual({
+            carrot: crops.carrot.yield + bonus.extraCrops
+        })
+
+        const flat = createGame(1, standard)
+        expect(apply(flat, { type: "plant", plot: 0, cropId: "carrot" }).plots[0]).toMatchObject({
+            readyAt: crops.carrot.growTicks
+        })
+        expect(apply({ ...flat, ...ready }, { type: "harvest", plot: 0 }).inventory).toEqual({
+            carrot: crops.carrot.yield
+        })
+    })
+
+    it("a Standard run never gets a power-up drop", () => {
+        // 50 garlic harvests with Lucky drops maxed out: the same run drops power-ups when
+        // it isn't Standard.
+        const harvests = (cfg: GameConfig) => {
+            let state: GameState = {
+                ...createGame(1, cfg),
+                upgrades: Array.from({ length: 10 }, () => own("luckyDrops", "legendary"))
+            }
+            for (let i = 0; i < 50; i++) {
+                const ready: GameState = { ...state, plots: [{ state: "ready", cropId: "garlic" }] }
+                state = { ...apply(ready, { type: "harvest", plot: 0 }), inventory: {} }
+            }
+            return state.powerUps
+        }
+        expect(harvests(levelled).length).toBeGreaterThan(0)
+        expect(harvests(standard)).toEqual([])
+    })
+
+    it("deliver counts each crop the order asked for toward its XP; other fills don't", () => {
+        const order = makeOrder({ id: 4, required: { carrot: 2, garlic: 1 } })
+        const state = makeState({
+            orders: [order],
+            inventory: { carrot: 2, garlic: 1 },
+            cropOrders: { carrot: 3 }
+        })
+        expect(apply(state, { type: "deliver", orderId: 4 }).cropOrders).toEqual({
+            carrot: 4,
+            garlic: 1
+        })
     })
 })
 

@@ -1,6 +1,6 @@
 # saves.ts (`src/app/`)
 
-Local saves: the high score for each mode and the sound setting, kept in the browser's `localStorage` so they survive a page reload. No Phaser imports, so it can be unit tested in Node (`saves.test.ts`). Unlike `src/sim/`, it may touch browser APIs, but only through `browserStore()`.
+Local saves: the high score for each board, the sound setting, the meta currency and each crop's level and XP, kept in the browser's `localStorage` so they survive a page reload. No Phaser imports, so it can be unit tested in Node (`saves.test.ts`). Unlike `src/sim/`, it may touch browser APIs, but only through `browserStore()`.
 
 Storage can be missing, blocked (private browsing, sandboxed iframes) or full. Every read and write is wrapped in try/catch, and the game keeps running on in-memory values when storage fails.
 
@@ -9,14 +9,22 @@ Storage can be missing, blocked (private browsing, sandboxed iframes) or full. E
 One key, `farming-puzzle-game/save`, holding JSON:
 
 ```json
-{ "version": 1, "highScores": { "survival": 465, "timed": 120 }, "soundOn": true }
+{
+    "version": 1,
+    "highScores": { "survival": 465, "timed": 120, "standardSurvival": 300 },
+    "soundOn": true,
+    "meta": 1150,
+    "crops": { "carrot": { "level": 2, "xp": 40 } }
+}
 ```
 
-| Field        | Meaning                                                                                     |
-| ------------ | ------------------------------------------------------------------------------------------- |
-| `version`    | `SAVE_VERSION` (1). A save with any other version is ignored                                |
-| `highScores` | Best `finalScore` per mode (see [scoring.md](scoring.md)); a mode with no score is left out |
-| `soundOn`    | The sound setting. Defaults to `true`                                                       |
+| Field        | Meaning                                                                                           |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| `version`    | `SAVE_VERSION` (1). A save with any other version is ignored                                      |
+| `highScores` | Best `finalScore` per board (see [scoring.md](scoring.md)); a board with no score is left out     |
+| `meta`       | Meta currency held. A new save starts with `START_META` (1,250), a placeholder until runs pay it  |
+| `crops`      | cropId -> `{ level, xp }` (see [crop_levels.md](crop_levels.md)); a missing crop is level 1, 0 XP |
+| `soundOn`    | The sound setting. Defaults to `true`                                                             |
 
 ## Exports
 
@@ -26,11 +34,15 @@ One key, `farming-puzzle-game/save`, holding JSON:
 
 ### `type SaveData`
 
-`{ highScores: Partial<Record<GameMode, number>>, soundOn: boolean }` (the stored data without `version`).
+`{ highScores: Partial<Record<ScoreBoard, number>>, soundOn: boolean, meta: number, crops: Record<string, CropProgress> }` (the stored data without `version`).
+
+### `type ScoreBoard`, `boardFor(mode, standard): ScoreBoard`
+
+The boards are each mode plus `standardSurvival` and `standardTimed`. `boardFor` gives the mode for a Classic run and the Standard board for a Standard Survival or Timed run; Puzzle has one board.
 
 ### `defaultSave(): SaveData`
 
-`{ highScores: {}, soundOn: true }`.
+`{ highScores: {}, soundOn: true, meta: START_META, crops: {} }`.
 
 ### `browserStore(): KeyValueStore | null`
 
@@ -39,13 +51,13 @@ One key, `farming-puzzle-game/save`, holding JSON:
 ### `loadSave(store): SaveData`
 
 - `null` store, no key, a read that throws, bad JSON, a non-object or a wrong `version`: the defaults.
-- Otherwise each field is checked on its own: `soundOn` must be a boolean, and each mode's high score a whole number `>= 0`. A bad field falls back to its default; unknown keys are dropped.
+- Otherwise each field is checked on its own: `soundOn` must be a boolean, and each board's high score and `meta` a whole number `>= 0`, and each crop's `level` a whole number `>= 1` and `xp` `>= 0` (a level past the max is clamped, and XP past what the level holds levels it up through `addXp`). A bad field falls back to its default; unknown keys are dropped.
 
 ### `writeSave(store, save): boolean`
 
 Writes `{ version, ...save }`. Returns `false` for a `null` store or a write that throws (blocked or full), `true` otherwise.
 
-### `recordScore(save, mode, score): { save, best, newBest }`
+### `recordScore(save, board, score): { save, best, newBest }`
 
 - A new best when `score > 0` and `score` beats the mode's saved best (none counts as 0). Returns the save with that mode's best replaced, `best = score`, `newBest = true`.
 - Otherwise returns the same save, the old best (0 if none) and `newBest = false`. A tie is not a new best.
@@ -55,11 +67,24 @@ Writes `{ version, ...save }`. Returns `false` for a `null` store or a write tha
 
 A new save with the setting changed.
 
+### `cropProgress(save, cropId)`, `cropLevels(save)`
+
+A crop's progress (`START_PROGRESS` when missing), and every saved crop's level for `GameConfig.cropLevels`.
+
+### `awardXp(save, xp): { save, gains }`
+
+Adds each crop's XP (`runXp`) with `addXp`. `gains` lists, in order, each crop with XP above 0: `{ cropId, xp, before, after }`. Never changes its input.
+
+### `levelUpCrop(save, cropId): SaveData | null`
+
+Buys the crop's next level with `buyLevel`; `null` at the max level or when `meta` is short.
+
 ## How the screens use it (`src/render/saves.ts`)
 
 - **Boot** loads the save once (`initSave`), keeps it in the Phaser registry under `save`, and sets `sound.mute` from `soundOn`.
 - `putSave` replaces the registry copy, writes it to storage and applies `soundOn`. If the write fails, the registry copy still holds for the rest of the session.
-- **Game** records the final score once, when the run's status becomes `ended`, and only writes when it is a new best. A run changed by the debug menu is never recorded.
+- **Game** starts each run with `cropLevels(save)`. When the run's status becomes `ended` it records the final score once on the run's board (`boardFor`), adds each crop's XP (`awardXp(runXp(state, finalScore))`) and writes the save. A run changed by the debug menu records neither.
+- **Inventory**'s Level up buttons spend meta currency with `levelUpCrop`. The top bar shows `meta`.
 - **MainMenu** shows each mode's best under its button and has the Sound toggle. See [ui.md](ui.md).
 
 ## Tests
@@ -71,6 +96,9 @@ A new save with the setting changed.
 - `writeSave` then `loadSave` round-trips; `writeSave` returns `false` for a `null` store and one that throws.
 - `recordScore`: a higher score is a new best and leaves other modes alone, without changing the input; a tie or a lower score is not; with no saved best, 0 is not a new best and 1 is.
 - `setSoundOn` returns a new save with the setting changed.
+- Bad `meta` and crop entries are dropped; a level past the max is clamped and too much XP levels up.
+- `boardFor` and a Standard score leaving the mode's Classic board alone.
+- `cropProgress`, `cropLevels`, `awardXp` (gains, levelling, input unchanged) and `levelUpCrop` (paid, short, maxed).
 
 ## Open items
 

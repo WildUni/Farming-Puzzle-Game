@@ -1,9 +1,12 @@
 // The pre-run sheet (UI plan, section 2): a bottom sheet that slides up over the shaded hub when
 // a playable mode is tapped, instead of starting the run straight away. Top to bottom: the
-// mode's name and rules, the Standard | Boosted switch, crop picks, the power-up slots (Boosted
-// only), the seed field, the Boosted note and Start.
-// - Standard is the only choice for now: Boosted runs bring pre-loaded power-ups, which nothing
-//   sells yet, so tapping Boosted shows "Coming soon" and its slots stay greyed out.
+// mode's name and rules, the Classic | Standard switch, crop picks, the power-up slots, the seed
+// field, a note on the run kind and Start.
+// - Classic runs have power-ups and crop level bonuses. Standard runs (Standard Survival,
+//   Standard Timed) have neither, and keep their own high scores. The title and rules follow
+//   the switch.
+// - Power-up slots: pre-loading power-ups needs the store, so in Classic a slot tap shows
+//   "Coming soon"; in Standard the slots are greyed out.
 // - Crop picks: every crop starts picked; tapping one toggles it. Orders only ask for the crops
 //   brought, so at least one must stay picked.
 // - The seed field is a real <input>: blank picks a random seed. A bad seed shows its error
@@ -12,7 +15,6 @@
 import { GameObjects, Scene } from "phaser"
 import type { CropTable, GameMode } from "../../sim/types"
 import {
-    BOOSTED_NOTE,
     COMING_SOON_TEXT,
     MAX_SEED,
     NO_CROPS_TEXT,
@@ -20,7 +22,9 @@ import {
     cropName,
     modeName,
     modeRulesText,
-    parseSeed
+    parseSeed,
+    powerUpSlotsNote,
+    runKindNote
 } from "../format"
 import { ART, COLORS, body, ink } from "../theme"
 import { Slice, addIcon, cropIcon } from "../art"
@@ -32,7 +36,7 @@ const DEPTH = 120
 const TOP = 420 // the sheet's top edge
 const POWER_UP_SLOTS = 3 // the wireframe's slot count; see the UI plan's open questions
 
-type StartRun = (mode: GameMode, seed: number, crops: string[]) => void
+type StartRun = (mode: GameMode, standard: boolean, seed: number, crops: string[]) => void
 
 export class PreRunSheet {
     private scene: Scene
@@ -40,6 +44,7 @@ export class PreRunSheet {
     private onStart: StartRun
     private onToast: (text: string) => void
     private mode: GameMode = "survival"
+    private standard = false
     private picked = new Set<string>()
 
     private shade: GameObjects.Rectangle
@@ -48,8 +53,11 @@ export class PreRunSheet {
     private title: GameObjects.Text
     private rules: GameObjects.Text
     private error: GameObjects.Text
-    private standard: Button
-    private boosted: Button
+    private classicButton: Button
+    private standardButton: Button
+    private slots: GameObjects.Image[] = []
+    private slotsNote: GameObjects.Text
+    private note: GameObjects.Text
     private cropButtons: Button[] = []
     private field: HTMLInputElement
     private fieldDom: GameObjects.DOMElement
@@ -81,16 +89,24 @@ export class PreRunSheet {
         this.rules = this.text(48, TOP + 126, "", body(19, { lineSpacing: 4 })).setOrigin(0, 0.5)
         this.parts.push(sheet, blocker, close)
 
-        // Standard | Boosted.
+        // Classic | Standard.
         const switchY = TOP + 212
-        this.standard = this.button(W / 2 - 120, switchY, 230, 60, "Standard", () => {}, 22)
-        this.boosted = this.button(
+        this.classicButton = this.button(
+            W / 2 - 120,
+            switchY,
+            230,
+            60,
+            "Classic",
+            () => this.setStandard(false),
+            22
+        )
+        this.standardButton = this.button(
             W / 2 + 120,
             switchY,
             230,
             60,
-            "Boosted",
-            () => this.onToast(COMING_SOON_TEXT),
+            "Standard",
+            () => this.setStandard(true),
             22
         )
 
@@ -111,20 +127,21 @@ export class PreRunSheet {
             )
         )
 
-        // Power-up slots: greyed out while Standard is the only choice.
+        // Power-up slots: pre-loading needs the store, so a tap says so; greyed in Standard.
         const slotsY = TOP + 450
         this.text(48, slotsY, "Power-ups", ink(22)).setOrigin(0, 0.5)
-        this.text(48, slotsY + 30, "Boosted only", body(16)).setOrigin(0, 0.5)
+        this.slotsNote = this.text(48, slotsY + 30, "", body(16)).setOrigin(0, 0.5)
         for (let i = 0; i < POWER_UP_SLOTS; i++) {
             const x = 340 + i * 96
-            this.parts.push(
-                addIcon(scene, "ui-slot-empty", x, slotsY + 10, 72)
-                    .setDepth(DEPTH + 1)
-                    .setAlpha(0.45),
-                addIcon(scene, "ui-icon-plus", x, slotsY + 10, 30)
-                    .setDepth(DEPTH + 2)
-                    .setAlpha(0.45)
-            )
+            const slot = addIcon(scene, "ui-slot-empty", x, slotsY + 10, 72)
+                .setDepth(DEPTH + 1)
+                .setInteractive({ useHandCursor: true })
+                .on("pointerdown", () => {
+                    if (!this.standard) this.onToast(COMING_SOON_TEXT)
+                })
+            const plus = addIcon(scene, "ui-icon-plus", x, slotsY + 10, 30).setDepth(DEPTH + 2)
+            this.slots.push(slot, plus)
+            this.parts.push(slot, plus)
         }
 
         // Seed field.
@@ -140,7 +157,7 @@ export class PreRunSheet {
         this.error = this.text(W / 2, seedY + 52, "", body(17, { color: "#c0281e" }))
         this.error.setOrigin(0.5)
 
-        this.text(W / 2, TOP + 680, BOOSTED_NOTE, body(18)).setOrigin(0.5)
+        this.note = this.text(W / 2, TOP + 680, "", body(18)).setOrigin(0.5)
         this.button(W / 2, TOP + 770, 360, 92, "Start", () => this.start(), 38, undefined, "green")
 
         scene.input.keyboard?.on("keydown-ESC", () => this.close())
@@ -151,19 +168,28 @@ export class PreRunSheet {
         return this.isOpen
     }
 
-    // Opens the sheet for `mode`, with every crop picked and, when given, `seed` in the field
-    // (Play this seed, later).
-    open(mode: GameMode, seed = ""): void {
+    // Opens the sheet for `mode` (Classic, or Standard when `standard`), with every crop picked
+    // and, when given, `seed` in the field (Play this seed, later).
+    open(mode: GameMode, standard = false, seed = ""): void {
         this.mode = mode
         this.picked = new Set(this.cropIds)
         this.field.value = seed
-        this.title.setText(modeName(mode))
-        this.rules.setText(modeRulesText(mode))
         this.error.setText("")
-        this.standard.setSelected(true)
-        this.boosted.setSelected(false).setAlpha(0.6)
         this.refreshCrops()
         this.show(true)
+        this.setStandard(standard)
+    }
+
+    // Switches between a Classic and a Standard run: the title, rules, slots and note follow.
+    private setStandard(standard: boolean): void {
+        this.standard = standard
+        this.title.setText(modeName(this.mode, standard))
+        this.rules.setText(modeRulesText(this.mode, standard))
+        this.classicButton.setSelected(!standard)
+        this.standardButton.setSelected(standard)
+        for (const slot of this.slots) slot.setAlpha(standard ? 0.45 : 1)
+        this.slotsNote.setText(powerUpSlotsNote(standard))
+        this.note.setText(runKindNote(standard))
     }
 
     close(): void {
@@ -194,7 +220,7 @@ export class PreRunSheet {
         const seed = parsed ?? Math.floor(Math.random() * (MAX_SEED + 1))
         const crops = this.cropIds.filter((id) => this.picked.has(id))
         this.show(false)
-        this.onStart(this.mode, seed, crops)
+        this.onStart(this.mode, this.standard, seed, crops)
     }
 
     private show(visible: boolean): void {

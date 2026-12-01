@@ -1,0 +1,9 @@
+{
+    "maxLevel": 9,
+    "growthCutPctPerLevel": 4,
+    "extraCropEveryLevels": 3,
+    "xpPerLevel": 100,
+    "xpPerOrder": 10,
+    "scorePerXp": 100,
+    "metaPerXp": 1
+}

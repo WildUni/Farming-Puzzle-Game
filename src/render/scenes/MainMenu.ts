@@ -2,19 +2,21 @@
 // settings gear), the farm banner with the logo and the trophy button, the mode cards stacked
 // top to bottom (Daily Challenge, Survival, Timed, Puzzle; the ones not built yet are locked),
 // a How to play button, and the bottom tab bar. Tapping a playable mode opens the pre-run sheet,
-// which starts the run. See specs/ui.md.
+// which starts the run, Classic or Standard. Each card's best line shows the Classic best and,
+// once there is one, the Standard best. See specs/ui.md.
 import { Scene, GameObjects } from "phaser"
 import type { CropTable, GameMode } from "../../sim/types"
 import {
     PLAYABLE_MODES,
     modeName,
     modeDescription,
-    modeBestText,
+    hubBestText,
     LOCKED_HUB_ROWS,
     COMING_SOON_TEXT,
     LEADERBOARD_SOON_TEXT
 } from "../format"
 import { getSave } from "../saves"
+import { boardFor } from "../../app/saves"
 import { Slice, addIcon } from "../art"
 import { ART, body, ink } from "../theme"
 import { Button } from "../views/Button"
@@ -51,12 +53,13 @@ const BEDS = [398, 636, 873]
 const BED_Y = 236
 const BANNER_CROPS = ["wheat", "carrot", "pumpkin"]
 
-type MenuData = { mode: GameMode }
+type MenuData = { mode: GameMode; standard: boolean }
 type ModeCard = { mode: GameMode; ring: GameObjects.Graphics }
 
 export class MainMenu extends Scene {
     private showToast: (text: string) => void
     private mode: GameMode
+    private standard: boolean // the pre-run sheet's last choice
     private cards: ModeCard[]
     private sheet: PreRunSheet
 
@@ -64,16 +67,17 @@ export class MainMenu extends Scene {
         super("MainMenu")
     }
 
-    // Coming back from a run selects the mode that was just played.
+    // Coming back from a run selects the mode that was just played, Classic or Standard.
     init(data: Partial<MenuData>) {
         this.mode = data.mode ?? "survival"
+        this.standard = data.standard ?? false
     }
 
     create() {
         this.add.rectangle(0, 0, W, this.scale.height, ART.page).setOrigin(0)
 
         this.addBanner()
-        addTopBar(this, () => ({ mode: this.mode }))
+        addTopBar(this, () => this.menuData())
 
         this.cards = PLAYABLE_MODES.map((mode, i) => this.addModeCard(mode, CARD_TOP[i]))
         this.selectMode(this.mode)
@@ -81,12 +85,13 @@ export class MainMenu extends Scene {
         for (const row of LOCKED_ROWS) this.addLockedRow(row.label, row.icon, row.top)
         this.addHelpButton(W - 70, PUZZLE_TOP + LOCKED_H / 2)
         this.showToast = addToast(this)
-        addHubTabBar(this, "hub", () => ({ mode: this.mode }))
+        addHubTabBar(this, "hub", () => this.menuData())
 
         this.sheet = new PreRunSheet(
             this,
             this.registry.get("crops") as CropTable,
-            (mode, seed, crops) => this.scene.start("Game", { seed, mode, crops }),
+            (mode, standard, seed, crops) =>
+                this.scene.start("Game", { seed, mode, standard, crops }),
             (text) => this.showToast(text)
         )
     }
@@ -159,8 +164,10 @@ export class MainMenu extends Scene {
         )
 
         const bestY = top + CARD_H - 44
+        const scores = getSave(this).highScores
+        const bestText = hubBestText(scores[mode], scores[boardFor(mode, true)])
         const best = this.add
-            .text(textX + 18, bestY, modeBestText(getSave(this).highScores[mode]), ink(21))
+            .text(textX + 18, bestY, bestText, ink(bestText.length > 16 ? 17 : 21))
             .setOrigin(0, 0.5)
             .setDepth(1)
         new Slice(
@@ -201,7 +208,7 @@ export class MainMenu extends Scene {
     // Round "?" button: opens How to play.
     private addHelpButton(x: number, y: number): void {
         const help = addIcon(this, "ui-icon-help", x, y, 92).setInteractive({ useHandCursor: true })
-        help.on("pointerdown", () => this.scene.start("HowTo", { mode: this.mode }))
+        help.on("pointerdown", () => this.scene.start("HowTo", this.menuData()))
         this.addPress(help)
     }
 
@@ -216,7 +223,12 @@ export class MainMenu extends Scene {
     private openSheet(mode: GameMode): void {
         if (this.sheet.opened) return
         this.selectMode(mode)
-        this.sheet.open(mode)
+        this.sheet.open(mode, this.standard)
+    }
+
+    // What the hub hands to the other hub pages, and gets back from them.
+    private menuData(): MenuData {
+        return { mode: this.mode, standard: this.standard }
     }
 
     // The selected mode gets the yellow ring.

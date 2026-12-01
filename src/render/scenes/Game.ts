@@ -2,8 +2,9 @@ import { Scene, GameObjects } from "phaser"
 import type { Action, CropTable, GameMode, GameState, LogEntry } from "../../sim/types"
 import { createGame, applyAction, step, nextOrderPreview, miracleTargets } from "../../sim/main"
 import { TICKS_PER_SECOND } from "../../sim/game_constants"
-import { bestScoreText, debugText, MAX_SEED } from "../format"
-import { recordScore } from "../../app/saves"
+import { bestScoreText, debugText, MAX_SEED, xpGainText } from "../format"
+import { awardXp, boardFor, cropLevels, recordScore } from "../../app/saves"
+import { runXp } from "../../sim/crop_levels"
 import { finalScore } from "../../sim/scoring"
 import { getSave, putSave } from "../saves"
 import { MARGIN, TEXT, light } from "../theme"
@@ -36,7 +37,8 @@ const SHAKE_MS = 280
 const SHAKE_STRENGTH = 0.012
 
 // `crops`: the crop ids picked on the pre-run sheet (orders only ask for these); all when absent.
-type GameData = { seed: number; mode: GameMode; crops: string[] }
+// `standard`: a Standard run (no power-ups, no crop level bonuses).
+type GameData = { seed: number; mode: GameMode; standard: boolean; crops: string[] | null }
 
 // Owns one run: holds the GameState, advances it on a fixed tick, turns clicks into
 // actions, and hands each new state to the views.
@@ -44,6 +46,7 @@ export class Game extends Scene {
     private crops: CropTable
     private seed: number
     private mode: GameMode
+    private standard: boolean
     private picked: string[] | null // the crops brought, or null for every crop
     private state: GameState
     private shown: GameState | null // the state last drawn, for working out the juice cues
@@ -80,6 +83,7 @@ export class Game extends Scene {
     init(data: Partial<GameData>) {
         this.seed = data.seed ?? 0
         this.mode = data.mode ?? "survival"
+        this.standard = data.standard ?? false
         this.picked = data.crops ?? null
     }
 
@@ -93,10 +97,13 @@ export class Game extends Scene {
         this.crops = Object.fromEntries(
             (ids.length > 0 ? ids : Object.keys(all)).map((id) => [id, all[id]])
         )
+        // The saved crop levels come along; a Standard run ignores them.
         this.state = createGame(this.seed, {
             mode: this.mode,
             allowPowerUps: true,
-            allowEvents: true
+            allowEvents: true,
+            standard: this.standard,
+            cropLevels: cropLevels(getSave(this))
         })
         this.shown = null
         this.log = []
@@ -137,7 +144,7 @@ export class Game extends Scene {
         this.pause = new PauseView(this, {
             onToggle: () => this.togglePause(),
             onRestart: () => this.restartNewSeed(),
-            onQuit: () => this.scene.start("MainMenu", { mode: this.mode })
+            onQuit: () => this.scene.start("MainMenu", this.menuData())
         })
         this.debugPanel = import.meta.env.DEV
             ? new DebugPanel(this.crops, (change) => this.applyDebug(change))
@@ -149,7 +156,7 @@ export class Game extends Scene {
         this.gameOver = new GameOverView(
             this,
             () => this.restartNewSeed(),
-            () => this.scene.start("MainMenu", { mode: this.mode })
+            () => this.scene.start("MainMenu", this.menuData())
         )
         this.debug = this.add
             .text(MARGIN, PLAY.barTop - 4, "", { ...TEXT.debug, fontSize: 13 })
@@ -164,9 +171,7 @@ export class Game extends Scene {
                 this.stopChoosing()
             else this.togglePause()
         })
-        keys.on("keydown-R", () =>
-            this.scene.restart({ seed: this.seed, mode: this.mode, crops: this.picked })
-        )
+        keys.on("keydown-R", () => this.scene.restart(this.runData(this.seed)))
         keys.on("keydown-L", () => this.printLog())
         keys.on("keydown-BACKTICK", () => this.debugPanel?.toggle())
 
@@ -280,18 +285,36 @@ export class Game extends Scene {
         })
     }
 
-    // Once per run, when it ends: saves the final score if it beats the mode's best. A run
-    // changed by the debug menu is never saved.
+    // Once per run, when it ends: saves the final score if it beats the board's best (the
+    // mode's, or its Standard one), and gives each crop delivered its XP (runXp). A run changed
+    // by the debug menu saves neither. The summary's last lines show the best and the XP.
     private saveScore(): void {
-        const result = recordScore(getSave(this), this.mode, finalScore(this.state))
-        if (!this.debugged && result.newBest) putSave(this, result.save)
+        const score = finalScore(this.state)
+        const board = boardFor(this.mode, this.standard)
+        const result = recordScore(getSave(this), board, score)
         this.bestLine = bestScoreText(result.best, result.newBest, this.debugged)
+        if (this.debugged) return
+        const { save, gains } = awardXp(result.save, runXp(this.state, score))
+        putSave(this, save)
+        const all = this.registry.get("crops") as CropTable
+        const lines = gains.map((gain) => xpGainText(gain, all))
+        if (lines.length > 0) this.bestLine = [this.bestLine, ...lines].join("\n")
+    }
+
+    // The scene data for another run of this kind on `seed`.
+    private runData(seed: number): GameData {
+        return { seed, mode: this.mode, standard: this.standard, crops: this.picked }
+    }
+
+    // The hub's data: the mode just played, Classic or Standard.
+    private menuData(): { mode: GameMode; standard: boolean } {
+        return { mode: this.mode, standard: this.standard }
     }
 
     // Restart on the game-over panel and the pause menu: a fresh run on a new random seed.
     private restartNewSeed(): void {
         const seed = Math.floor(Math.random() * (MAX_SEED + 1))
-        this.scene.restart({ seed, mode: this.mode, crops: this.picked })
+        this.scene.restart(this.runData(seed))
     }
 
     private togglePause(): void {

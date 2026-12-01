@@ -1,7 +1,9 @@
 // The Inventory page, a hub tab (UI plan, section 3): what the player owns between runs, in
-// three tabs: Crops, Skins and Power-ups. A page to browse, not to buy: each tab links to the
-// Store when something is missing. Ownership is hard-coded (placeholders.ts) until saves track
-// it. See specs/ui.md.
+// three tabs: Crops, Skins and Power-ups. Each crop card shows the crop's level, its XP toward
+// the next one and what the level does, with a Level up button that spends meta currency (the
+// save's balance, shown in the top bar). Otherwise a page to browse, not to buy: each tab links
+// to the Store when something is missing. Skin and power-up ownership is hard-coded
+// (placeholders.ts) until saves track it. See specs/ui.md.
 import { Scene, TintModes } from "phaser"
 import type { GameObjects } from "phaser"
 import type { Crop, CropTable } from "../../sim/types"
@@ -9,10 +11,18 @@ import { POWER_UPS } from "../../sim/powerups"
 import {
     COMING_SOON_TEXT,
     INVENTORY_SECTIONS,
+    LEVEL_UP_SHORT_TEXT,
+    cropLevelText,
     cropName,
     cropStatsText,
+    cropXpText,
+    levelBonusText,
+    levelUpText,
     powerUpButtonText
 } from "../format"
+import { cropProgress, levelUpCrop } from "../../app/saves"
+import { xpToNext } from "../../sim/crop_levels"
+import { getSave, putSave } from "../saves"
 import { CROP_TRADEOFFS, LOCKED_CROPS, OWNED_POWER_UPS, SKINS } from "../placeholders"
 import type { LockedCrop, SkinInfo } from "../placeholders"
 import { Slice, addIcon, cropStage, hasCropArt, powerUpIcon } from "../art"
@@ -30,7 +40,7 @@ const CONTENT_TOP = 196
 const MARGIN = 24
 const GAP = 16
 
-const CROP_CARD_H = 404
+const CROP_CARD_H = 456
 const SKIN_ROW_H = 196
 const SKIN_CARD_W = 300
 const POWER_ROW_H = 50
@@ -140,18 +150,80 @@ export class Inventory extends Scene {
         return container
     }
 
-    // The ripe crop on its garden bed, its name, its stats and its tradeoff line.
+    // The ripe crop on its garden bed, its name, its level with an XP bar, its stats, what its
+    // level does, its tradeoff line and the Level up button.
     private cropCard(crop: Crop, cx: number, top: number, w: number): GameObjects.GameObject[] {
+        const progress = cropProgress(getSave(this), crop.id)
         const objects: GameObjects.GameObject[] = [
             new Slice(this, "ui-card-parchment", cx, top + CROP_CARD_H / 2, w, CROP_CARD_H)
         ]
         objects.push(...this.cropPicture(crop.id, cx, top, false))
-        objects.push(this.add.text(cx, top + 186, cropName(crop), ink(30)).setOrigin(0.5, 0))
+        objects.push(this.add.text(cx, top + 150, cropName(crop), ink(28)).setOrigin(0.5, 0))
+        objects.push(
+            this.add.text(cx, top + 186, cropLevelText(progress), ink(20)).setOrigin(0.5, 0),
+            ...this.xpBar(progress, cx, top + 222, w - 60)
+        )
         cropStatsText(crop).forEach((line, j) => {
-            objects.push(this.add.text(cx, top + 228 + j * 24, line, body(18)).setOrigin(0.5, 0))
+            objects.push(this.add.text(cx, top + 244 + j * 21, line, body(16)).setOrigin(0.5, 0))
         })
-        objects.push(this.tradeoff(crop.id, cx, top + 336, w))
+        objects.push(
+            this.add
+                .text(cx, top + 334, levelBonusText(progress.level), body(16, { color: "#2f6b1f" }))
+                .setOrigin(0.5, 0),
+            this.tradeoff(crop.id, cx, top + 358, w)
+        )
+        this.tabButton(
+            this,
+            cx,
+            top + CROP_CARD_H - 34,
+            w - 40,
+            50,
+            levelUpText(progress),
+            () => this.levelUp(crop.id),
+            {
+                style: xpToNext(progress.level) === null ? "neutral" : "yellow",
+                fontSize: 18,
+                icon: xpToNext(progress.level) === null ? undefined : "ui-icon-meta",
+                iconSize: 30
+            }
+        )
         return objects
+    }
+
+    // XP toward the next level: a bar with the numbers on it, full at the max level.
+    private xpBar(
+        progress: { level: number; xp: number },
+        cx: number,
+        y: number,
+        w: number
+    ): GameObjects.GameObject[] {
+        const need = xpToNext(progress.level)
+        const share = need === null ? 1 : Math.min(1, progress.xp / need)
+        const h = 22
+        const g = this.add.graphics()
+        g.fillStyle(0x6b3f1a, 0.25)
+        g.fillRoundedRect(cx - w / 2, y - h / 2, w, h, h / 2)
+        if (share > 0) {
+            g.fillStyle(ART.green, 1)
+            g.fillRoundedRect(cx - w / 2, y - h / 2, Math.max(h, w * share), h, h / 2)
+        }
+        g.lineStyle(2, 0x8b5a2b, 1)
+        g.strokeRoundedRect(cx - w / 2, y - h / 2, w, h, h / 2)
+        const text = this.add.text(cx, y, cropXpText(progress), ink(14)).setOrigin(0.5)
+        return [g, text]
+    }
+
+    // Buys the crop's next level with meta currency, then redraws the page (and the balance).
+    private levelUp(cropId: string): void {
+        const save = getSave(this)
+        if (xpToNext(cropProgress(save, cropId).level) === null) return
+        const next = levelUpCrop(save, cropId)
+        if (next === null) {
+            this.showToast(LEVEL_UP_SHORT_TEXT)
+            return
+        }
+        putSave(this, next)
+        this.scene.restart(this.menuData)
     }
 
     // A dark silhouette, the name, the tradeoff line (so the player knows what they are
@@ -166,10 +238,10 @@ export class Inventory extends Scene {
             new Slice(this, "ui-card-parchment", cx, top + CROP_CARD_H / 2, w, CROP_CARD_H)
         ]
         objects.push(...this.cropPicture(locked.id, cx, top, true))
-        objects.push(this.add.text(cx, top + 186, locked.name, ink(30)).setOrigin(0.5, 0))
+        objects.push(this.add.text(cx, top + 150, locked.name, ink(28)).setOrigin(0.5, 0))
         objects.push(
-            addIcon(this, "ui-icon-lock", cx, top + 262, 48),
-            this.tradeoff(locked.id, cx, top + 300, w)
+            addIcon(this, "ui-icon-lock", cx, top + 236, 48),
+            this.tradeoff(locked.id, cx, top + 278, w)
         )
         this.tabButton(
             this,
@@ -192,10 +264,10 @@ export class Inventory extends Scene {
     ): GameObjects.Image[] {
         if (hasCropArt(cropId)) {
             const crop = this.add
-                .image(cx, top + 146, cropStage(cropId, 4))
+                .image(cx, top + 122, cropStage(cropId, 4))
                 .setOrigin(0.5, 200 / 224)
-                .setScale(0.58)
-            const soil = this.add.image(cx, top + 114, "plot-soil").setScale(0.72)
+                .setScale(0.5)
+            const soil = this.add.image(cx, top + 94, "plot-soil").setScale(0.62)
             if (silhouette) {
                 crop.setTint(SILHOUETTE).setTintMode(TintModes.FILL).setAlpha(0.8)
                 soil.setAlpha(0.5)
@@ -204,8 +276,8 @@ export class Inventory extends Scene {
         }
         // No field art for this crop yet: its round portrait in a wooden ring.
         return [
-            addIcon(this, `portrait-${cropId}`, cx, top + 96, 132),
-            addIcon(this, "ui-avatar-frame", cx, top + 96, 146)
+            addIcon(this, `portrait-${cropId}`, cx, top + 78, 116),
+            addIcon(this, "ui-avatar-frame", cx, top + 78, 128)
         ]
     }
 

@@ -34,6 +34,7 @@ import { cutGrowth, startEffect, stealCrop } from "./effects"
 import { plant } from "./plot"
 import { createOrder, isExpired, ordersBlocked } from "./orders"
 import { storageFree } from "./economy"
+import { cropLevelBonus } from "./crop_levels"
 import rawEvents from "../data/events.json"
 
 const EVENT_MODES: readonly GameMode[] = ["survival", "timed"]
@@ -423,14 +424,18 @@ function buildEvent(state: GameState, def: EventDef, plot: number | null): RunEv
 // ---------------------------------------------------------------------------------------------
 // Starting
 
-// Helpful neighbor: every ready crop is harvested into storage (yield + yieldBonus, doubled on a
-// Lucky clover plot, no bumper roll or drop), and with Good neighbors replanted with the same
-// crop. If the whole harvest doesn't fit in storage, nothing happens.
+// Helpful neighbor: every ready crop is harvested into storage (yield + yieldBonus + the crop
+// level's extra crops, doubled on a Lucky clover plot, no bumper roll or drop), and with Good
+// neighbors replanted with the same crop. If the whole harvest doesn't fit in storage, nothing
+// happens.
 function harvestAll(state: GameState, crops: CropTable): GameState {
     const replant = modifiersFor(state.upgrades).neighborReplant > 0
     const crop = (plot: number, cropId: string) => {
         const { yieldBonus } = modifiersAt(state.upgrades, { plot, cropId })
-        return (crops[cropId].yield + yieldBonus) * (state.cloverPlots.includes(plot) ? 2 : 1)
+        const extra = cropLevelBonus(state, cropId).extraCrops
+        return (
+            (crops[cropId].yield + yieldBonus + extra) * (state.cloverPlots.includes(plot) ? 2 : 1)
+        )
     }
     const total = state.plots.reduce(
         (sum, p, plot) => (p.state === "ready" ? sum + crop(plot, p.cropId) : sum),

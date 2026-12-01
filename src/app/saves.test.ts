@@ -6,9 +6,21 @@ import {
     loadSave,
     writeSave,
     recordScore,
-    setSoundOn
+    setSoundOn,
+    boardFor,
+    cropProgress,
+    cropLevels,
+    awardXp,
+    levelUpCrop,
+    START_META
 } from "./saves"
-import type { KeyValueStore } from "./saves"
+import type { KeyValueStore, SaveData } from "./saves"
+import { CROP_LEVELS, levelUpCost, xpToNext } from "../sim/crop_levels"
+
+// The defaults with some fields replaced.
+function saveWith(overrides: Partial<SaveData>): SaveData {
+    return { ...defaultSave(), ...overrides }
+}
 
 function memoryStore(initial: Record<string, string> = {}): KeyValueStore & {
     data: Record<string, string>
@@ -40,8 +52,13 @@ describe("loadSave", () => {
         expect(loadSave(throwingStore)).toEqual(defaultSave())
     })
 
-    it("defaults to no high scores and sound on", () => {
-        expect(defaultSave()).toEqual({ highScores: {}, soundOn: true })
+    it("defaults to no high scores, sound on, START_META and every crop at level 1", () => {
+        expect(defaultSave()).toEqual({
+            highScores: {},
+            soundOn: true,
+            meta: START_META,
+            crops: {}
+        })
     })
 
     it("ignores a save from another version", () => {
@@ -52,12 +69,33 @@ describe("loadSave", () => {
     it("drops bad fields and keeps the good ones", () => {
         const text = JSON.stringify({
             version: SAVE_VERSION,
-            highScores: { survival: 120, timed: -4, puzzle: "x", other: 9 },
-            soundOn: "no"
+            highScores: { survival: 120, timed: -4, puzzle: "x", other: 9, standardTimed: 7 },
+            soundOn: "no",
+            meta: -3,
+            crops: {
+                carrot: { level: 3, xp: 40 },
+                garlic: { level: 0, xp: 0 },
+                pumpkin: "big",
+                wheat: { level: 99, xp: 5 }
+            }
         })
         expect(loadSave(memoryStore({ [SAVE_KEY]: text }))).toEqual({
-            highScores: { survival: 120 },
-            soundOn: true
+            highScores: { survival: 120, standardTimed: 7 },
+            soundOn: true,
+            meta: START_META,
+            crops: { carrot: { level: 3, xp: 40 }, wheat: { level: CROP_LEVELS.maxLevel, xp: 0 } }
+        })
+    })
+
+    it("cuts back XP past what the crop's level holds", () => {
+        const need = xpToNext(2)!
+        const text = JSON.stringify({
+            version: SAVE_VERSION,
+            crops: { carrot: { level: 2, xp: need + 5 } }
+        })
+        expect(loadSave(memoryStore({ [SAVE_KEY]: text })).crops.carrot).toEqual({
+            level: 3,
+            xp: 5
         })
     })
 })
@@ -65,7 +103,12 @@ describe("loadSave", () => {
 describe("writeSave", () => {
     it("round-trips through loadSave", () => {
         const store = memoryStore()
-        const save = { highScores: { survival: 300, timed: 45 }, soundOn: false }
+        const save = saveWith({
+            highScores: { survival: 300, timed: 45, standardSurvival: 12 },
+            soundOn: false,
+            meta: 80,
+            crops: { carrot: { level: 4, xp: 25 } }
+        })
         expect(writeSave(store, save)).toBe(true)
         expect(loadSave(store)).toEqual(save)
     })
@@ -78,10 +121,10 @@ describe("writeSave", () => {
 
 describe("recordScore", () => {
     it("is a new best when it beats the old one, and keeps the other modes", () => {
-        const save = { highScores: { survival: 100, timed: 50 }, soundOn: true }
+        const save = saveWith({ highScores: { survival: 100, timed: 50 } })
         const result = recordScore(save, "survival", 150)
         expect(result).toEqual({
-            save: { highScores: { survival: 150, timed: 50 }, soundOn: true },
+            save: saveWith({ highScores: { survival: 150, timed: 50 } }),
             best: 150,
             newBest: true
         })
@@ -89,7 +132,7 @@ describe("recordScore", () => {
     })
 
     it("is not a new best when it ties or loses", () => {
-        const save = { highScores: { survival: 100 }, soundOn: true }
+        const save = saveWith({ highScores: { survival: 100 } })
         expect(recordScore(save, "survival", 100)).toEqual({ save, best: 100, newBest: false })
         expect(recordScore(save, "survival", 20)).toEqual({ save, best: 100, newBest: false })
     })
@@ -103,7 +146,53 @@ describe("recordScore", () => {
 describe("setSoundOn", () => {
     it("returns a new save with the setting changed", () => {
         const save = defaultSave()
-        expect(setSoundOn(save, false)).toEqual({ highScores: {}, soundOn: false })
+        expect(setSoundOn(save, false)).toEqual(saveWith({ soundOn: false }))
         expect(save.soundOn).toBe(true)
+    })
+})
+
+describe("boards", () => {
+    it("a Standard run goes on its own board; Puzzle has only one", () => {
+        expect(boardFor("survival", false)).toBe("survival")
+        expect(boardFor("survival", true)).toBe("standardSurvival")
+        expect(boardFor("timed", true)).toBe("standardTimed")
+        expect(boardFor("puzzle", true)).toBe("puzzle")
+    })
+
+    it("a Standard score doesn't touch the mode's other board", () => {
+        const save = saveWith({ highScores: { survival: 500 } })
+        const result = recordScore(save, "standardSurvival", 200)
+        expect(result.newBest).toBe(true)
+        expect(result.save.highScores).toEqual({ survival: 500, standardSurvival: 200 })
+    })
+})
+
+describe("crop progress", () => {
+    it("a crop with no progress is level 1 with 0 XP; cropLevels lists the saved levels", () => {
+        const save = saveWith({ crops: { carrot: { level: 4, xp: 10 } } })
+        expect(cropProgress(save, "garlic")).toEqual({ level: 1, xp: 0 })
+        expect(cropLevels(save)).toEqual({ carrot: 4 })
+    })
+
+    it("awardXp adds each crop's XP and reports before and after", () => {
+        const save = saveWith({ crops: { carrot: { level: 1, xp: 90 } } })
+        const { save: next, gains } = awardXp(save, { carrot: 30, garlic: 0, pumpkin: 15 })
+        expect(next.crops).toEqual({ carrot: { level: 2, xp: 20 }, pumpkin: { level: 1, xp: 15 } })
+        expect(gains).toEqual([
+            { cropId: "carrot", xp: 30, before: { level: 1, xp: 90 }, after: { level: 2, xp: 20 } },
+            { cropId: "pumpkin", xp: 15, before: { level: 1, xp: 0 }, after: { level: 1, xp: 15 } }
+        ])
+        expect(save.crops.carrot).toEqual({ level: 1, xp: 90 }) // input unchanged
+    })
+
+    it("levelUpCrop spends meta currency for the next level", () => {
+        const cost = levelUpCost({ level: 1, xp: 0 })!
+        const save = saveWith({ meta: cost + 5 })
+        expect(levelUpCrop(save, "carrot")).toEqual(
+            saveWith({ meta: 5, crops: { carrot: { level: 2, xp: 0 } } })
+        )
+        expect(levelUpCrop(saveWith({ meta: cost - 1 }), "carrot")).toBeNull()
+        const maxed = saveWith({ crops: { carrot: { level: CROP_LEVELS.maxLevel, xp: 0 } } })
+        expect(levelUpCrop(maxed, "carrot")).toBeNull()
     })
 })

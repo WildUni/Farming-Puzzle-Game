@@ -1,5 +1,15 @@
 import { describe, it, expect } from "vitest"
+import { CROP_LEVELS, levelBonus, levelUpCost, xpToNext } from "../sim/crop_levels"
 import {
+    hubBestText,
+    runKindNote,
+    powerUpSlotsNote,
+    STANDARD_RULES_TEXT,
+    cropLevelText,
+    cropXpText,
+    levelBonusText,
+    levelUpText,
+    xpGainText,
     TICKER_IDLE_TEXT,
     RESET_SAVE_TEXT,
     RESET_CONFIRM_TEXT,
@@ -186,6 +196,12 @@ describe("PLAYABLE_MODES, modeName and modeButtonText", () => {
         expect(modeName("puzzle")).toBe("Puzzle")
     })
 
+    it("names the Standard versions; Puzzle has none", () => {
+        expect(modeName("survival", true)).toBe("Standard Survival")
+        expect(modeName("timed", true)).toBe("Standard Timed")
+        expect(modeName("puzzle", true)).toBe("Puzzle")
+    })
+
     it("describes each playable mode on a second line", () => {
         expect(modeButtonText("survival")).toBe("Survival\nLast as long as you can")
         expect(modeButtonText("timed")).toBe(
@@ -210,6 +226,13 @@ describe("save text", () => {
         expect(modeBestText(undefined)).toBe("No best yet")
         expect(modeBestText(0)).toBe("Best 0")
         expect(modeBestText(465)).toBe("Best 465")
+    })
+
+    it("hubBestText adds the Standard best once there is one", () => {
+        expect(hubBestText(undefined, undefined)).toBe("No best yet")
+        expect(hubBestText(465, undefined)).toBe("Best 465")
+        expect(hubBestText(465, 120)).toBe("Best 465 · Standard 120")
+        expect(hubBestText(undefined, 120)).toBe("Best 0 · Standard 120")
     })
 
     it("bestScoreText says New best, the best to beat, or that a debugged run isn't saved", () => {
@@ -1148,6 +1171,15 @@ describe("in-run and hub text from the UI plan", () => {
         expect(modeRulesText("timed")).toContain(formatClock(MODES.timed.runTicks))
     })
 
+    it("a Standard run's rules add a third line, and the sheet's notes follow the switch", () => {
+        expect(modeRulesText("survival", true)).toBe(
+            `${modeRulesText("survival")}\n${STANDARD_RULES_TEXT}`
+        )
+        expect(runKindNote(true)).not.toBe(runKindNote(false))
+        expect(powerUpSlotsNote(true)).toBe("Not in Standard")
+        expect(powerUpSlotsNote(false)).toBe("Coming soon")
+    })
+
     it("sellAllText pays for everything held; compostText gives the rate or the upgrade", () => {
         const s = game("survival")
         expect(sellAllText(s, crops.carrot, 5)).toBe(
@@ -1160,5 +1192,38 @@ describe("in-run and hub text from the UI plan", () => {
     it("has the ticker's idle line and the reset button's two steps", () => {
         expect(TICKER_IDLE_TEXT).toBe("All quiet on the farm")
         expect(RESET_SAVE_TEXT).not.toBe(RESET_CONFIRM_TEXT)
+    })
+})
+
+describe("crop level text", () => {
+    it("shows the level and XP toward the next one, or Max level", () => {
+        expect(cropLevelText({ level: 3, xp: 40 })).toBe("Level 3")
+        expect(cropXpText({ level: 3, xp: 40 })).toBe(`40 / ${xpToNext(3)} XP`)
+        expect(cropXpText({ level: CROP_LEVELS.maxLevel, xp: 0 })).toBe("Max level")
+    })
+
+    it("says what a level does: faster growth, and extra crops every few levels", () => {
+        expect(levelBonusText(1)).toBe("No level bonus yet")
+        const two = levelBonus(2)
+        expect(levelBonusText(2)).toBe(`Grows ${100 - two.growthPct}% faster`)
+        const max = levelBonus(CROP_LEVELS.maxLevel)
+        expect(levelBonusText(CROP_LEVELS.maxLevel)).toBe(
+            `Grows ${100 - max.growthPct}% faster · +${max.extraCrops} per harvest`
+        )
+    })
+
+    it("levelUpText gives the meta currency price, or Max level", () => {
+        expect(levelUpText({ level: 1, xp: 30 })).toBe(
+            `Level up · ${levelUpCost({ level: 1, xp: 30 })}`
+        )
+        expect(levelUpText({ level: CROP_LEVELS.maxLevel, xp: 0 })).toBe("Max level")
+    })
+
+    it("xpGainText names the crop and its XP, and the new level when it went up", () => {
+        const gain = { cropId: "carrot", xp: 54, before: { level: 2, xp: 0 } }
+        expect(xpGainText({ ...gain, after: { level: 2, xp: 54 } }, crops)).toBe("Carrot +54 XP")
+        expect(xpGainText({ ...gain, after: { level: 3, xp: 4 } }, crops)).toBe(
+            "Carrot +54 XP · Level 3!"
+        )
     })
 })

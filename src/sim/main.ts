@@ -22,6 +22,7 @@ import {
     TIERS
 } from "./game_constants"
 import { plant, harvest, updateGrowth } from "./plot"
+import { clampLevel, cropLevelBonus } from "./crop_levels"
 import { createOrder, fulfill, isExpired, timeLeft, ordersBlocked } from "./orders"
 import { DIFFICULTY, runLevel, orderRulesFor, lifePriceFor, maxLivesFor } from "./difficulty"
 import { MODES, rushWaveAt } from "./modes"
@@ -89,6 +90,13 @@ const RUSH_STREAM_SALT = 7
 const SHOP_STREAM_SALT = 8
 
 function createGame(seed: RNGSeed, config: GameConfig): GameState {
+    const standard = config.standard ?? false
+    // Standard runs bring no levels; otherwise each level is clamped to 1 … maxLevel.
+    const cropLevels = standard
+        ? {}
+        : Object.fromEntries(
+              Object.entries(config.cropLevels ?? {}).map(([id, l]) => [id, clampLevel(l)])
+          )
     return {
         mode: config.mode,
         status: "running",
@@ -117,7 +125,10 @@ function createGame(seed: RNGSeed, config: GameConfig): GameState {
         upgrades: [],
         upgradeOffer: null,
         offersMade: 0,
-        allowPowerUps: config.allowPowerUps,
+        allowPowerUps: config.allowPowerUps && !standard,
+        standard,
+        cropLevels,
+        cropOrders: {},
         powerUps: [],
         activeEffects: [],
         allowEvents: config.allowEvents,
@@ -279,7 +290,9 @@ function harvestPlot(state: GameState, index: number, crops: CropTable): GameSta
     const worms = harvestBonusAt(state.activeEffects, index, state.tick)
     // Lucky clover doubles the plot's usual crops once, then its mark is gone.
     const clover = state.cloverPlots.includes(index)
-    const base = (crops[cropId].yield + yieldBonus) * (clover ? 2 : 1)
+    // A crop's level adds its extra crops to the usual yield.
+    const extra = cropLevelBonus(state, cropId).extraCrops
+    const base = (crops[cropId].yield + yieldBonus + extra) * (clover ? 2 : 1)
     // Only what fits is stored; the rest is lost.
     const amount = Math.min(free, base + bumper + worms)
     // Power-up drop: rolled from rng.drops whether or not a slot is free.
@@ -407,7 +420,12 @@ function applyAction(state: GameState, action: Action, crops: CropTable): GameSt
             if (order === undefined || isExpired(order, state.tick)) return null
             const inventory = fulfill(order, state.inventory)
             if (inventory === null) return null
-            return completeOrder({ ...state, inventory }, order, true)
+            // Every crop the order asked for was used in it: that counts toward its XP.
+            const cropOrders = { ...state.cropOrders }
+            for (const cropId of Object.keys(order.required)) {
+                cropOrders[cropId] = (cropOrders[cropId] ?? 0) + 1
+            }
+            return completeOrder({ ...state, inventory, cropOrders }, order, true)
         }
 
         case "sellCrop": {

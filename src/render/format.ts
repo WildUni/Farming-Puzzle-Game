@@ -35,6 +35,9 @@ import { EVENTS, shieldedPlots } from "../sim/events"
 import { appliesTo, fogged, raccoonAt } from "../sim/effects"
 import { comboPctFor, scoreBreakdown } from "../sim/scoring"
 import type { ScoreLineKind } from "../sim/scoring"
+import { levelBonus, levelUpCost, xpToNext } from "../sim/crop_levels"
+import type { CropProgress } from "../sim/crop_levels"
+import type { CropGain } from "../app/saves"
 
 const MAX_HEARTS = 5 // a cap above this shows lives as a count
 
@@ -136,15 +139,10 @@ function gameOverTitle(state: GameState): string {
 // Modes the menu offers, in order. Puzzle joins once it has levels.
 const PLAYABLE_MODES: GameMode[] = ["survival", "timed"]
 
-function modeName(mode: GameMode): string {
-    switch (mode) {
-        case "survival":
-            return "Survival"
-        case "timed":
-            return "Timed"
-        case "puzzle":
-            return "Puzzle"
-    }
+// The mode's name; a Standard run's is "Standard Survival" or "Standard Timed".
+function modeName(mode: GameMode, standard = false): string {
+    const name = mode === "survival" ? "Survival" : mode === "timed" ? "Timed" : "Puzzle"
+    return standard && mode !== "puzzle" ? `Standard ${name}` : name
 }
 
 // Mode-picker button: the name, then a one-line description.
@@ -164,8 +162,18 @@ function modeDescription(mode: GameMode): string {
     return modeButtonText(mode).split("\n")[1]
 }
 
-// The pre-run sheet's two lines of rules for a mode.
-function modeRulesText(mode: GameMode): string {
+// The pre-run sheet's two lines of rules for a mode, and a third for a Standard run.
+function modeRulesText(mode: GameMode, standard = false): string {
+    const rules = baseRulesText(mode)
+    return standard
+        ? `${rules}
+${STANDARD_RULES_TEXT}`
+        : rules
+}
+
+const STANDARD_RULES_TEXT = "Standard: no power-ups and no crop level bonuses."
+
+function baseRulesText(mode: GameMode): string {
     switch (mode) {
         case "survival":
             return "Fill orders before their timers run out.\nA failed order costs a life; the run ends with the last one."
@@ -181,7 +189,16 @@ function modeRulesText(mode: GameMode): string {
 const LOCKED_HUB_ROWS = ["Daily Challenge", "Puzzle"] as const
 
 // The pre-run sheet's note under the seed field, and its error when no crop is picked.
-const BOOSTED_NOTE = "Boosted runs go on the Boosted leaderboard"
+// The note above Start on the pre-run sheet, for a Classic or a Standard run.
+function runKindNote(standard: boolean): string {
+    return standard
+        ? "Standard runs keep their own high scores"
+        : "Crop levels and power-ups help in Classic runs"
+}
+// The power-up slots' caption on the pre-run sheet.
+function powerUpSlotsNote(standard: boolean): string {
+    return standard ? "Not in Standard" : "Coming soon"
+}
 const NO_CROPS_TEXT = "Bring at least one crop"
 
 // The Settings pop-up's Reset save data button, its confirm step and what it says after.
@@ -210,6 +227,12 @@ const SEED_PLACEHOLDER = "Seed: random"
 // Under a mode button on the mode select: the saved high score, if there is one.
 function modeBestText(best: number | undefined): string {
     return best === undefined ? "No best yet" : `Best ${best}`
+}
+
+// A hub mode card's best line: the Classic best, then the Standard one when there is one.
+function hubBestText(best: number | undefined, standardBest: number | undefined): string {
+    if (standardBest === undefined) return modeBestText(best)
+    return `Best ${best ?? 0} · Standard ${standardBest}`
 }
 
 // Last line of the end-of-run summary. A debugged run is not saved, so it shows nothing.
@@ -358,6 +381,41 @@ function cropName(crop: Crop): string {
     return crop.id.charAt(0).toUpperCase() + crop.id.slice(1)
 }
 
+// An Inventory crop card's level line.
+function cropLevelText(progress: CropProgress): string {
+    return `Level ${progress.level}`
+}
+
+// XP toward the next level, or that the crop is maxed.
+function cropXpText(progress: CropProgress): string {
+    const need = xpToNext(progress.level)
+    return need === null ? "Max level" : `${progress.xp} / ${need} XP`
+}
+
+// What a crop's level does in a Classic run.
+function levelBonusText(level: number): string {
+    const { growthPct, extraCrops } = levelBonus(level)
+    if (growthPct === 100 && extraCrops === 0) return "No level bonus yet"
+    const parts = [`Grows ${100 - growthPct}% faster`]
+    if (extraCrops > 0) parts.push(`+${extraCrops} per harvest`)
+    return parts.join(" · ")
+}
+
+// The level-up button on an Inventory crop card: its meta currency price, or Max level.
+function levelUpText(progress: CropProgress): string {
+    const cost = levelUpCost(progress)
+    return cost === null ? "Max level" : `Level up · ${cost}`
+}
+
+const LEVEL_UP_SHORT_TEXT = "Not enough meta currency"
+
+// An end-of-run XP line: "Carrot +54 XP", with the new level when it went up.
+function xpGainText(gain: CropGain, crops: CropTable): string {
+    const name = crops[gain.cropId] === undefined ? gain.cropId : cropName(crops[gain.cropId])
+    const up = gain.after.level > gain.before.level ? ` · Level ${gain.after.level}!` : ""
+    return `${name} +${gain.xp} XP${up}`
+}
+
 // The stat pills on an Inventory crop card: grow time, crops per harvest, order value each.
 function cropStatsText(crop: Crop): string[] {
     return [
@@ -418,8 +476,10 @@ export { orderTimeFraction, isOrderUrgent, parseSeed, debugText, MAX_SEED }
 export { heartsText, buyLifeText, gameOverText, gameOverTitle }
 export { tierName, upgradeDescription, upgradeCardText, targetTitle, targetText }
 export { PLAYABLE_MODES, modeName, modeButtonText, modeBestText, bestScoreText, soundButtonText }
+export { hubBestText, runKindNote, powerUpSlotsNote, STANDARD_RULES_TEXT }
+export { cropLevelText, cropXpText, levelBonusText, levelUpText, LEVEL_UP_SHORT_TEXT, xpGainText }
 export { modeDescription, LOCKED_HUB_ROWS, HUB_TABS, COMING_SOON_TEXT, SEED_PLACEHOLDER }
-export { TICKER_IDLE_TEXT, modeRulesText, BOOSTED_NOTE, NO_CROPS_TEXT, LEADERBOARD_SOON_TEXT }
+export { TICKER_IDLE_TEXT, modeRulesText, NO_CROPS_TEXT, LEADERBOARD_SOON_TEXT }
 export { RESET_SAVE_TEXT, RESET_CONFIRM_TEXT, RESET_DONE_TEXT, TAP_TO_START_TEXT, LOAD_FAILED_TEXT }
 
 type HowToPanel = { title: string; body: string }

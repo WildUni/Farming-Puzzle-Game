@@ -21,6 +21,7 @@ import type {
 import { TICKS_PER_SECOND, TIERS, UPGRADE_CHOICES } from "./game_constants"
 import { pick, randomInt } from "./mulberry"
 import { ECONOMY, fertilizerLocked } from "./economy_config"
+import { cropLevelBonus } from "./crop_levels"
 import type { EconomyConfig } from "./economy_config"
 import rawUpgrades from "../data/upgrades.json"
 
@@ -464,12 +465,15 @@ function scalePct(base: number, pct: number): number {
     return Math.max(1, Math.round((base * pct) / 100))
 }
 
-// The growthPct a crop planted now on `plot` gets: growthPct there, and on a Survival run's
-// last life also Last stand's lastStandGrowthPct (the two multiply, rounded to a whole %).
+// The growthPct a crop planted now on `plot` gets: growthPct there, times the crop level's
+// growthPct (none in Standard), and on a Survival run's last life also Last stand's
+// lastStandGrowthPct (each multiply, rounded to a whole %).
 function plantGrowthPct(state: GameState, plot: number, cropId: string): number {
     const { growthPct } = modifiersAt(state.upgrades, { plot, cropId })
-    if (state.mode !== "survival" || state.lives !== 1) return growthPct
-    return scalePct(growthPct, modifiersFor(state.upgrades).lastStandGrowthPct)
+    const levelPct = cropLevelBonus(state, cropId).growthPct
+    const pct = levelPct === 100 ? growthPct : scalePct(growthPct, levelPct)
+    if (state.mode !== "survival" || state.lives !== 1) return pct
+    return scalePct(pct, modifiersFor(state.upgrades).lastStandGrowthPct)
 }
 
 // Ticks Quick soil takes off a crop planted now on `plot`. Used wherever plantGrowthPct is.
