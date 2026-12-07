@@ -1,7 +1,7 @@
-// The game hub (UI plan, section 2): the top bar (the player's name, the meta currency and the
-// settings gear), the farm banner with the logo and the trophy button, the mode cards stacked
-// top to bottom (Daily Challenge, Survival, Timed, Puzzle; the ones not built yet are locked),
-// a How to play button, and the bottom tab bar. Tapping a playable mode opens the pre-run sheet,
+// The game hub (UI plan, section 2), in the shared hub page frame (farm background and logo,
+// the name, currency and gear in the top corners, the board and the nav bar): a trophy button
+// beside the logo, and on the board the mode cards stacked top to bottom (Daily Challenge,
+// Survival, Timed, Puzzle; the ones not built yet are locked) and a How to play button. Tapping a playable mode opens the pre-run sheet,
 // which starts the run, Classic or Standard. Each card's best line shows the Classic best and,
 // once there is one, the Standard best. See specs/ui.md.
 import { Scene, GameObjects } from "phaser"
@@ -20,23 +20,19 @@ import { boardFor } from "../../app/saves"
 import { Slice, addIcon } from "../art"
 import { ART, body, ink } from "../theme"
 import { Button } from "../views/Button"
-import { addHubTabBar, addToast, addTopBar } from "../views/HubTabBar"
+import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { PreRunSheet } from "../views/PreRunSheet"
 
-const W = 720
-
-const BANNER_TOP = 104
-const BANNER_W = 684
-const CARD_X = 24
-const CARD_W = W - 2 * CARD_X
+const CARD_X = CONTENT.left
+const CARD_W = CONTENT.width
 const CARD_H = 206
-const LOCKED_W = 560
+const LOCKED_W = CARD_W - 96
 const LOCKED_H = 84
-// Tops of the rows, in the UI plan's order: the Daily Challenge (locked), Survival, Timed, then
-// Puzzle (locked).
-const DAILY_TOP = 364
-const CARD_TOP = [462, 680]
-const PUZZLE_TOP = 900
+// Tops of the rows on the board, in the UI plan's order: the Daily Challenge (locked),
+// Survival, Timed, then Puzzle (locked).
+const DAILY_TOP = CONTENT.top + 20
+const CARD_TOP = [DAILY_TOP + LOCKED_H + 24, DAILY_TOP + LOCKED_H + 24 + CARD_H + 24]
+const PUZZLE_TOP = CARD_TOP[1] + CARD_H + 24
 
 const MODE_ICONS: Record<GameMode, string> = {
     survival: "mode-icon-survival",
@@ -47,11 +43,6 @@ const LOCKED_ROWS: { label: (typeof LOCKED_HUB_ROWS)[number]; icon: string; top:
     { label: "Daily Challenge", icon: "mode-icon-daily", top: DAILY_TOP },
     { label: "Puzzle", icon: "mode-icon-puzzle", top: PUZZLE_TOP }
 ]
-
-// Garden beds in the banner art (file pixels), where the crops are drawn.
-const BEDS = [398, 636, 873]
-const BED_Y = 236
-const BANNER_CROPS = ["wheat", "carrot", "pumpkin"]
 
 type MenuData = { mode: GameMode; standard: boolean }
 type ModeCard = { mode: GameMode; ring: GameObjects.Graphics }
@@ -74,18 +65,15 @@ export class MainMenu extends Scene {
     }
 
     create() {
-        this.add.rectangle(0, 0, W, this.scale.height, ART.page).setOrigin(0)
-
-        this.addBanner()
-        addTopBar(this, () => this.menuData())
+        addPageFrame(this, "hub", () => this.menuData())
+        this.addTrophy()
 
         this.cards = PLAYABLE_MODES.map((mode, i) => this.addModeCard(mode, CARD_TOP[i]))
         this.selectMode(this.mode)
 
         for (const row of LOCKED_ROWS) this.addLockedRow(row.label, row.icon, row.top)
-        this.addHelpButton(W - 70, PUZZLE_TOP + LOCKED_H / 2)
+        this.addHelpButton(CONTENT.right - 46, PUZZLE_TOP + LOCKED_H / 2)
         this.showToast = addToast(this)
-        addHubTabBar(this, "hub", () => this.menuData())
 
         this.sheet = new PreRunSheet(
             this,
@@ -96,40 +84,10 @@ export class MainMenu extends Scene {
         )
     }
 
-    // The farm scene in a wooden frame, crops growing in its beds, the logo over the barn and
-    // the trophy button (leaderboards) in its top-left corner.
-    private addBanner(): void {
-        const s = BANNER_W / this.textures.get("hub-banner-bg").getSourceImage().width
-        const h = this.textures.get("hub-banner-bg").getSourceImage().height * s
-        const left = W / 2 - BANNER_W / 2
-        // The wooden frame goes first; the scene covers its cream middle.
-        new Slice(this, "ui-frame-wood", W / 2, BANNER_TOP + h / 2, BANNER_W + 20, h + 20)
-        this.add
-            .image(W / 2, BANNER_TOP, "hub-banner-bg")
-            .setOrigin(0.5, 0)
-            .setScale(s)
-        BEDS.forEach((bx, i) => {
-            const key = `crop-${BANNER_CROPS[i]}-stage4`
-            this.add
-                .image(left + bx * s, BANNER_TOP + BED_Y * s, key)
-                .setOrigin(0.5, 200 / 224)
-                .setScale(0.5)
-        })
-        const logoX = left + 124
-        const logoY = BANNER_TOP + h * 0.6
-        const emblem = this.add.image(logoX, logoY, "logo-emblem").setScale(0.34)
-        const title = this.add.image(logoX, logoY, "logo-title").setScale(0.34)
-        this.tweens.add({
-            targets: [emblem, title],
-            y: logoY + 4,
-            duration: 1400,
-            yoyo: true,
-            repeat: -1,
-            ease: "Sine.easeInOut"
-        })
-
-        // Leaderboards need the server; until then the trophy says so.
-        const trophy = addIcon(this, "ui-icon-trophy", left + 44, BANNER_TOP + 40, 64)
+    // The trophy button (leaderboards) beside the logo. Leaderboards need the server; until
+    // then it says so.
+    private addTrophy(): void {
+        const trophy = addIcon(this, "ui-icon-trophy", 92, 150, 76)
         trophy
             .setInteractive({ useHandCursor: true })
             .on("pointerdown", () => this.showToast(LEADERBOARD_SOON_TEXT))
@@ -140,9 +98,9 @@ export class MainMenu extends Scene {
     // card or Play selects the mode and opens the pre-run sheet.
     private addModeCard(mode: GameMode, top: number): ModeCard {
         const cy = top + CARD_H / 2
-        new Slice(this, "ui-card-parchment", W / 2, cy, CARD_W, CARD_H)
+        new Slice(this, "ui-card-parchment", CONTENT.cx, cy, CARD_W, CARD_H)
         this.add
-            .zone(W / 2, cy, CARD_W, CARD_H)
+            .zone(CONTENT.cx, cy, CARD_W, CARD_H)
             .setInteractive({ useHandCursor: true })
             .on("pointerdown", () => this.openSheet(mode))
         // The yellow ring shows only on the mode played last (or picked last).
@@ -160,7 +118,7 @@ export class MainMenu extends Scene {
             textX,
             top + 82,
             modeDescription(mode),
-            body(22, { wordWrap: { width: 270 } })
+            body(21, { wordWrap: { width: 230 } })
         )
 
         const bestY = top + CARD_H - 44
@@ -179,9 +137,9 @@ export class MainMenu extends Scene {
             44
         ).setTint(0xf2dcae)
 
-        new Button(this, CARD_X + CARD_W - 100, cy, 164, 82, "Play", () => this.openSheet(mode), {
+        new Button(this, CARD_X + CARD_W - 86, cy, 140, 76, "Play", () => this.openSheet(mode), {
             style: "green",
-            fontSize: 36
+            fontSize: 32
         })
         return { mode, ring }
     }
@@ -195,10 +153,10 @@ export class MainMenu extends Scene {
         addIcon(this, icon, CARD_X + 50, cy, 62)
             .setAlpha(0.6)
             .setTint(0xb8b0a0)
-        this.add.text(CARD_X + 96, cy, label, ink(28, { color: "#7a6a58" })).setOrigin(0, 0.5)
-        const badgeX = CARD_X + LOCKED_W - 112
-        new Slice(this, "ui-badge-locked", badgeX, cy, 196, 52)
-        this.add.text(badgeX + 22, cy, COMING_SOON_TEXT, ink(16)).setOrigin(0.5)
+        this.add.text(CARD_X + 90, cy, label, ink(24, { color: "#7a6a58" })).setOrigin(0, 0.5)
+        const badgeX = CARD_X + LOCKED_W - 96
+        new Slice(this, "ui-badge-locked", badgeX, cy, 172, 48)
+        this.add.text(badgeX + 20, cy, COMING_SOON_TEXT, ink(15)).setOrigin(0.5)
         this.add
             .zone(CARD_X + LOCKED_W / 2, cy, LOCKED_W, LOCKED_H)
             .setInteractive()

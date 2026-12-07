@@ -16,6 +16,9 @@ const PACK = import.meta.glob(
         "../assets/PlotRush/Plot-Rush-Section-4/*.png",
         "../assets/PlotRush/Plot-Rush-Section-5/*.png",
         "../assets/PlotRush/Plot-Rush-Section-6/*.png",
+        // The hub pages' farm background and board frame.
+        "../assets/PlotRush/Plot-Rush-Menu-Assets/background/bg-farm-portrait.png",
+        "../assets/PlotRush/Plot-Rush-Menu-Assets/ui/ui-frame.png",
         // Each crop's sprites live in crops/<crop>/: its icon and crop-bar picture (the crop out
         // of the ground), its growth stages and its skins. The round menu portraits
         // (crop-<crop>.png) and garlic's harvested picture and strip sit there too, unused.
@@ -25,9 +28,17 @@ const PACK = import.meta.glob(
     { eager: true, import: "default" }
 ) as Record<string, string>
 
-// Texture key -> file url, keyed by file name.
+// The cartoon redraw of the pack (smooth style, same file names and sizes). A file here
+// replaces the pack's file of the same name; anything it doesn't redraw (shared UI, the
+// loading screen, garlic, the plot bed) keeps the pack's art.
+const CARTOON = import.meta.glob("../assets/PlotRush-CartoonArt/*/*.png", {
+    eager: true,
+    import: "default"
+}) as Record<string, string>
+
+// Texture key -> file url, keyed by file name. Cartoon files come last, so they win.
 const URLS: Record<string, string> = Object.fromEntries(
-    Object.entries(PACK).map(([path, url]) => [
+    [...Object.entries(PACK), ...Object.entries(CARTOON)].map(([path, url]) => [
         path
             .split("/")
             .pop()!
@@ -101,6 +112,7 @@ function eventIcon(id: string): string {
 // middle stretches sideways, so its round caps stay round.
 const INSETS: Record<string, [number, number, number, number]> = {
     "ui-frame-wood": [28, 28, 28, 28],
+    "ui-frame": [80, 80, 80, 80],
     "ui-card-parchment": [24, 24, 24, 24],
     "ui-sheet-top": [26, 26, 48, 8],
     "ui-order-ticket": [20, 20, 30, 18],

@@ -20,7 +20,7 @@ import { timeLeft } from "../sim/orders"
 import { runLevel } from "../sim/difficulty"
 import { lifePriceFor, maxLivesFor, rerollPriceFor } from "../sim/main"
 import { sellValueFor, storageCap, storageUsed } from "../sim/economy"
-import { UPGRADES, copyCount, effectAmount, modifiersFor } from "../sim/upgrades"
+import { UPGRADES, copyCount, effectAmount, modifiersFor, scalePct } from "../sim/upgrades"
 import {
     isMaxed,
     itemPrice,
@@ -374,7 +374,35 @@ function cropButtonText(crop: Crop): string {
 }
 
 // The sections the Inventory page's toggle switches between.
-const INVENTORY_SECTIONS = ["Crops", "Skins", "Power-ups"] as const
+const INVENTORY_SECTIONS = ["Crops", "Power-ups"] as const
+
+// The crop pop-up's stat table: each stat in a Classic run (with the crop's level bonus) and in
+// a Standard run (base values). Grow time is cut the way the sim cuts it (scalePct).
+type CropRunStat = { label: string; classic: string; standard: string }
+
+function cropRunStats(crop: Crop, level: number): CropRunStat[] {
+    const { growthPct, extraCrops } = levelBonus(level)
+    const fertilizer = `${crop.fertilizerCost} → 1`
+    return [
+        {
+            label: "Grows in",
+            classic: formatClock(scalePct(crop.growTicks, growthPct)),
+            standard: formatClock(crop.growTicks)
+        },
+        { label: "Yield", classic: String(crop.yield + extraCrops), standard: String(crop.yield) },
+        { label: "Value each", classic: String(crop.value), standard: String(crop.value) },
+        { label: "Fertilizer", classic: fertilizer, standard: fertilizer }
+    ]
+}
+
+// The question before equipping a skin: "Equip Ruby carrot?".
+function equipSkinText(skinName: string, crop: Crop): string {
+    return `Equip ${skinName} ${crop.id}?`
+}
+
+// The Power-ups tab when the player owns none.
+const NO_POWER_UPS_TEXT =
+    "No power-ups yet.\nThey drop from harvests during a run,\nor find them in the Store."
 
 // A crop's id as a title: "carrot" -> "Carrot".
 function cropName(crop: Crop): string {
@@ -478,6 +506,8 @@ export { tierName, upgradeDescription, upgradeCardText, targetTitle, targetText 
 export { PLAYABLE_MODES, modeName, modeButtonText, modeBestText, bestScoreText, soundButtonText }
 export { hubBestText, runKindNote, powerUpSlotsNote, STANDARD_RULES_TEXT }
 export { cropLevelText, cropXpText, levelBonusText, levelUpText, LEVEL_UP_SHORT_TEXT, xpGainText }
+export { cropRunStats, equipSkinText, NO_POWER_UPS_TEXT }
+export type { CropRunStat }
 export { modeDescription, LOCKED_HUB_ROWS, HUB_TABS, COMING_SOON_TEXT, SEED_PLACEHOLDER }
 export { TICKER_IDLE_TEXT, modeRulesText, NO_CROPS_TEXT, LEADERBOARD_SOON_TEXT }
 export { RESET_SAVE_TEXT, RESET_CONFIRM_TEXT, RESET_DONE_TEXT, TAP_TO_START_TEXT, LOAD_FAILED_TEXT }

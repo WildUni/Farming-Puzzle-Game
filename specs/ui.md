@@ -4,7 +4,7 @@ What the player sees for each mode, after the UI plan (`notes/UI Plan.md`). Phas
 
 ## Art
 
-Every screen except the loading screen is drawn from the Plot Rush art pack (`src/assets/PlotRush/Plot-Rush-Shared-UI`, `-Loading-and-Hub`, `-Section-3` … `-Section-6`, and `crops/<crop>/` for every crop sprite: each crop's icon and crop-bar picture, growth stages and skins; the round menu portraits there are unused), laid out after the Figma wireframes and the asset list. `render/art.ts` loads the whole pack in Preloader (texture key = file name without `.png`) and holds the helpers:
+Every screen except the loading screen is drawn from the Plot Rush art pack (`src/assets/PlotRush/Plot-Rush-Shared-UI`, `-Loading-and-Hub`, `-Section-3` … `-Section-6`, and `crops/<crop>/` for every crop sprite: each crop's icon and crop-bar picture, growth stages and skins; the round menu portraits there are unused), laid out after the Figma wireframes and the asset list. `render/art.ts` loads the whole pack in Preloader (texture key = file name without `.png`) and holds the helpers. The cartoon redraw in `src/assets/PlotRush-CartoonArt/` (same file names and sizes) replaces any pack file of the same name; what it doesn't redraw (shared UI, the loading screen, garlic, the plot bed) keeps the pack's art.
 
 - `Slice`: a frame cut in nine so it stretches with sharp corners (wood frames, parchment cards, tickets, tiles, bars). Unlike Phaser's NineSlice it can be tinted, which tier ribbons, bars and disabled buttons need. Pill-shaped pieces (buttons, bars, ribbons) scale to their height so their caps stay round.
 - `Bar`: the cream bar track with a fill tinted green, red or blue.
@@ -22,20 +22,31 @@ UI plan, section 1. The logo, the bobbing sprout plot, the progress bar with its
 - **Load failed:** if any file failed to load, `Couldn't load the farm` (`LOAD_FAILED_TEXT`) and a **Retry** button that reloads the page.
 - The save is read in Boot; an unreadable save starts fresh (see [saves.md](saves.md)).
 
+## Hub page frame (`addPageFrame` in `views/HubTabBar.ts`)
+
+The hub reference layout (Dec 2026), shared by the Hub, Inventory, Store and Profile pages. Only what is inside the board changes between pages.
+
+- **Background:** the farm (`bg-farm-portrait`, from `Plot-Rush-Menu-Assets`) covering the screen, with the Plot Rush logo (`logo-emblem` and `logo-title`) bobbing at the top.
+- **Top corners:** the player's avatar and **name** in a cream pill at the top-left (tapping it opens the Profile page, except on Profile); the **meta currency** (golden seed token and the save's `meta`, `1,250` on a new save) and the **gear** at the top-right. Name and avatar are hard-coded in `render/placeholders.ts` (`PLAYER`) until accounts exist.
+- **Board:** one framed parchment board (`ui-frame`, stretched with its corners kept) between the logo and the nav bar. Pages draw inside it (`CONTENT`: the board less its frame and padding). No board titles.
+- **Nav bar** (`HUB_TABS`): a wooden bar (`ui-bottombar-frame`) with four tiles, **Hub**, **Inventory**, **Store**, **Profile**, each its `ui-tab-*` icon above its label. The current page's tile is yellow (#F9D028), the others cream (#FBDEB3), with a brown outline; each other tile opens its page. Every hub page receives the hub's `{ mode, standard }` and hands it on, so the ring stays on the same mode and the sheet opens on the last run's kind.
+- **Tabs inside the board** (`views/BoardTabs.ts`): a segmented control on a wooden track; the open tab is blue, the others cream.
+- **Pop-ups** (`views/Popup.ts`): a smaller board in the same frame over a 45% dark shade; the ×, a tap on the shade or Esc closes it.
+- **Toast:** a short message near the bottom of the board that fades out.
+
 ## Game hub (MainMenu)
 
-UI plan, section 2. Top to bottom:
+UI plan, section 2, in the hub page frame. Top to bottom:
 
-- **Top bar** (wooden plank, shared by every hub page, `addTopBar` in `views/HubTabBar.ts`): the player's avatar and **name** on the left (tapping it opens the Profile page), and on the right the **meta currency** (golden seed token and the save's `meta`, `1,250` on a new save) and the **gear**. Name and avatar are hard-coded in `render/placeholders.ts` (`PLAYER`) until accounts exist.
+- A **trophy** button beside the logo. Leaderboards need the server, so for now it shows the toast `Leaderboards coming soon` (`LEADERBOARD_SOON_TEXT`).
 - **Settings pop-up** (the gear, `SettingsView`): a wooden panel over a shade with the **Sound** toggle (`soundButtonText`: `Sound: on` / `Sound: off`; flips the saved setting and mutes or unmutes at once) and **Reset save data** (`RESET_SAVE_TEXT`). Reset asks first: the first tap turns the button red and reads `Tap again to reset`; the second clears the save to `defaultSave()`, shows `Save data cleared` and reopens the page so it shows the cleared save. Closing the pop-up cancels a pending reset. The × or a tap on the shade closes it. (The seed field moved to the pre-run sheet.)
-- **Banner:** the farm scene (`hub-banner-bg`) in a wooden frame, a ripe crop in each garden bed, the Plot Rush logo over the barn, and a **trophy** button in its top-left corner. Leaderboards need the server, so for now the trophy shows the toast `Leaderboards coming soon` (`LEADERBOARD_SOON_TEXT`).
-- **Mode cards**, stacked in the UI plan's order:
+- **Mode cards** on the board, stacked in the UI plan's order:
     - **Daily Challenge**, locked: greyed out with its icon and a padlock plank reading `Coming soon` (`COMING_SOON_TEXT`). Tapping it shows `Coming soon`.
     - **Survival** and **Timed** (parchment cards): the mode's icon (`mode-icon-*`), name (`modeName`), description (`modeDescription`), saved high score (`hubBestText`: `Best 465` or `No best yet`, then ` · Standard 120` once the Standard board has a score, in a smaller font; see [saves.md](saves.md)) and a green **Play** button. Tapping the card or Play opens the pre-run sheet for that mode. The mode played last (Survival when the hub first opens) has the yellow ring.
     - **Puzzle**, locked like the Daily Challenge.
     - `LOCKED_HUB_ROWS` lists the locked rows top to bottom: `Daily Challenge`, `Puzzle`.
 - A round **?** button (`ui-icon-help`), beside the Puzzle row, opens the How to play screen.
-- **Bottom tabs** (`HUB_TABS`, drawn by `views/HubTabBar.ts`): **Hub**, **Inventory**, **Store**, **Profile**, each a parchment tile with its `ui-tab-*` icon on a wooden bar. The current page's tile is yellow; each other tile opens its page. Every hub page receives the hub's `{ mode, standard }` and hands it on, so the ring stays on the same mode and the sheet opens on the last run's kind.
+- The nav bar with Hub selected.
 
 ### Pre-run sheet (PreRunSheet)
 
@@ -53,34 +64,34 @@ The ×, a tap on the shade or Esc closes the sheet. The Game scene builds its cr
 
 ## Inventory (Inventory scene)
 
-UI plan, section 3. A hub tab without the banner: what the player owns between runs. Crop levels and the meta currency come from the save; skin and power-up ownership is hard-coded in `placeholders.ts` until saves track it.
+UI plan, section 3, in the hub page frame: what the player owns between runs. Crop levels and the meta currency come from the save; skin and power-up ownership is hard-coded in `placeholders.ts` until saves track it.
 
-- The shared wooden top bar, then three tabs (`INVENTORY_SECTIONS`): **Crops** (shown first), **Skins**, **Power-ups**. The open one is yellow.
-- **Crops:** a two-column grid of parchment cards. Unlocked crops (the crop table) first: the crop out of the ground on its own (its crop-bar picture, no bed), the name (`cropName`), its level (`cropLevelText`: `Level 2`) over a green XP bar (`cropXpText`: `40 / 200 XP`, or `Max level` with the bar full), four stat lines (`cropStatsText`: `Grows in 0:15`, `Yield 2`, `Value 8 each`, `Fertilizer: 2 → 1`), what the level does in Classic runs (`levelBonusText`: `No level bonus yet`, `Grows 8% faster · +1 per harvest`), its tradeoff line (`CROP_TRADEOFFS`) and a yellow **Level up** button with the meta token (`levelUpText`: `Level up · 160`). Level up buys the next level (`levelUpCrop`), saves and redraws the page with the new balance; without enough meta currency it shows `Not enough meta currency`. At the max level the button is plain and reads `Max level`. Then the locked crops (`LOCKED_CROPS`, none for now: Wheat joined the crop table) as dark silhouettes with a padlock, their tradeoff line and an `Unlock for 500 points` button, which shows `Coming soon`.
-- **Skins:** one row per crop (`SKINS`), each skin card showing the skin on three growth stages, its name and its state: **Equipped** (a check), **Owned** (an Equip button, `Coming soon` for now) or **Not owned** (a padlock and where to get it: a store price or `From mystery boxes`). Under the rows, **Get more in the store** opens the Store page.
-- **Power-ups:** while none are owned, the line `Power-ups drop from harvests during a run`; then the list split into **Lasting** (power-ups with a duration) and **Instant**, a row each: badge, name, what it does (`powerUpButtonText` with no upgrades owned) and the count owned (`x0`, `OWNED_POWER_UPS`).
-- The bottom tab bar with Inventory selected. It receives the hub's `{ mode }` and hands it back when going to Hub, so the selected mode stays selected.
+- The shared top corners, then two tabs (`INVENTORY_SECTIONS`) as a segmented control: **Crops** (shown first) and **Power-ups**. The open one is blue. There is no Skins tab: skins are in each crop's row.
+- **Crops:** one full-width parchment row per crop. Unlocked crops (the crop table) first: on the left the crop out of the ground (its crop-bar picture, no bed) on a cream square with a small yellow sparkle (tap it for the crop pop-up), then the name (`cropName`), its level (`cropLevelText`: `Level 2`) over a green XP bar (`cropXpText`: `40 / 200 XP`, or `Max level` with the bar full), and a row of **skin slots** (`SKINS`): the default skin always first, then the crop's other skins. Each slot shows the skin's icon (`skin-*-icon`, or the crop's icon for the default). The equipped slot has a yellow border; an owned skin is a plain slot; a skin not owned is dusty pink-grey with its icon faded and a padlock. Tapping an owned, unequipped skin opens a confirm pop-up (`equipSkinText`: `Equip Ruby carrot?`, with Cancel and Equip; equipping is `Coming soon` for now); tapping a locked one shows where to get it as a toast (`Ruby carrot: Store · 120`). A crop with only its default skin shows **Get more in the store** beside it, which opens the Store page. Then the locked crops (`LOCKED_CROPS`, none for now: Wheat joined the crop table) as dark silhouettes with a padlock and an `Unlock for 500 points` button, which shows `Coming soon`.
+- **Crop pop-up** (tap a crop's picture): the crop, its name, its level and XP bar, then a table of its stats (`cropRunStats`: Grows in, Yield, Value each, Fertilizer) for a **Classic** run (with the crop's level bonus: growth cut by `scalePct` as in a run, and the extra crops per harvest) beside a **Standard** run (base values); what the level does (`levelBonusText`: `No level bonus yet`, `Grows 8% faster · +1 per harvest`); its tradeoff line (`CROP_TRADEOFFS`); and a yellow **Level up** button with the meta token (`levelUpText`: `Level up · 160`). Level up buys the next level (`levelUpCrop`), saves and reopens the page with the pop-up open again and the new balance; without enough meta currency it shows `Not enough meta currency`. At the max level the button is plain and reads `Max level`. The ×, a tap on the shade or Esc closes it.
+- **Power-ups:** only the power-ups owned (`OWNED_POWER_UPS`), as cards 3 to a row in two groups under small headings, **Lasting** (power-ups with a duration) and **Instant**. Each card: badge, name and count owned (`×3`). Tapping a card opens a pop-up with its badge, name, what it does (`powerUpButtonText` with no upgrades owned, so a lasting one says how long it lasts), Lasting or Instant, and the count owned. A group with none owned is left out; with none owned at all, the tab shows the power-up bag, `NO_POWER_UPS_TEXT` (`No power-ups yet.` / `They drop from harvests during a run,` / `or find them in the Store.`) and a **Go to the Store** button.
+- The nav bar with Inventory selected. It receives the hub's `{ mode }` and hands it back when going to Hub, so the selected mode stays selected.
 
 ## Store (Store scene)
 
-UI plan, section 5. A hub tab after the wireframe's Store frame. Nothing can be bought yet: the stock is hard-coded (`STORE_STOCK` in `placeholders.ts`) and tapping an item shows `Purchases coming soon` (`STORE_SOON_TEXT`).
+UI plan, section 5, in the hub page frame. Nothing can be bought yet: the stock is hard-coded (`STORE_STOCK` in `placeholders.ts`) and tapping an item shows `Purchases coming soon` (`STORE_SOON_TEXT`).
 
-- The shared top bar, then a row of section tabs (`STORE_SECTIONS`): **Featured** (shown first), **Skins**, **Crops**, **Power-ups**, **Coins**. The open one is yellow.
+- On the board, the section tabs (`STORE_SECTIONS`, a segmented control): **Featured** (shown first), **Skins**, **Crops**, **Power-ups**, **Coins**. The open one is blue.
 - A two-column grid of parchment item cards: the item's picture on a cream inset (skins, bundles, packs, crops, power-ups), its name, and a yellow price pill: the meta currency's seed token, the paid-coin gem, or a money price such as `$1.99` with no token. An owned item (the crops already in the game) shows `Owned` with a check instead and takes no tap.
 - Under the grid, a wooden strip: **Mystery boxes**, `Never sold · Earn them by finishing runs`.
-- The bottom tab bar with Store selected.
+- The nav bar with Store selected.
 
 ## Profile (Profile scene)
 
-UI plan, section 4. A hub tab after the wireframe's Profile frame. Everything but each mode's best score (from the save) is hard-coded in `placeholders.ts` until runs are recorded.
+UI plan, section 4, in the hub page frame. Everything but each mode's best score (from the save) is hard-coded in `placeholders.ts` until runs are recorded.
 
-- The shared top bar (its name pill doesn't open Profile again).
-- A header card: the avatar in a wooden ring, the name with `(tap to edit)` (tapping shows `Name editing coming soon`), and `profileSummary`: `128 runs played`, `Almanac: 41 / 90 discovered`.
-- Three section tabs (`PROFILE_SECTIONS`): **Stats** (shown first), **Run history**, **Almanac**.
+- The name pill in the top corner doesn't open Profile again.
+- On the board, a header card: the avatar in a wooden ring, the name with `(tap to edit)` (tapping shows `Name editing coming soon`), and `profileSummary`: `128 runs played`, `Almanac: 41 / 90 discovered`.
+- Three section tabs (`PROFILE_SECTIONS`, a segmented control, the open one blue): **Stats** (shown first), **Run history**, **Almanac**.
 - **Stats:** a card per playable mode with its icon and name and six stats with icons: Best score (the saved best, or `None yet`), Runs played, Orders filled / failed, Longest run (Survival) or Best combo (Timed), Most-used crop and Favorite upgrade (`MODE_STATS`). Under them: `Leaderboard rank comes once the server exists` (`LEADERBOARD_NOTE`).
 - **Run history:** a mode filter (`HISTORY_FILTERS`: **All**, **Survival**, **Timed**; All first), then a row per run, newest first (`filterRuns(RUN_HISTORY, filter)`): the mode's icon, the score, the length and orders filled (`runDetailText`: `4:12 · 31 orders`), when, and a yellow `New best` tag on a run that set one. Run detail and Play this seed come later.
 - **Almanac:** a card per group (`ALMANAC`: Power-ups, Events, Upgrades) with its count (`5 / 7`) and every entry's icon; unseen entries are dark silhouettes.
-- The bottom tab bar with Profile selected.
+- The nav bar with Profile selected.
 
 ### `formatCount(n)`, `profileSummary(player)` (`placeholders.ts`)
 
@@ -428,7 +439,7 @@ Three sections, top to bottom:
 - `modeName` and `modeRulesText` for Standard runs, `runKindNote`, `powerUpSlotsNote`.
 - Crop level text: `cropLevelText`, `cropXpText`, `levelBonusText`, `levelUpText`, `xpGainText`.
 - `HOW_TO_PANELS` has the four panels in order, each with a title and body; `howToPageText` counts from 1.
-- `cropStatsText` lists grow time, yield, order value and the fertilizer rate; `INVENTORY_SECTIONS` is Crops, Skins, Power-ups; `LOCKED_HUB_ROWS` is Daily Challenge then Puzzle.
+- `cropStatsText` lists grow time, yield, order value and the fertilizer rate; `INVENTORY_SECTIONS` is Crops, Power-ups; `LOCKED_HUB_ROWS` is Daily Challenge then Puzzle.
 - `modeRulesText` gives two lines for each mode, Timed with its run length; `sellAllText` pays for everything held; `compostText` gives the rate, or that the upgrade is needed; the ticker's idle line and the reset button's two steps.
 
 ## Tests (`cues.test.ts`)
@@ -447,6 +458,9 @@ Three sections, top to bottom:
 - [x] Pre-run sheet with Classic / Standard, crop picks, power-up slots and the seed field; Settings has Reset save data.
 - [x] Standard Survival and Standard Timed (Dec 2026): picked on the pre-run sheet, with their own high scores. Crop levels shown and bought on the Inventory page; XP shown on the end-of-run panel.
 - [ ] Standard Survival and Standard Timed could get their own hub cards; for now they are a switch on the pre-run sheet.
+- [x] Hub reference layout (Dec 2026): the hub page frame on every hub page (farm background and logo, name / currency / gear in the top corners, one board, yellow and cream nav tiles), blue in-board tabs, and the Inventory's Crops and Power-ups tabs with crop rows, skin slots, the crop pop-up and power-up cards.
+- [ ] Hub reference layout, still to do: the new parts in the Asset List (board vines and nails, nav tile art, the blue tab segment, skin slot art, the Run History ribbon, wheat sprigs) are drawn in code or reuse pack pieces until their art exists; the crop rows and power-up cards don't scroll, so more crops or 4+ rows of power-ups would run off the board; the hub has no Start Run button (each card's Play opens the sheet).
+- [ ] Power-ups may become upgradeable; the power-up pop-up would then get a level and an upgrade button.
 - [ ] The Store and Profile pages show hard-coded data (`placeholders.ts`): the player's name, avatar and seed currency, lifetime stats, run history, the almanac and the store stock. Replace them once runs are recorded and accounts exist; purchases and name editing are not built.
 
 - [x] A Giant order that merged several crops overflowed its fixed 100 px card. Cards now grow to fit their text.

@@ -1,0 +1,74 @@
+// A pop-up on a hub page: a smaller board (the same frame as the page's board) centred over a
+// dark shade. The ×, a tap on the shade or Esc closes it. Everything added to it is destroyed
+// when it closes. See specs/ui.md.
+import type { GameObjects, Scene } from "phaser"
+import { Slice, addIcon } from "../art"
+import { Button } from "./Button"
+
+const W = 720
+const DEPTH = 40
+const FRAME_SCALE = 0.32
+
+export class Popup {
+    readonly top: number
+    readonly left: number
+    readonly cx: number
+    readonly w: number
+    private parts: GameObjects.GameObject[] = []
+    private buttons: Button[] = []
+    private onKey: () => void
+
+    // A pop-up w x h, centred at y.
+    constructor(
+        private scene: Scene,
+        w: number,
+        h: number,
+        y = 640
+    ) {
+        this.w = w
+        this.cx = W / 2
+        this.left = this.cx - w / 2
+        this.top = y - h / 2
+        const shade = scene.add
+            .rectangle(0, 0, W, scene.scale.height, 0x000000, 0.45)
+            .setOrigin(0)
+            .setDepth(DEPTH)
+            .setInteractive()
+            .on("pointerdown", () => this.close())
+        const board = new Slice(scene, "ui-frame", this.cx, y, w, h, FRAME_SCALE).setDepth(DEPTH)
+        // The board swallows taps, so only the shade closes the pop-up.
+        const blocker = scene.add.zone(this.cx, y, w, h).setDepth(DEPTH).setInteractive()
+        const close = addIcon(scene, "ui-icon-close", this.left + w - 30, this.top + 30, 56)
+            .setDepth(DEPTH + 3)
+            .setInteractive({ useHandCursor: true })
+            .on("pointerdown", () => this.close())
+        this.parts.push(shade, board, blocker, close)
+        this.onKey = () => this.close()
+        scene.input.keyboard?.once("keydown-ESC", this.onKey)
+    }
+
+    // Adds objects drawn on the pop-up.
+    add<T extends GameObjects.GameObject>(object: T): T {
+        ;(object as unknown as { setDepth: (d: number) => void }).setDepth(DEPTH + 2)
+        this.parts.push(object)
+        return object
+    }
+
+    addButton(...args: ConstructorParameters<typeof Button>): Button {
+        const [scene, x, y, w, h, text, onClick, options] = args
+        const button = new Button(scene, x, y, w, h, text, onClick, {
+            ...options,
+            depth: DEPTH + 2
+        })
+        this.buttons.push(button)
+        return button
+    }
+
+    close(): void {
+        this.scene.input.keyboard?.off("keydown-ESC", this.onKey)
+        for (const p of this.parts) p.destroy()
+        for (const b of this.buttons) b.destroy()
+        this.parts = []
+        this.buttons = []
+    }
+}

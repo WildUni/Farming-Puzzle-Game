@@ -1,5 +1,5 @@
-// The Store page, a hub tab: the wooden top bar, a row of section tabs (Featured, Skins, Crops,
-// Power-ups, Coins), a two-column grid of item cards (a preview, the name and a price pill, or
+// The Store page, a hub tab in the shared hub page frame: on the board, a row of section tabs
+// (Featured, Skins, Crops, Power-ups, Coins), a two-column grid of item cards (a preview, the name and a price pill, or
 // Owned), and the mystery box strip (boxes are never sold, only earned). The stock is hard-coded
 // in placeholders.ts and nothing can be bought yet: tapping an item says so. See specs/ui.md.
 import { Scene } from "phaser"
@@ -7,20 +7,17 @@ import type { GameObjects } from "phaser"
 import { STORE_SECTIONS, STORE_STOCK, STORE_SOON_TEXT } from "../placeholders"
 import type { StoreCurrency, StoreItem, StoreSection } from "../placeholders"
 import { Slice, addIcon } from "../art"
-import { ART, body, ink } from "../theme"
-import { Button } from "../views/Button"
-import { addHubTabBar, addToast, addTopBar } from "../views/HubTabBar"
+import { body, ink } from "../theme"
+import { BoardTabs } from "../views/BoardTabs"
+import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 
-const W = 720
-const MARGIN = 24
-const TABS_Y = 140
-const TAB_GAP = 8
-const GRID_TOP = 190
+const TABS_Y = CONTENT.top + 34
+const GRID_TOP = CONTENT.top + 86
 const CARD_GAP = 16
-const CARD_H = 292
-const PREVIEW_H = 162
-const STRIP_TOP = 816
-const STRIP_H = 118
+const CARD_H = 270
+const PREVIEW_H = 146
+const STRIP_H = 110
+const STRIP_TOP = GRID_TOP + 2 * CARD_H + CARD_GAP + 20
 
 // The token on a price pill: meta currency, paid coins, or none for a real-money price.
 const CURRENCY_ICONS: Record<StoreCurrency, string | null> = {
@@ -34,7 +31,7 @@ type MenuData = { mode?: unknown }
 export class Store extends Scene {
     private menuData: MenuData
     private section: StoreSection = "Featured"
-    private tabs: { section: StoreSection; button: Button }[] = []
+    private tabs: BoardTabs<StoreSection>
     private cards: GameObjects.GameObject[] = []
     private showToast: (text: string) => void
 
@@ -50,39 +47,30 @@ export class Store extends Scene {
     }
 
     create() {
-        this.add.rectangle(0, 0, W, this.scale.height, ART.page).setOrigin(0)
-        addTopBar(this, () => this.menuData)
-
-        const tabW =
-            (W - 2 * MARGIN - (STORE_SECTIONS.length - 1) * TAB_GAP) / STORE_SECTIONS.length
-        this.tabs = STORE_SECTIONS.map((section, i) => ({
-            section,
-            button: new Button(
-                this,
-                MARGIN + tabW / 2 + i * (tabW + TAB_GAP),
-                TABS_Y,
-                tabW,
-                54,
-                section,
-                () => this.show(section),
-                { style: "neutral", fontSize: 18 }
-            )
-        }))
+        addPageFrame(this, "store", () => this.menuData)
+        this.tabs = new BoardTabs(
+            this,
+            STORE_SECTIONS,
+            CONTENT.cx,
+            TABS_Y,
+            CONTENT.width,
+            (section) => this.show(section),
+            17
+        )
 
         this.addMysteryStrip()
         this.showToast = addToast(this)
-        addHubTabBar(this, "store", () => this.menuData)
         this.show(this.section)
     }
 
     private show(section: StoreSection): void {
         this.section = section
-        for (const t of this.tabs) t.button.setSelected(t.section === section)
+        this.tabs.select(section)
         for (const c of this.cards) c.destroy()
         this.cards = []
-        const cardW = (W - 2 * MARGIN - CARD_GAP) / 2
+        const cardW = (CONTENT.width - CARD_GAP) / 2
         STORE_STOCK[section].forEach((item, i) => {
-            const cx = MARGIN + cardW / 2 + (i % 2) * (cardW + CARD_GAP)
+            const cx = CONTENT.left + cardW / 2 + (i % 2) * (cardW + CARD_GAP)
             const top = GRID_TOP + Math.floor(i / 2) * (CARD_H + CARD_GAP)
             this.addCard(item, cx, top, cardW)
         })
@@ -126,11 +114,11 @@ export class Store extends Scene {
     // A wooden strip under the grid: mystery boxes are earned by finishing runs, never sold.
     private addMysteryStrip(): void {
         const cy = STRIP_TOP + STRIP_H / 2
-        new Slice(this, "ui-frame-wood", W / 2, cy, W - 2 * MARGIN, STRIP_H)
-        addIcon(this, "ui-icon-mystery-box", MARGIN + 74, cy, 92)
-        this.add.text(MARGIN + 140, cy - 18, "Mystery boxes", ink(30)).setOrigin(0, 0.5)
+        new Slice(this, "ui-frame-wood", CONTENT.cx, cy, CONTENT.width, STRIP_H)
+        addIcon(this, "ui-icon-mystery-box", CONTENT.left + 60, cy, 84)
+        this.add.text(CONTENT.left + 118, cy - 18, "Mystery boxes", ink(28)).setOrigin(0, 0.5)
         this.add
-            .text(MARGIN + 140, cy + 22, "Never sold · Earn them by finishing runs", body(19))
+            .text(CONTENT.left + 118, cy + 22, "Never sold · Earn them by finishing runs", body(18))
             .setOrigin(0, 0.5)
     }
 }

@@ -1,4 +1,4 @@
-// The Profile page, a hub tab: the wooden top bar, a header card (avatar, name, runs played and
+// The Profile page, a hub tab in the shared hub page frame: on the board, a header card (avatar, name, runs played and
 // almanac progress), and three sections: Stats (a card per mode), Run history (recent runs) and
 // Almanac (what has been seen, unseen entries as dark silhouettes). Everything but each mode's
 // best score (from the save) is hard-coded in placeholders.ts until runs are recorded.
@@ -23,18 +23,21 @@ import {
 } from "../placeholders"
 import { Slice, addIcon, cropIcon, upgradeIcon } from "../art"
 import { getSave } from "../saves"
-import { ART, body, ink } from "../theme"
+import { body, ink } from "../theme"
 import { Button } from "../views/Button"
-import { addHubTabBar, addToast, addTopBar } from "../views/HubTabBar"
+import { BoardTabs } from "../views/BoardTabs"
+import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 
 type Section = (typeof PROFILE_SECTIONS)[number]
 
-const W = 720
-const MARGIN = 24
-const HEADER_TOP = 106
-const HEADER_H = 150
-const TABS_Y = 298
-const CONTENT_TOP = 346
+const LEFT = CONTENT.left
+const RIGHT = CONTENT.right
+const CX = CONTENT.cx
+const CW = CONTENT.width
+const HEADER_TOP = CONTENT.top
+const HEADER_H = 132
+const TABS_Y = HEADER_TOP + HEADER_H + 46
+const CONTENT_TOP = TABS_Y + 48
 const NAME_SOON_TEXT = "Name editing coming soon"
 
 const MODE_ICONS: Record<GameMode, string> = {
@@ -48,7 +51,7 @@ type MenuData = { mode?: unknown }
 export class Profile extends Scene {
     private menuData: MenuData
     private sections: Record<Section, GameObjects.Container>
-    private tabs: { section: Section; button: Button }[]
+    private tabs: BoardTabs<Section>
     private filters: Button[] = [] // the Run history tab's mode filter
     private filter: (typeof HISTORY_FILTERS)[number] = "All"
 
@@ -62,32 +65,17 @@ export class Profile extends Scene {
     }
 
     create() {
-        this.add.rectangle(0, 0, W, this.scale.height, ART.page).setOrigin(0)
-        addTopBar(this, () => this.menuData)
+        addPageFrame(this, "profile", () => this.menuData)
         const showToast = addToast(this)
         this.addHeader(() => showToast(NAME_SOON_TEXT))
 
-        const tabW = (W - 2 * MARGIN - 2 * 10) / 3
-        this.tabs = PROFILE_SECTIONS.map((section, i) => ({
-            section,
-            button: new Button(
-                this,
-                MARGIN + tabW / 2 + i * (tabW + 10),
-                TABS_Y,
-                tabW,
-                58,
-                section,
-                () => this.show(section),
-                { style: "neutral", fontSize: 22 }
-            )
-        }))
+        this.tabs = new BoardTabs(this, PROFILE_SECTIONS, CX, TABS_Y, CW, (s) => this.show(s), 22)
         this.sections = {
             Stats: this.addStats(),
             "Run history": this.addHistory(),
             Almanac: this.addAlmanac()
         }
         this.show("Stats")
-        addHubTabBar(this, "profile", () => this.menuData)
     }
 
     private show(section: Section): void {
@@ -95,16 +83,16 @@ export class Profile extends Scene {
             container.setVisible(name === section)
         }
         for (const b of this.filters) b.setVisible(section === "Run history")
-        for (const t of this.tabs) t.button.setSelected(t.section === section)
+        this.tabs.select(section)
     }
 
     // The avatar in its wooden ring, the name (tap to edit, later) and two summary lines.
     private addHeader(onTapName: () => void): void {
         const cy = HEADER_TOP + HEADER_H / 2
-        new Slice(this, "ui-card-parchment", W / 2, cy, W - 2 * MARGIN, HEADER_H)
-        addIcon(this, PLAYER.avatar, MARGIN + 82, cy, 104)
-        addIcon(this, "ui-avatar-frame", MARGIN + 82, cy, 118)
-        const x = MARGIN + 162
+        new Slice(this, "ui-card-parchment", CX, cy, CW, HEADER_H)
+        addIcon(this, PLAYER.avatar, LEFT + 82, cy, 104)
+        addIcon(this, "ui-avatar-frame", LEFT + 82, cy, 118)
+        const x = LEFT + 162
         const name = this.add.text(x, cy - 40, PLAYER.name, ink(36)).setOrigin(0, 0.5)
         this.add
             .text(x + name.width + 12, cy - 38, "(tap to edit)", body(17, { color: "#9a8268" }))
@@ -113,7 +101,7 @@ export class Profile extends Scene {
             this.add.text(x, cy + 10 + i * 30, line, body(21)).setOrigin(0, 0.5)
         })
         this.add
-            .zone(W / 2, cy, W - 2 * MARGIN, HEADER_H)
+            .zone(CX, cy, CW, HEADER_H)
             .setInteractive({ useHandCursor: true })
             .on("pointerdown", onTapName)
     }
@@ -121,7 +109,7 @@ export class Profile extends Scene {
     // A card per playable mode: its icon and name, then six stats in two columns.
     private addStats(): GameObjects.Container {
         const container = this.add.container(0, 0)
-        const cardH = 350
+        const cardH = 284
         const highScores = getSave(this).highScores
         PLAYABLE_MODES.forEach((mode, i) => {
             const stats = MODE_STATS[mode]
@@ -157,15 +145,15 @@ export class Profile extends Scene {
                 ]
             ]
             const parts: GameObjects.GameObject[] = [
-                new Slice(this, "ui-card-parchment", W / 2, top + cardH / 2, W - 2 * MARGIN, cardH),
-                addIcon(this, MODE_ICONS[mode], MARGIN + 56, top + 46, 62),
-                this.add.text(MARGIN + 100, top + 46, modeName(mode), ink(34)).setOrigin(0, 0.5),
-                this.add.rectangle(W / 2, top + 88, W - 2 * MARGIN - 40, 3, 0x8b5a2b).setAlpha(0.25)
+                new Slice(this, "ui-card-parchment", CX, top + cardH / 2, CW, cardH),
+                addIcon(this, MODE_ICONS[mode], LEFT + 50, top + 40, 56),
+                this.add.text(LEFT + 90, top + 40, modeName(mode), ink(30)).setOrigin(0, 0.5),
+                this.add.rectangle(CX, top + 76, CW - 40, 3, 0x8b5a2b).setAlpha(0.25)
             ]
-            const colW = (W - 2 * MARGIN - 40) / 2
+            const colW = (CW - 40) / 2
             cells.forEach(([icon, label, value], j) => {
-                const x = MARGIN + 20 + (j % 2) * colW
-                const y = top + 136 + Math.floor(j / 2) * 78
+                const x = LEFT + 20 + (j % 2) * colW
+                const y = top + 116 + Math.floor(j / 2) * 64
                 parts.push(
                     addIcon(this, icon, x + 26, y, 48),
                     this.add.text(x + 60, y - 14, label, body(16)).setOrigin(0, 0.5),
@@ -176,7 +164,7 @@ export class Profile extends Scene {
         })
         container.add(
             this.add
-                .text(W / 2, CONTENT_TOP + 2 * (cardH + 16) + 6, LEADERBOARD_NOTE, body(17))
+                .text(CX, CONTENT_TOP + 2 * (cardH + 16) + 6, LEADERBOARD_NOTE, body(17))
                 .setOrigin(0.5, 0)
         )
         return container
@@ -193,7 +181,7 @@ export class Profile extends Scene {
             (f, i) =>
                 new Button(
                     this,
-                    W / 2 + (i - 1) * (filterW + 12),
+                    CX + (i - 1) * (filterW + 12),
                     filterY,
                     filterW,
                     50,
@@ -219,19 +207,19 @@ export class Profile extends Scene {
         filterRuns(RUN_HISTORY, this.filter).forEach((run, i) => {
             const cy = top + rowH / 2 + i * (rowH + 8)
             rows.add([
-                new Slice(this, "ui-card-parchment", W / 2, cy, W - 2 * MARGIN, rowH),
-                addIcon(this, MODE_ICONS[run.mode], MARGIN + 44, cy, 54),
-                addIcon(this, "stat-icon-score", MARGIN + 100, cy - 14, 28),
+                new Slice(this, "ui-card-parchment", CX, cy, CW, rowH),
+                addIcon(this, MODE_ICONS[run.mode], LEFT + 44, cy, 54),
+                addIcon(this, "stat-icon-score", LEFT + 100, cy - 14, 28),
                 this.add
-                    .text(MARGIN + 122, cy - 14, formatCount(run.score), ink(24))
+                    .text(LEFT + 122, cy - 14, formatCount(run.score), ink(24))
                     .setOrigin(0, 0.5),
-                this.add.text(MARGIN + 88, cy + 17, runDetailText(run), body(17)).setOrigin(0, 0.5),
-                this.add.text(W - MARGIN - 22, cy + 17, run.when, body(16)).setOrigin(1, 0.5)
+                this.add.text(LEFT + 88, cy + 17, runDetailText(run), body(17)).setOrigin(0, 0.5),
+                this.add.text(RIGHT - 22, cy + 17, run.when, body(16)).setOrigin(1, 0.5)
             ])
             if (run.newBest) {
                 rows.add([
-                    new Slice(this, "ui-button-yellow", W - MARGIN - 82, cy - 15, 132, 34),
-                    this.add.text(W - MARGIN - 82, cy - 15, "New best", ink(16)).setOrigin(0.5)
+                    new Slice(this, "ui-button-yellow", RIGHT - 82, cy - 15, 132, 34),
+                    this.add.text(RIGHT - 82, cy - 15, "New best", ink(16)).setOrigin(0.5)
                 ])
             }
         })
@@ -247,15 +235,15 @@ export class Profile extends Scene {
             const top = CONTENT_TOP + i * (cardH + 12)
             const total = group.seen.length + group.unseen.length
             const parts: GameObjects.GameObject[] = [
-                new Slice(this, "ui-card-parchment", W / 2, top + cardH / 2, W - 2 * MARGIN, cardH),
-                this.add.text(MARGIN + 24, top + 34, group.title, ink(26)).setOrigin(0, 0.5),
+                new Slice(this, "ui-card-parchment", CX, top + cardH / 2, CW, cardH),
+                this.add.text(LEFT + 24, top + 34, group.title, ink(26)).setOrigin(0, 0.5),
                 this.add
-                    .text(W - MARGIN - 24, top + 34, `${group.seen.length} / ${total}`, ink(22))
+                    .text(RIGHT - 24, top + 34, `${group.seen.length} / ${total}`, ink(22))
                     .setOrigin(1, 0.5)
             ]
-            const step = (W - 2 * MARGIN - 48) / Math.max(total, 7)
+            const step = (CW - 48) / Math.max(total, 7)
             ;[...group.seen, ...group.unseen].forEach((key, j) => {
-                const image = addIcon(this, key, MARGIN + 24 + step * j + step / 2, top + 110, icon)
+                const image = addIcon(this, key, LEFT + 24 + step * j + step / 2, top + 110, icon)
                 if (j >= group.seen.length) {
                     image.setTint(0x4b260e).setTintMode(TintModes.FILL).setAlpha(0.35)
                 }

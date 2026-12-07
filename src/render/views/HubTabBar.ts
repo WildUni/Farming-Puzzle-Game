@@ -1,10 +1,12 @@
-// The hub pages' shared pieces: the wooden top bar (the player's name, the meta currency and the
-// settings gear), the wooden bottom tab bar (Hub, Inventory, Store, Profile) and a short toast
-// message. See specs/ui.md.
+// The frame every hub page shares (the hub reference layout, Dec 2026): the farm background
+// with the Plot Rush logo at the top, the player's name in the top-left corner, the meta
+// currency and the settings gear in the top-right, one framed parchment board, and the wooden
+// nav bar of four tiles (Hub, Inventory, Store, Profile). Only what's inside the board changes
+// from page to page. Also a short toast message. See specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
 import { HUB_TABS } from "../format"
-import { Slice, addIcon } from "../art"
-import { ART, ink, light } from "../theme"
+import { Slice, addCover, addIcon } from "../art"
+import { ink } from "../theme"
 import { PLAYER, formatCount } from "../placeholders"
 import { getSave } from "../saves"
 import { SettingsView } from "./SettingsView"
@@ -12,12 +14,43 @@ import { SettingsView } from "./SettingsView"
 type HubTab = "hub" | "inventory" | "store" | "profile"
 
 const W = 720
+const CORNER_Y = 46 // the name pill, currency pill and gear
+const LOGO_Y = 138
+const BOARD_LEFT = 12
+const BOARD_TOP = 214
+const BOARD_BOTTOM = 1128
+const FRAME_SCALE = 0.32 // the board frame's corners: 80 file px -> ~26 px
+const FRAME = 26 // how thick the frame draws
+const PADDING = 14
 const NAV_TOP = 1138
 const NAV_Y = 1210
-const TAB_W = 156
-const TAB_H = 118
+const TILE_W = 150
+const TILE_H = 108
+
+// The part of the board the page fills in: inside the frame and its padding.
+const CONTENT = {
+    left: BOARD_LEFT + FRAME + PADDING,
+    right: W - BOARD_LEFT - FRAME - PADDING,
+    top: BOARD_TOP + FRAME + PADDING,
+    bottom: BOARD_BOTTOM - FRAME - PADDING,
+    get width(): number {
+        return this.right - this.left
+    },
+    get cx(): number {
+        return (this.left + this.right) / 2
+    }
+}
+
+// Palette from the Art Specs (sampled from the hub reference).
+const NAV = {
+    current: 0xf9d028,
+    currentEdge: 0xd9a514,
+    other: 0xfbdeb3,
+    otherEdge: 0xe0b77f,
+    outline: 0x7a431f
+}
+
 const TAB_KEYS: HubTab[] = ["hub", "inventory", "store", "profile"]
-const TOP_BAR_H = 92
 
 // The scene each tab opens.
 const TAB_SCENES: Record<HubTab, string> = {
@@ -27,56 +60,98 @@ const TAB_SCENES: Record<HubTab, string> = {
     profile: "Profile"
 }
 
-// Draws the tab bar with `selected` highlighted. Tapping another tab opens its page, handing
-// it `data()` (so the hub's selected mode survives a round trip).
-function addHubTabBar(scene: Scene, selected: HubTab, data: () => object = () => ({})): void {
-    new Slice(scene, "ui-frame-wood", W / 2, (NAV_TOP + 1280) / 2 + 6, W + 24, 1280 - NAV_TOP + 12)
-    const gap = (W - 2 * 18 - 4 * TAB_W) / 3
+// Draws the whole frame for `selected`'s page and returns the Settings pop-up (so a page can
+// tell whether it is open). Tapping another tile opens its page, handing it `data()` (so the
+// hub's selected mode survives a round trip); resetting the save reopens this page.
+function addPageFrame(
+    scene: Scene,
+    selected: HubTab,
+    data: () => object = () => ({})
+): { settings: SettingsView } {
+    addCover(scene, "bg-farm-portrait")
+    addLogo(scene)
+    new Slice(
+        scene,
+        "ui-frame",
+        W / 2,
+        (BOARD_TOP + BOARD_BOTTOM) / 2,
+        W - 2 * BOARD_LEFT,
+        BOARD_BOTTOM - BOARD_TOP,
+        FRAME_SCALE
+    )
+    addNavBar(scene, selected, data)
+    return { settings: addCorners(scene, data) }
+}
+
+// The Plot Rush logo over the farm, bobbing gently.
+function addLogo(scene: Scene): void {
+    const emblem = scene.add.image(W / 2, LOGO_Y, "logo-emblem").setScale(0.4)
+    const title = scene.add.image(W / 2, LOGO_Y, "logo-title").setScale(0.4)
+    scene.tweens.add({
+        targets: [emblem, title],
+        y: LOGO_Y + 4,
+        duration: 1400,
+        yoyo: true,
+        repeat: -1,
+        ease: "Sine.easeInOut"
+    })
+}
+
+// The wooden bar along the bottom with a tile per page: yellow for this page, cream for the
+// others, each with its icon above its label.
+function addNavBar(scene: Scene, selected: HubTab, data: () => object): void {
+    new Slice(
+        scene,
+        "ui-bottombar-frame",
+        W / 2,
+        (NAV_TOP + 1280) / 2 + 8,
+        W + 20,
+        1280 - NAV_TOP + 16
+    )
+    const gap = (W - 4 * TILE_W) / 5
     TAB_KEYS.forEach((key, i) => {
-        const x = 18 + TAB_W / 2 + i * (TAB_W + gap)
+        const x = gap + TILE_W / 2 + i * (TILE_W + gap)
         const on = key === selected
-        const tab = new Slice(scene, "ui-card-parchment", x, NAV_Y, TAB_W, TAB_H)
-        if (on) tab.setTint(ART.yellow)
-        addIcon(scene, `ui-tab-${key}`, x, NAV_Y - 16, on ? 74 : 64)
-        scene.add
-            .text(x, NAV_Y + 38, HUB_TABS[i], ink(21, { color: on ? ART.ink : ART.softInk }))
-            .setOrigin(0.5)
+        const g = scene.add.graphics()
+        const left = x - TILE_W / 2
+        const top = NAV_Y - TILE_H / 2
+        g.fillStyle(on ? NAV.currentEdge : NAV.otherEdge, 1)
+        g.fillRoundedRect(left, top, TILE_W, TILE_H, 16)
+        g.fillStyle(on ? NAV.current : NAV.other, 1)
+        g.fillRoundedRect(left, top, TILE_W, TILE_H - 6, 16)
+        g.lineStyle(4, NAV.outline, 1)
+        g.strokeRoundedRect(left, top, TILE_W, TILE_H, 16)
+        addIcon(scene, `ui-tab-${key}`, x, NAV_Y - 14, on ? 66 : 58)
+        scene.add.text(x, NAV_Y + 34, HUB_TABS[i], ink(20)).setOrigin(0.5)
         if (on) return
         scene.add
-            .zone(x, NAV_Y, TAB_W, TAB_H)
+            .zone(x, NAV_Y, TILE_W, TILE_H)
             .setInteractive({ useHandCursor: true })
             .on("pointerdown", () => scene.scene.start(TAB_SCENES[key], data()))
     })
 }
 
-// The wooden plank across the top of a hub page: the player's avatar and name on the left (it
-// opens the Profile page), the meta currency and the gear on the right. The gear opens the
-// Settings pop-up; resetting the save there reopens the page so it shows the cleared save.
-// `data()` is handed to the Profile page and the reopened page, like the tab bar does.
-function addTopBar(
-    scene: Scene,
-    data: () => object = () => ({})
-): { y: number; settings: SettingsView } {
-    const y = TOP_BAR_H / 2 - 2
-    new Slice(scene, "ui-frame-wood", W / 2, TOP_BAR_H / 2 - 6, W + 24, TOP_BAR_H + 12)
-
-    new Slice(scene, "ui-pill-parchment", 178, y, 320, 60)
+// The player's avatar and name in the top-left corner (opens the Profile page), the meta
+// currency and the gear in the top-right. The gear opens the Settings pop-up.
+function addCorners(scene: Scene, data: () => object): SettingsView {
+    const y = CORNER_Y
+    new Slice(scene, "ui-pill-parchment", 158, y, 280, 60)
     addIcon(scene, PLAYER.avatar, 50, y, 50)
     addIcon(scene, "ui-avatar-frame", 50, y, 58)
     scene.add.text(88, y, PLAYER.name, ink(26)).setOrigin(0, 0.5)
     if (scene.scene.key !== "Profile") {
         scene.add
-            .zone(178, y, 320, 60)
+            .zone(158, y, 280, 60)
             .setInteractive({ useHandCursor: true })
             .on("pointerdown", () => scene.scene.start("Profile", data()))
     }
 
-    new Slice(scene, "ui-button-yellow", 522, y, 180, 56)
-    addIcon(scene, "ui-icon-meta", 458, y, 40)
-    scene.add.text(538, y, formatCount(getSave(scene).meta), ink(26)).setOrigin(0.5)
+    new Slice(scene, "ui-button-yellow", 532, y, 170, 56)
+    addIcon(scene, "ui-icon-meta", 472, y, 40)
+    scene.add.text(546, y, formatCount(getSave(scene).meta), ink(26)).setOrigin(0.5)
 
     const settings = new SettingsView(scene, () => scene.scene.restart(data()))
-    const gear = addIcon(scene, "ui-icon-settings", 670, y, 60)
+    const gear = addIcon(scene, "ui-icon-settings", 672, y, 60)
     const scale = gear.scale
     gear.setInteractive({ useHandCursor: true })
         .on("pointerdown", () => {
@@ -85,13 +160,18 @@ function addTopBar(
         })
         .on("pointerup", () => gear.setScale(scale))
         .on("pointerout", () => gear.setScale(scale))
-    return { y, settings }
+    return settings
 }
 
-// A message that shows above the tab bar and fades out. Returns the function that shows it.
+// A message that shows just above the board's bottom edge and fades out. Returns the function
+// that shows it.
 function addToast(scene: Scene): (text: string) => void {
     const toast: GameObjects.Text = scene.add
-        .text(W / 2, NAV_TOP - 46, "", light(28, "#4a2a10"))
+        .text(W / 2, CONTENT.bottom - 10, "", {
+            ...ink(26),
+            backgroundColor: "#fff2d4",
+            padding: { x: 14, y: 6 }
+        })
         .setOrigin(0.5)
         .setAlpha(0)
         .setDepth(10)
@@ -102,5 +182,5 @@ function addToast(scene: Scene): (text: string) => void {
     }
 }
 
-export { addHubTabBar, addTopBar, addToast, NAV_TOP, TOP_BAR_H }
+export { addPageFrame, addToast, CONTENT, NAV_TOP }
 export type { HubTab }

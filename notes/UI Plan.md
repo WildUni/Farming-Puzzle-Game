@@ -13,8 +13,10 @@ A finished run always returns to the hub and writes itself to Profile's run hist
 ### Shared parts on every out-of-run page
 
 - Portrait layout at 720 × 1280, the same canvas as the game, scaled to fit the window
-- Top bar: player name on the left, meta currency balance on the right (paid coins added later), settings gear
-- Bottom tab bar with four tabs: Hub, Inventory, Store, Profile; the current tab is highlighted, and the bar hides during a run
+- One standard frame on every page (after the hub reference, Dec 2026): a background image with the farm and the Plot Rush banner sign, one framed parchment board, and the bottom tab bar. Switching pages only swaps what is inside the board. No board titles for now
+- Top corners: player name on the top-left, meta currency balance (paid coins added later) and the settings gear on the top-right, over the banner
+- Bottom tab bar with four tabs: Hub, Inventory, Store, Profile; the current tab is a yellow tile, the others cream tiles, and the bar hides during a run
+- Tabs inside the board (Inventory's Crops | Power-ups, Profile's sections) are a segmented control; the selected one is blue
 - Tier colors reused from the upgrade cards, so a rare skin and a rare upgrade share a color
 - One back gesture or button on every sheet and detail view, returning to the page it opened from
 
@@ -45,7 +47,7 @@ The hub is home base: one big Play action, a card per mode, and the bottom tabs 
 
 Layout, top to bottom:
 
-1. Top bar (shared): player name, meta currency, settings gear
+1. Top corners (shared): player name, meta currency, settings gear
 2. Farm banner: a small scene of the player's farm using their equipped crop skins, so skins show up outside a run. A trophy button in its top-left corner opens the leaderboard pop-up
 3. Mode cards, stacked vertically: Daily Challenge, Survival, Timed, Puzzle
 4. Pre-run sheet, which slides up when a mode card is tapped
@@ -94,38 +96,38 @@ A pop-up over the dimmed hub with a close button and three tabs in this order: *
 
 ## 3. Inventory
 
-Inventory shows what the player owns between runs, in three tabs: Crops, Skins and Power-ups. It is a page to browse and equip, not to buy: buying lives in the store, and each tab links there when something is missing.
+Inventory shows what the player owns between runs, in two tabs: **Crops** and **Power-ups** (skins live in each crop's row, so there is no Skins tab). It is a page to browse and equip, not to buy: buying lives in the store, and each tab links there when something is missing.
 
 ### Crops tab
 
-A grid of crop cards, unlocked first, then locked ones as silhouettes.
+One full-width row per crop, unlocked first, then locked ones.
 
-| Card part | Unlocked crop | Locked crop |
+| Row part | Unlocked crop | Locked crop |
 | --- | --- | --- |
-| Picture | Crop sprite in its equipped skin | Dark silhouette |
+| Picture (left, on a cream square) | Crop in its equipped skin | Dark silhouette |
 | Name | Shown | Shown |
-| Stats | Growth time (s), yield, order value, fertilizer rate | Hidden |
-| Tradeoff line | One line, such as "Slow, but fills big orders" | Shown, so players know what they are working toward |
-| Action | Open details | "Unlock for X points" button |
+| Level | Level and an XP bar under the name | Hidden |
+| Skins | A row of skin slots: the default skin always first, then the others | Hidden |
+| Action | Tap the picture for the crop pop-up | "Unlock for X points" button |
 
-Tapping an unlocked crop opens a detail sheet: the stats above, which skins it has, and how often it has been planted and harvested across all runs.
+Growth time and yield are not on the row; they are in the crop pop-up.
 
-### Skins tab
+**Skin slots.** The equipped skin has a yellow border; an owned skin is a plain slot; a skin not owned is greyed out with a padlock. Tapping an owned skin asks first ("Equip Ruby carrot?") so a skin is never equipped by accident. Tapping a locked one says where to get it (store price or "From mystery boxes"). When a crop has more skins than fit, the slot row scrolls sideways (or expands to show them all).
 
-Skins are grouped by crop, one row per crop, scrolling sideways. Each skin card shows the skin on all three growth stages (seed, growing, ready) and one of three states: Equipped (check mark), Owned (Equip button) or Not owned (lock and where to get it: store price or "From mystery boxes"). Skins are cosmetic only, so the card shows no stats.
+**Crop pop-up** (tap the crop's picture): the crop's growth time, yield, order value and fertilizer rate, side by side for a Classic run (with this crop's level bonus) and a Standard run (base values, no bonus); its level, XP bar and the Level up button; its tradeoff line; and how often it has been planted and harvested across all runs.
 
 ### Power-ups tab
 
 Power-ups can be pre-loaded before a run from the pre-run sheet, so this tab ships with that selector.
 
-- List, split into Lasting and Instant
-- Each row: icon, name, one-line effect, count owned
-- Tag on any power-up bought with paid coins, since bringing power-ups puts the run on the Boosted leaderboard
+- Cards, 3 per row, in two groups under small headings: **Lasting** and **Instant**
+- Only power-ups the player owns are shown. Each card: icon, name and count owned (×3)
+- Tapping a card opens a pop-up with the details: what it does, how long it lasts (lasting ones), and how many are owned
 
 ### Empty and edge states
 
-- No skins owned yet: show the default skin as Equipped and a "Get more in the store" link
-- No power-ups owned: one line explaining that power-ups drop from harvests during a run
+- A crop with only its default skin: the default slot shows equipped, and the rest of the row is a "Get more in the store" link
+- No power-ups owned: a short line saying the player has none yet and how to get them (they drop from harvests during a run, or from the store)
 
 ## 4. Profile
 
@@ -247,3 +249,5 @@ If Day 13 runs short, the hub alone is enough at launch: the run summary screen 
 - [ ] The wireframe shows the Daily Challenge as playable: is it in the 14-day build, or after launch with the server?
 - [ ] Does the Almanac include upgrades, or only power-ups and events?
 - [ ] How many past runs to keep in history (50 is a placeholder)?
+- [ ] Can power-ups be upgraded? If so, the power-up pop-up gets a level and an upgrade button, like the crop pop-up
+- [ ] The Store still tags power-ups bought with paid coins (Boosted reminder) while Inventory no longer does: keep the Store tag?

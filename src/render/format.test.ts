@@ -43,6 +43,8 @@ import {
     cropName,
     cropStatsText,
     INVENTORY_SECTIONS,
+    cropRunStats,
+    equipSkinText,
     orderTimeFraction,
     isOrderUrgent,
     parseSeed,
@@ -485,8 +487,32 @@ describe("Inventory text", () => {
         ])
     })
 
-    it("has three tabs: Crops, Skins and Power-ups", () => {
-        expect(INVENTORY_SECTIONS).toEqual(["Crops", "Skins", "Power-ups"])
+    it("has two tabs: Crops and Power-ups", () => {
+        expect(INVENTORY_SECTIONS).toEqual(["Crops", "Power-ups"])
+    })
+
+    it("cropRunStats shows base values for Standard and the level bonus for Classic", () => {
+        const carrot = crops.carrot
+        const base = cropRunStats(carrot, 1)
+        for (const stat of base) expect(stat.classic).toBe(stat.standard)
+        const level = CROP_LEVELS.maxLevel
+        const { growthPct, extraCrops } = levelBonus(level)
+        const top = cropRunStats(carrot, level)
+        expect(top.map((s) => s.label)).toEqual(["Grows in", "Yield", "Value each", "Fertilizer"])
+        expect(top[0].standard).toBe(formatClock(carrot.growTicks))
+        expect(top[0].classic).toBe(
+            formatClock(Math.max(1, Math.round((carrot.growTicks * growthPct) / 100)))
+        )
+        expect(top[1]).toEqual({
+            label: "Yield",
+            classic: String(carrot.yield + extraCrops),
+            standard: String(carrot.yield)
+        })
+        expect(top[2].classic).toBe(top[2].standard)
+    })
+
+    it("equipSkinText asks before equipping", () => {
+        expect(equipSkinText("Ruby", crops.carrot)).toBe("Equip Ruby carrot?")
     })
 })
 
