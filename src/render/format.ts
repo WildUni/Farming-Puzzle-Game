@@ -559,6 +559,7 @@ export { modeDescription, LOCKED_HUB_ROWS, HUB_TABS, COMING_SOON_TEXT, SEED_PLAC
 export { TICKER_IDLE_TEXT, modeRulesText, NO_CROPS_TEXT, LEADERBOARD_SOON_TEXT }
 export { CROPS_TO_BRING, CROPS_FULL_TEXT, cropsNeeded, defaultCropPicks, toggleCropPick }
 export { cropPickText, powerUpsLeft, powerUpOwnedText, skinRow }
+export { GROWTH_RING_FRAMES, growthRingFrame }
 export { RESET_SAVE_TEXT, RESET_CONFIRM_TEXT, RESET_DONE_TEXT, TAP_TO_START_TEXT, LOAD_FAILED_TEXT }
 
 type HowToPanel = { title: string; body: string }
@@ -928,4 +929,13 @@ function skinRow(count: number, fit: number): { shown: number; more: number } {
     if (count <= fit) return { shown: count, more: 0 }
     const shown = Math.max(0, fit - 1)
     return { shown, more: count - shown }
+}
+
+// Frames of the growth ring on a growing plot (fx-progress-ring-1 … 8), each 1/8 fuller.
+const GROWTH_RING_FRAMES = 8
+
+// The growth ring frame for growth `p` (0 … 1): the eighths begun, from 1 at the start to 8 once
+// past seven eighths.
+function growthRingFrame(p: number): number {
+    return Math.min(GROWTH_RING_FRAMES, Math.max(1, Math.ceil(p * GROWTH_RING_FRAMES)))
 }

@@ -97,7 +97,7 @@ export class Game extends Scene {
     }
 
     create() {
-        addCover(this, "bg-board")
+        addCover(this, "bg-run-farm")
 
         // Only the crops brought on the pre-run sheet: the crop bar shows them and orders ask
         // for them alone.

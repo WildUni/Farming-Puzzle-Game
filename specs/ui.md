@@ -4,7 +4,7 @@ What the player sees for each mode, after the UI plan (`notes/UI Plan.md`). Phas
 
 ## Art
 
-Every screen except the loading screen is drawn from the Plot Rush art pack (`src/assets/PlotRush/Plot-Rush-Shared-UI`, `-Loading-and-Hub`, `-Section-3` … `-Section-6`, and `crops/<crop>/` for every crop sprite: each crop's icon and crop-bar picture, growth stages and skins; the round menu portraits there are unused), laid out after the Figma wireframes and the asset list. `render/art.ts` loads the whole pack in Preloader (texture key = file name without `.png`) and holds the helpers. The cartoon redraw in `src/assets/PlotRush-CartoonArt/` (same file names and sizes) replaces any pack file of the same name; what it doesn't redraw (shared UI, the loading screen, garlic, the plot bed) keeps the pack's art.
+Every screen except the loading screen is drawn from the Plot Rush art pack (`src/assets/PlotRush/Plot-Rush-Shared-UI`, `-Loading-and-Hub`, `-Section-3` … `-Section-6`, and `crops/<crop>/` for every crop sprite: each crop's icon and crop-bar picture, growth stages and skins; the round menu portraits there are unused), laid out after the Figma wireframes and the asset list. `render/art.ts` loads the whole pack in Preloader (texture key = file name without `.png`) and holds the helpers. The cartoon redraw in `src/assets/PlotRush-CartoonArt/` (same file names and sizes) replaces any pack file of the same name; what it doesn't redraw (shared UI, the loading screen, garlic) keeps the pack's art. The play screen's background (`bg-run-farm`) and plot tiles (`plot-tile-left`, `-middle`, `-right`) exist only in the cartoon art.
 
 - `Slice`: a frame cut in nine so it stretches with sharp corners (wood frames, parchment cards, tickets, tiles, bars). Unlike Phaser's NineSlice it can be tinted, which tier ribbons, bars and disabled buttons need. Pill-shaped pieces (buttons, bars, ribbons) scale to their height so their caps stay round.
 - `Bar`: the cream bar track with a fill tinted green, red or blue.
@@ -173,12 +173,12 @@ Four panels, one at a time, from `HOW_TO_PANELS` (`{ title, body }[]`, in `forma
 
 ## Play screen layout
 
-UI plan, section 6 (`views/layout.ts` holds the positions), top to bottom, over the grass (`bg-board`):
+UI plan, section 6 (`views/layout.ts` holds the positions), top to bottom, over the farm background (`bg-run-farm` in the cartoon art's Section 4: sky, a barn and hills, a wooden fence across, then grass with a ploughed soil patch painted on it, a trapezoid narrower at the back; drawn to cover the screen, it matches 720 × 1280):
 
 - **Header**, one wooden row (`StatsView`): lives as hearts (Survival) or the time left (Timed), orders completed, the Score pill, the Coins pill, and the pause button.
 - **News ticker** (`NewsTicker`) under the header.
 - **Order tickets** (`OrdersView`) in a row.
-- The **plot grid** (`PlotsView`): up to 15 plots (`MAX_PLOTS`), 3 a row (`PLOT_COLUMNS`), centred, with the **power-up tab** on the left edge. Only unlocked plots are drawn (see `plotCountFor` in [main.md](main.md)), so a run starts with its first 2 rows and the grid grows a row at a time as Extra plot is bought; the beds are as big as the rows allow, and shrink as rows are added. A last row that isn't full is centred. The grid starts below the order tickets, lower while a rush wave stacks them in two rows.
+- The **plot grid** (`PlotsView`): all 15 plots (`MAX_PLOTS`), 3 a row (`PLOT_COLUMNS`), on the background's soil patch, with the **power-up tab** on the left edge. All 15 are drawn from the start: plots the farm hasn't unlocked (see `plotCountFor` in [main.md](main.md)) are greyed tiles with a lock (`ui-icon-lock`) and ignore taps, so a run starts with its back 2 rows open and the rows in front unlock one at a time as Extra plot is bought. The patch is in perspective, so the plots are too: `FIELD` in `layout.ts` holds the patch's edges, straight lines fitted to its wavy edge at a back line (y 520: x 131–579) and a front line (y 1050: x 47–661), and `fieldEdges(y)` gives its width at any height. `fieldRows(5)` stacks the 5 rows from `plotsTop` 522 to `plotsBottom` 1002 (above the effects line), each as tall as the same share of the patch's width at its centre, so rows grow toward the front (about 85 px at the back to 107 px at the front). A row is as wide as the patch at its centre, less 5% each side, split into 3 columns; each tile is 88% of its column wide and 86% of its row tall, so back tiles are smaller and flatter. The rows move down only if the order tickets reach past the first row, as while a rush wave stacks them in two rows.
 - The **effects line** and the **crop bar**.
 - The **bottom bar** (wooden): the **Storage** pill (count and limit), the **Drawer** button and the **Shop** button. The drawer opens over the crop bar.
 
@@ -311,7 +311,7 @@ A newsprint strip (`ui-news-banner`) right under the header, always shown, that 
 
 ### Plot overlays
 
-Each plot is a raised garden bed (`Honey-orange raised garden plot` from Section 4, cut to its drawn part as the `bed` frame by `plotBed` in `art.ts`) with its crop drawn at its stage: the seed mound for the first quarter of growth, then `crop-*-stage2`, `stage3` from 60%, and `stage4` with a sparkle ring (`fx-ready-glow`) once ready. A growing crop has a growth bar under its bed. Drawn by `PlotsView` from the state:
+Each plot is a raised soil tile on the patch (cartoon art, Section 4, cropped to its drawn part; `PLOT_TILES` and `plotTile` in `art.ts`). There are three, drawn for the patch's perspective: `plot-tile-left` for the left column (leaning in to the right), `plot-tile-middle`, and `plot-tile-right`. Each is stretched to its row's tile size. `PLOT_TILES.top` is the share of a tile's height that is its flat top (88%; the rest is its front lip): frost and drought cover that, and crops stand on its middle. A plot's tap area runs from the tile's foot up a row's height, so tapping its crop counts but not the row behind. Each shows its crop drawn at its stage, scaled to the tile (95% of the art at a 210 px tile): the seed mound for the first quarter of growth, then `crop-*-stage2`, `stage3` from 60%, and `stage4` with a sparkle ring (`fx-ready-glow`) once ready. A growing crop has a growth ring at its tile's bottom-right: `fx-progress-ring-1` … `8` (32 px), filling clockwise in white, one eighth per frame (`growthRingFrame`: the eighths begun, 1 at the start, 8 once past seven eighths). It replaced the growth bar. Drawn by `PlotsView` from the state:
 
 | When                                       | Overlay                                                                                                        |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -328,7 +328,7 @@ While `raccoonAt` finds a raccoon, a red button with the raccoon on it covers th
 
 ### Fog
 
-While `isFogged(state)` (a `fog` effect is working): growing plots show `?` instead of their growth bar, and order tickets show `?:??` instead of the time left (`orderFooterText`) and hide their countdown bar. Crop names, amounts and values stay visible.
+While `isFogged(state)` (a `fog` effect is working): growing plots show `?` instead of their growth ring, and order tickets show `?:??` instead of the time left (`orderFooterText`) and hide their countdown bar. Crop names, amounts and values stay visible.
 
 ## Order tickets (OrdersView)
 
@@ -456,6 +456,7 @@ Three sections, top to bottom:
 - `modeName` and `modeRulesText` for Standard runs, `runKindNote`, `powerUpSlotsNote`.
 - Pre-run picks: `CROPS_TO_BRING` is 3 and `cropsNeeded` caps it at the crop count; `defaultCropPicks` keeps a full set of last picks in table order, else the first 3; `toggleCropPick` unpicks, picks while there is room and gives `null` when full, without changing its input; `cropPickText` counts and says ready; `powerUpsLeft` takes off the copies in the other slots (not the slot's own); `powerUpOwnedText`.
 - `skinRow` shows every skin that fits, else one fewer and a `+N` for the rest.
+- `growthRingFrame` counts the eighths begun: 1 at 0 and at exactly 1/8, 2 just past it, 8 from just past 7/8 and at 1 or more.
 - Crop level text: `cropLevelText`, `cropXpText`, `levelBonusText`, `levelUpText`, `xpGainText`.
 - `HOW_TO_PANELS` has the four panels in order, each with a title and body; `howToPageText` counts from 1.
 - `cropStatsText` lists grow time, yield, order value and the fertilizer rate; `INVENTORY_SECTIONS` is Crops, Power-ups; `LOCKED_HUB_ROWS` is Daily Challenge then Puzzle.

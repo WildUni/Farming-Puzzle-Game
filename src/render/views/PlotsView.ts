@@ -1,10 +1,13 @@
-// The plot grid in the middle of the play screen: up to 15 plots, PLOT_COLUMNS (3) a row,
-// centred (UI plan, section 6). Only unlocked plots are drawn, so a new run shows its first rows
-// and the grid grows (and its beds shrink to fit) as plots unlock. Each plot is a garden bed with
-// its crop drawn at its growth stage (seed mound, sprout, growing, ready), a sparkle ring around
-// a ready crop and a growth bar under a growing one. Reports clicks by plot index.
-// Event and upgrade markers come from plotOverlays: frost and drought cover the bed (under its
-// crop), crows,
+// The plots on the background's soil patch: all 15 (MAX_PLOTS), PLOT_COLUMNS (3) a row (UI plan,
+// section 6), drawn from the start. Plots the farm hasn't unlocked yet are greyed tiles with a
+// lock, and ignore taps; they fill from the back row forward as Extra plot is bought. Each plot is a raised soil tile (plot-tile-left, -middle or -right, by where it sits in
+// its row) with its crop drawn at its growth stage (seed mound, sprout, growing, ready), a
+// sparkle ring around a ready crop and a growth ring (fx-progress-ring-1 … 8) at the
+// bottom-right of a growing one's tile. The patch is drawn in perspective, so each row takes its
+// width and height from the patch at its depth (fieldEdges, fieldRows): back rows are smaller
+// and flatter, front rows bigger. Reports clicks by plot index.
+// Event and upgrade markers come from plotOverlays: frost and drought cover the tile's top
+// (under its crop), crows,
 // worms and birds sit on it as critters, and the rest show as small badges along its top. The
 // plot a plot event will hit gets a red outline and the event's icon. While a power-up,
 // fertilizer or Miracle grow is being aimed, the valid plots get a yellow outline and the rest
@@ -12,18 +15,22 @@
 import { GameObjects, Scene } from "phaser"
 import type { GameState, Plot } from "../../sim/types"
 import { progress } from "../../sim/plot"
-import { PLOT_COLUMNS } from "../../sim/game_constants"
-import { isFogged, plotOverlays } from "../format"
+import { MAX_PLOTS, PLOT_COLUMNS } from "../../sim/game_constants"
+import { growthRingFrame, isFogged, plotOverlays } from "../format"
 import type { PlotOverlay } from "../format"
 import { ART, light } from "../theme"
-import { PLOT_BED, Slice, cropStage, eventIcon, fitIcon, plotBed } from "../art"
-import { PLAY } from "./layout"
+import { PLOT_TILES, cropStage, eventIcon, fitIcon, plotTile } from "../art"
+import { fieldEdges, fieldRows } from "./layout"
 
-const COL_GAP = 18
-const MAX_CELL_W = 172
-const ROW_ROOM = 40 // under each bed: its growth bar, and room for the next row's crops
-const SOIL_ASPECT = PLOT_BED.height / PLOT_BED.width // the raised garden bed
-const BAR_H = 14
+const MAX_ROWS = MAX_PLOTS / PLOT_COLUMNS // 5
+const LOCK = 34 // the lock on a locked plot
+const FULL_FARM = fieldRows(MAX_ROWS)
+const TILE_W = 0.88 // a tile's width, as a share of its column on the patch
+const TILE_H = 0.86 // a tile's height, as a share of its row
+const EDGE_ROOM = 0.05 // the patch's width left clear at each side, as a share
+const CROP_BASE = 210 // a tile this wide draws its crop at 95% of the crop art's size
+const TOP_Y = PLOT_TILES.top / 2 - 0.5 // the tile's flat top's centre, from the tile's centre
+const RING = 32 // the growth ring's size
 const BADGE = 30
 const CRITTER_MS = 320 // a critter's two frames swap this often
 
@@ -44,6 +51,8 @@ const CRITTERS: Partial<Record<PlotOverlay, string>> = {
 }
 
 type Square = {
+    w: number // the tile's size: rows nearer the front are bigger
+    h: number
     root: GameObjects.Container
     soil: GameObjects.Image
     glow: GameObjects.Image
@@ -53,8 +62,7 @@ type Square = {
     critterKey: string | null
     badges: GameObjects.Image[]
     outline: GameObjects.Graphics
-    track: Slice
-    bar: Slice
+    ring: GameObjects.Image
     fog: GameObjects.Text
     zone: GameObjects.Zone
 }
@@ -69,8 +77,8 @@ function stageOf(plot: Plot, now: number): 1 | 2 | 3 | 4 {
 export class PlotsView {
     private scene: Scene
     private onClick: (plot: number) => void
-    private squares: Square[] = []
-    private cellW = MAX_CELL_W
+    private squares: Square[] = [] // the unlocked plots
+    private locks: GameObjects.Container[] = [] // the locked ones
     private builtFor = "" // the plot count and top the grid was laid out for
     private frame = 0
 
@@ -97,7 +105,7 @@ export class PlotsView {
         state: GameState,
         selected: number | null,
         targets: number[] | null = null,
-        top: number = PLAY.plotsTop
+        top: number = 0
     ): void {
         const key = `${state.plots.length}:${Math.round(top)}`
         if (key !== this.builtFor) {
@@ -107,12 +115,11 @@ export class PlotsView {
 
         const overlays = plotOverlays(state)
         const fog = isFogged(state)
-        const w = this.cellW
-        const soilH = w * SOIL_ASPECT
         state.plots.forEach((plot, i) => {
             const sq = this.squares[i]
             const here = overlays[i]
-            const s = w / 256
+            const { w, h } = sq
+            const s = w / CROP_BASE
 
             // The crop at its stage.
             sq.crop.setVisible(plot.state !== "empty")
@@ -131,8 +138,13 @@ export class PlotsView {
                   ? "overlay-drought"
                   : null
             sq.cover.setVisible(cover !== null)
-            // Stretched over the bed's soil, inside its wooden rim.
-            if (cover !== null) sq.cover.setTexture(cover).setDisplaySize(w * 0.86, soilH * 0.8)
+            // Stretched over the tile's flat top.
+            if (cover !== null) {
+                sq.cover
+                    .setTexture(cover)
+                    .setDisplaySize(w * 0.8, h * PLOT_TILES.top * 0.85)
+                    .setY(h * TOP_Y)
+            }
             const warm = here.includes("fast") ? 0xffe8a0 : null
             const cold = here.includes("frozen") ? ART.frozenTint : null
             const tint = cold ?? warm
@@ -163,7 +175,7 @@ export class PlotsView {
                 if (j < badgeKeys.length) {
                     fitIcon(b, badgeKeys[j], BADGE).setPosition(
                         -w / 2 + BADGE / 2 + 4 + j * (BADGE + 2),
-                        -soilH / 2 + BADGE / 2 - 4
+                        -h / 2 + BADGE / 2 - 4
                     )
                 }
             })
@@ -176,19 +188,17 @@ export class PlotsView {
             if (color !== null) {
                 sq.outline
                     .lineStyle(6, color, 1)
-                    .strokeRoundedRect(-w / 2 - 2, -soilH / 2 - 2, w + 4, soilH + 4, 16)
+                    .strokeRoundedRect(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4, 16)
             }
             sq.root.setAlpha(targets !== null && !isTarget ? 0.45 : 1)
 
-            // Growth bar under a growing crop; Fog hides how far along it is.
+            // Growth ring on a growing crop's bed; Fog hides how far along it is.
             const growing = plot.state === "growing"
-            sq.track.setVisible(growing && !fog)
-            sq.bar.setVisible(growing && !fog)
+            sq.ring.setVisible(growing && !fog)
             sq.fog.setVisible(growing && fog)
             if (growing && !fog) {
-                const barW = w * 0.7
-                const bw = Math.max(BAR_H, barW * progress(plot, state.tick))
-                sq.bar.resize(bw, BAR_H * 0.75).setPosition(-barW / 2 + bw / 2, sq.track.y)
+                const key = `fx-progress-ring-${growthRingFrame(progress(plot, state.tick))}`
+                fitIcon(sq.ring, key, RING)
             }
         })
     }
@@ -230,84 +240,107 @@ export class PlotsView {
         })
     }
 
-    // Lays out `count` plots in rows of PLOT_COLUMNS, from `top` down to PLAY.plotsBottom, with
-    // the beds as big as the rows allow. A last row that isn't full is centred. Rebuilt whenever
-    // the plot count or the top changes.
+    // Lays out all MAX_PLOTS plots in rows of PLOT_COLUMNS on the soil patch (fieldRows), the
+    // first `count` unlocked and the rest locked. A row is as wide as the patch at its depth,
+    // split into PLOT_COLUMNS columns. If the order tickets reach past the first row (`top`), the
+    // rows move down to clear them. Rebuilt whenever the plot count or the top changes.
     private build(count: number, top: number): void {
         this.squares.forEach((s) => s.root.destroy())
+        this.locks.forEach((l) => l.destroy())
+        this.locks = []
 
         const cols = PLOT_COLUMNS
-        const rows = Math.max(1, Math.ceil(count / cols))
-        const room = PLAY.width - 2 * PLAY.sideTabW
-        const top0 = Math.max(PLAY.plotsTop, top)
-        const height = PLAY.plotsBottom - top0
-        const byWidth = (room - (cols - 1) * COL_GAP) / cols
-        const byHeight = (height / rows - ROW_ROOM) / SOIL_ASPECT
-        this.cellW = Math.max(60, Math.min(MAX_CELL_W, byWidth, byHeight))
-        const w = this.cellW
-        const soilH = w * SOIL_ASPECT
-        const pitchY = soilH + ROW_ROOM
-        const pitchX = w + COL_GAP
-        // Centred in the board area, a little low so the top row's crops have room.
-        const y0 = top0 + (height - (rows - 1) * pitchY) / 2 + 10
-        const s = w / 256
+        const shift = Math.max(0, top - (FULL_FARM[0].y - FULL_FARM[0].h / 2))
 
-        this.squares = Array.from({ length: count }, (_, i) => {
+        const squares: Square[] = []
+        for (let i = 0; i < MAX_PLOTS; i++) {
             const row = Math.floor(i / cols)
-            const inRow = Math.min(cols, count - row * cols)
-            const x = PLAY.width / 2 + ((i % cols) - (inRow - 1) / 2) * pitchX
-            const y = y0 + row * pitchY
-            const soil = this.scene.add.image(0, 0, ...plotBed(this.scene))
-            soil.setScale(w / PLOT_BED.width)
-            const glow = this.scene.add.image(0, 4, "fx-ready-glow").setScale(s * 1.12)
-            const crop = this.scene.add
-                .image(0, soilH * 0.16, "plot-seed-mound")
-                .setOrigin(0.5, 200 / 224)
-            const cover = this.scene.add.image(0, 0, "overlay-frost")
-            const critter = this.scene.add.image(w * 0.28, -soilH * 0.18, "critter-crow-frame1")
-            const badges = Array.from({ length: 4 }, () =>
-                this.scene.add.image(0, 0, "ui-icon-coin")
-            )
-            const outline = this.scene.add.graphics()
-            const barY = soilH / 2 + BAR_H / 2 + 2
-            const track = new Slice(this.scene, "ui-bar-track", 0, barY, w * 0.7, BAR_H)
-            const bar = new Slice(this.scene, "ui-bar-fill", 0, barY, w * 0.7, BAR_H * 0.75)
-            bar.setTint(ART.green)
-            const fog = this.scene.add.text(0, -6, "?", light(44)).setOrigin(0.5)
-            const zone = this.scene.add
-                .zone(0, 0, w, soilH + 24)
-                .setInteractive({ useHandCursor: true })
-                .on("pointerdown", () => this.onClick(i))
-            const root = this.scene.add
-                .container(x, y, [
-                    soil,
-                    cover,
-                    glow,
-                    crop,
-                    critter,
-                    ...badges,
-                    outline,
-                    track,
-                    bar,
-                    fog,
-                    zone
-                ])
-                .setDepth(10 + row)
-            return {
-                root,
+            const y = FULL_FARM[row].y + shift
+            const [left, right] = fieldEdges(y)
+            const room = (right - left) * (1 - 2 * EDGE_ROOM)
+            const cellW = room / cols
+            const offset = (i % cols) - (cols - 1) / 2
+            const x = (left + right) / 2 + offset * cellW
+            const w = cellW * TILE_W
+            const h = FULL_FARM[row].h * TILE_H
+            const tile = this.scene.add.image(0, 0, plotTile(offset)).setDisplaySize(w, h)
+            if (i >= count) {
+                // Locked: a grey tile with a lock on it.
+                tile.setTint(ART.grey).setAlpha(0.7)
+                const lock = fitIcon(
+                    this.scene.add.image(0, h * TOP_Y, "ui-icon-lock"),
+                    "ui-icon-lock",
+                    LOCK
+                ).setAlpha(0.85)
+                this.locks.push(this.scene.add.container(x, y, [tile, lock]).setDepth(10 + row))
+                continue
+            }
+            squares.push(this.square(i, x, y, w, h, FULL_FARM[row].h, row, tile))
+        }
+        this.squares = squares
+    }
+
+    // An unlocked plot's parts, around its tile, in a container at (x, y).
+    private square(
+        i: number,
+        x: number,
+        y: number,
+        w: number,
+        h: number,
+        rowH: number,
+        row: number,
+        soil: GameObjects.Image
+    ): Square {
+        const s = w / CROP_BASE
+        const glow = this.scene.add.image(0, 4, "fx-ready-glow").setScale(s * 1.12)
+        // The crop stands on the middle of the tile's flat top.
+        const crop = this.scene.add.image(0, h * TOP_Y, "plot-seed-mound").setOrigin(0.5, 200 / 224)
+        const cover = this.scene.add.image(0, 0, "overlay-frost")
+        const critter = this.scene.add.image(w * 0.28, -h * 0.18, "critter-crow-frame1")
+        const badges = Array.from({ length: 4 }, () => this.scene.add.image(0, 0, "ui-icon-coin"))
+        const outline = this.scene.add.graphics()
+        // The growth ring sits at the tile's bottom-right, on its edge.
+        const ring = this.scene.add.image(
+            w / 2 - RING / 2 - 2,
+            h / 2 - RING / 2 - 2,
+            "fx-progress-ring-1"
+        )
+        const fog = this.scene.add.text(0, -6, "?", light(44)).setOrigin(0.5)
+        // The tap area runs from the tile's foot up through its crop, a row's height (so it
+        // stops where the row behind starts).
+        const zone = this.scene.add
+            .zone(0, h / 2 - rowH / 2, w + 8, rowH)
+            .setInteractive({ useHandCursor: true })
+            .on("pointerdown", () => this.onClick(i))
+        const root = this.scene.add
+            .container(x, y, [
                 soil,
+                cover,
                 glow,
                 crop,
-                cover,
                 critter,
-                critterKey: null,
-                badges,
+                ...badges,
                 outline,
-                track,
-                bar,
+                ring,
                 fog,
                 zone
-            }
-        })
+            ])
+            .setDepth(10 + row)
+        return {
+            w,
+            h,
+            root,
+            soil,
+            glow,
+            crop,
+            cover,
+            critter,
+            critterKey: null,
+            badges,
+            outline,
+            ring,
+            fog,
+            zone
+        }
     }
 }

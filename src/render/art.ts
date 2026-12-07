@@ -30,7 +30,8 @@ const PACK = import.meta.glob(
 
 // The cartoon redraw of the pack (smooth style, same file names and sizes). A file here
 // replaces the pack's file of the same name; anything it doesn't redraw (shared UI, the
-// loading screen, garlic, the plot bed) keeps the pack's art.
+// loading screen, garlic) keeps the pack's art. The play screen's background (bg-run-farm) and
+// plot tiles (plot-tile-left, -middle, -right) are cartoon-only.
 const CARTOON = import.meta.glob("../assets/PlotRush-CartoonArt/*/*.png", {
     eager: true,
     import: "default"
@@ -243,27 +244,24 @@ function addIcon(scene: Scene, key: string, x: number, y: number, size: number):
     return image.setScale(size / Math.max(image.width, image.height))
 }
 
+// What every plot is drawn as: a raised soil tile on the background's ploughed patch (cartoon
+// art, Section 4, cropped to the drawn part). There are three, drawn for where the tile sits in
+// its row, since the patch is seen in perspective: the left one leans in to the right, the right
+// one to the left, the middle one is square on. `top` is the share of the tile's height that is
+// its flat top (the rest is its front lip): frost and drought cover that, and crops stand on it.
+const PLOT_TILES = {
+    left: "plot-tile-left",
+    middle: "plot-tile-middle",
+    right: "plot-tile-right",
+    top: 0.88
+}
+
+// The tile for a plot `offset` columns from its row's middle (negative is left).
+function plotTile(offset: number): string {
+    return offset < 0 ? PLOT_TILES.left : offset > 0 ? PLOT_TILES.right : PLOT_TILES.middle
+}
+
 // Fits an existing image to a size x size box (after its texture changed).
-// The garden bed every plot is drawn on: "Honey-orange raised garden plot" from Section 4. The
-// file has wide transparent margins, so the bed is a frame cut to the drawn part (file pixels).
-const PLOT_BED = {
-    key: "Honey-orange raised garden plot",
-    frame: "bed",
-    x: 108,
-    y: 214,
-    width: 1295,
-    height: 649
-}
-
-// The bed's texture key and frame, adding the frame the first time it is asked for.
-function plotBed(scene: Scene): [key: string, frame: string] {
-    const texture = scene.textures.get(PLOT_BED.key)
-    if (!texture.has(PLOT_BED.frame)) {
-        texture.add(PLOT_BED.frame, 0, PLOT_BED.x, PLOT_BED.y, PLOT_BED.width, PLOT_BED.height)
-    }
-    return [PLOT_BED.key, PLOT_BED.frame]
-}
-
 function fitIcon(image: GameObjects.Image, key: string, size: number): GameObjects.Image {
     if (image.texture.key !== key) image.setTexture(key)
     return image.setScale(size / Math.max(image.width, image.height))
@@ -338,8 +336,8 @@ class Bar {
 
 export {
     ART_SCALE,
-    PLOT_BED,
-    plotBed,
+    PLOT_TILES,
+    plotTile,
     loadArt,
     kebab,
     hasCropArt,

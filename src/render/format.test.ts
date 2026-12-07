@@ -13,6 +13,8 @@ import {
     powerUpsLeft,
     powerUpOwnedText,
     skinRow,
+    GROWTH_RING_FRAMES,
+    growthRingFrame,
     STANDARD_RULES_TEXT,
     cropLevelText,
     cropXpText,
@@ -1260,6 +1262,17 @@ describe("in-run and hub text from the UI plan", () => {
         expect(powerUpsLeft(owned, slots, "orderFreeze", 1)).toBe(0)
         expect(powerUpOwnedText(2, 2)).toBe("Owned ×2")
         expect(powerUpOwnedText(2, 0)).toBe("Owned ×2 · 0 left")
+    })
+
+    it("growthRingFrame counts the eighths begun, from 1 to 8", () => {
+        expect(GROWTH_RING_FRAMES).toBe(8)
+        expect(growthRingFrame(0)).toBe(1)
+        expect(growthRingFrame(0.125)).toBe(1)
+        expect(growthRingFrame(0.13)).toBe(2)
+        expect(growthRingFrame(0.5)).toBe(4)
+        expect(growthRingFrame(0.99)).toBe(8)
+        expect(growthRingFrame(1)).toBe(8)
+        expect(growthRingFrame(1.5)).toBe(8)
     })
 
     it("skinRow shows every skin that fits, else a +N slot for the rest", () => {
