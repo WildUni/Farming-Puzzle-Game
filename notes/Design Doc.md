@@ -238,6 +238,91 @@ Paid coins, bought with real money, carry over between runs and are separate fro
 - **Mystery boxes are not sold.** They stay free rewards for finishing a mode, which avoids loot-box rules (published odds, bans in some countries).
 - **Return packs pay out by goals, not chance.** A fixed payout per goal keeps them from counting as loot boxes.
 
+## Backend (draft)
+
+Vercel serves the game as a static site, and Supabase holds everything else: player identity, submitted runs, leaderboards, the daily seed and, later, the coin balance. No game logic runs on Vercel. Nothing here is built yet; it lands after the 14-day build.
+
+| Piece | Runs on | What it does |
+| --- | --- | --- |
+| Web build | Vercel, static `dist/` from `npm run build-nolog` | Serves the game, with a preview link for each pull request |
+| Player identity | Supabase Auth: anonymous, email, Google, Apple | Gives every player a user id on first launch with no sign-up. Creating an account links a login to that same id |
+| Run check | Supabase Edge Function `submit-run` | Replays the seed and action log with the same `src/sim` code and stores a summary of the run |
+| Data | Supabase Postgres | Profiles, runs, leaderboard views and daily challenges; later the wallet and purchases |
+| Daily seed | One Postgres row per date, written by a scheduled job | Gives everyone the same seed and modifiers that day |
+| Purchases (later) | RevenueCat webhook to an Edge Function | Grants paid coins, as in Payments |
+
+### Accounts
+
+Everyone plays first and signs up later. Each player starts as an anonymous Supabase user on first launch, so nothing stands between opening the game and playing.
+
+- **Anonymous players are checked like everyone else.** Their runs go through the same replay and are kept on the server, so their progress is never just the device's word.
+- **Create an account from Profile** with email and password, Google, or Apple. Supabase links the new login to the same user id, so runs, stats and coins carry over with nothing uploaded.
+- **Sign in on another device** and the cloud runs and stats come with you.
+- **Signing in to an existing account on a device with anonymous progress:** if the account has no progress yet, the server moves the anonymous player's checked runs and progress to it. One server function does this: it needs both the anonymous player's token and the account's, checks the account is empty in the same transaction as the move, then deletes the anonymous player. Otherwise the anonymous progress is wiped and replaced by the account's.
+- **Anonymous runs never go on a leaderboard.** Only players with an account appear on the boards.
+- **Buying paid coins needs an account,** so a purchase can't be lost with an anonymous one.
+- **Anonymous sign-up has a CAPTCHA,** so scripts can't make players in bulk, and a scheduled job deletes anonymous players who stay inactive too long.
+- **iOS needs Sign in with Apple** (or another login that meets the same privacy rules) once Google sign-in is offered, under App Store guideline 4.8.
+- **An anonymous player can lose everything** by clearing the browser or losing the device. Profile suggests creating an account once there is something to keep, such as a first best score.
+
+### What the cloud keeps for a run
+
+The cloud keeps a summary of each run, not its action log. The log still travels once, because the leaderboards need a replay: the function replays the run, builds the summary from the replayed state, then drops the log. So every stored number is the server's, not the device's.
+
+| Kept | Why |
+| --- | --- |
+| Mode, board, seed, rules version, time played | Run history, filters and Play this seed |
+| Server score and its breakdown | Best scores, leaderboards and the run detail |
+| Length, orders filled and failed, best combo | Run history rows and Profile stats |
+| Upgrades taken, with tiers | Favorite upgrade and the run detail |
+| Crops planted and power-ups used, with counts | Most-used crop and power-up stats |
+
+Without the log, a stored run can't be rechecked after a rules change or watched back. Play this seed still works, since it only needs the seed.
+
+### Rules
+
+- **The device never writes a score.** Row-level security lets clients read leaderboards and their own runs, but only the Edge Function writes to `runs`.
+- **The server hands out the seed.** A leaderboard run starts with a `start-run` call. It returns a run id and a seed the server picked, tied to that player, single-use and expiring, so nobody can practise a board's seed in advance. Runs from a typed seed, or started offline, count for history and stats but never for a board.
+- **The server sets the config.** `start-run` takes the mode and board, builds the config (events, power-ups) from that board's rules and stores it with the run id. `submit-run` replays with the stored config and ignores any config the client sends, so a run played with events turned off fails its replay.
+- **Each run is submitted once.** The run id is unique in `runs`, so a second submission is refused and rewards and stats can't be doubled.
+- **The server's score is the score.** The claimed score is kept for debugging. A run whose replay disagrees is stored as rejected and stays off the boards.
+- **Both sides run the same rules.** The Edge Function bundles `src/sim` and the data JSON from the same commit as the web build. Each run carries a rules version, and the server rejects runs from any other version.
+- **Inputs are checked before the replay.** The request is checked against a schema (action types, field types, value ranges) and a size cap, and anything malformed is refused without replaying. Log length and `finalTick` are capped too; at 10 ticks a second, a 30-minute run is 18,000 ticks.
+- **Submissions are rate-limited** per player and per IP address, since each one runs a full replay.
+- **Play stays local first.** The game works offline. Finished runs wait on the device and are sent once online. Once a run is synced, the cloud copy feeds run history and stats on every device.
+
+### Tables
+
+- `profiles`: user id, display name, avatar. Linked logins live in Supabase Auth.
+- `runs`: user id, mode, board, seed, config, rules version, status, server score and breakdown, length, orders filled and failed, best combo, upgrades with tiers, crops planted, power-ups used, time played. No action log.
+- `daily_challenges`: date, seed, modifiers.
+- Leaderboards are a view: each account's best accepted run per board. Profile stats are another view over `runs`.
+
+### Run submission
+
+```mermaid
+flowchart LR
+    A["Game in the browser<br/>Served from Vercel<br/>Plays offline, logs moves"] -- sends run --> B["submit-run function<br/>Checks version and limits<br/>Replays with src/sim"]
+    B -- writes --> C["Postgres runs table<br/>Stores the run summary<br/>Accepted or rejected"]
+    C --> D["Leaderboard view<br/>Best run per board"]
+    D -- game reads the boards --> A
+```
+
+The device sends the run id from start-run and the action log with the player's token. The function replays the run with the seed and config stored for that id, writes its summary and drops the log; boards show only accepted runs.
+
+### Backend open questions
+
+- [ ] Does replaying a long Survival run fit within the Edge Function's CPU limit? Measure it before committing; a small Node service is the fallback.
+- [ ] Can the Edge Function (Deno) import `src/sim` and the data JSON as they are, or does it need a bundling step?
+- [ ] What is the rules version: a hash of the data JSON plus a sim version number, or the git commit?
+- [ ] Do players pick a display name for the boards, and how is it moderated?
+- [ ] Is the daily seed random and stored, or derived from the date and a server secret?
+- [ ] Keep the action log for the top runs on each board, so they can be rechecked, looked into for cheating, or watched back?
+- [ ] How long can an anonymous player stay inactive before the cleanup job deletes them (90 days)?
+- [ ] Which checks for impossible play to run, such as a cap on actions per second?
+- [ ] Refuse a run that arrives sooner after its `start-run` than its own length (`finalTick` divided by 10, in seconds)?
+- [ ] Must a leaderboard run have ended, or can it be submitted at any tick?
+
 ## Open questions
 
 - [ ] How is scoring calculated in each mode?
