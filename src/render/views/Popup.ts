@@ -1,9 +1,10 @@
 // A pop-up on a hub page: a smaller board (the same frame as the page's board) centred over a
-// dark shade. The ×, a tap on the shade or Esc closes it. Everything added to it is destroyed
-// when it closes. See specs/ui.md.
+// dark shade. The ×, a tap on the shade or Esc closes it. Everything added to it (objects,
+// buttons, scrolling lists) is destroyed when it closes. See specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
 import { Slice, addIcon } from "../art"
 import { Button } from "./Button"
+import { ScrollList } from "./ScrollList"
 
 const W = 720
 const DEPTH = 40
@@ -16,6 +17,7 @@ export class Popup {
     readonly w: number
     private parts: GameObjects.GameObject[] = []
     private buttons: Button[] = []
+    private lists: ScrollList[] = []
     private onKey: () => void
 
     // A pop-up w x h, centred at y.
@@ -64,11 +66,20 @@ export class Popup {
         return button
     }
 
+    // A scrolling list on the pop-up (see ScrollList), destroyed with it.
+    addList(area: { left: number; top: number; width: number; height: number }): ScrollList {
+        const list = new ScrollList(this.scene, area, DEPTH + 2)
+        this.lists.push(list)
+        return list
+    }
+
     close(): void {
         this.scene.input.keyboard?.off("keydown-ESC", this.onKey)
         for (const p of this.parts) p.destroy()
         for (const b of this.buttons) b.destroy()
+        for (const l of this.lists) l.destroy()
         this.parts = []
         this.buttons = []
+        this.lists = []
     }
 }

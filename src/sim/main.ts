@@ -55,7 +55,7 @@ import {
     raccoonAt
 } from "./effects"
 import { EVENTS, announceEvent, endEvent, gapTicks, startEvent } from "./events"
-import { POWER_UPS, rollDrop, canUsePowerUp, durationFor } from "./powerups"
+import { POWER_UPS, rollDrop, canUsePowerUp, durationFor, dropTable } from "./powerups"
 import {
     storageFree,
     sellValueFor,
@@ -89,6 +89,19 @@ const SHRINK_STREAM_SALT = 6
 const RUSH_STREAM_SALT = 7
 const SHOP_STREAM_SALT = 8
 
+// The most power-ups a run can bring from the pre-run sheet.
+const MAX_START_POWER_UPS = 3
+
+// The power-ups a run starts holding: `ids` (config.startPowerUps) in order, keeping only
+// ones that can drop in this run (dropTable: real ids, this mode, the systems they need on), at
+// most MAX_START_POWER_UPS. None in a Standard run or with power-ups off. They may fill past
+// the starting slot count; until enough are used, drops and shop power-ups find no free slot.
+function startPowerUps(state: GameState, ids: string[]): string[] {
+    if (!state.allowPowerUps) return []
+    const table = dropTable(state)
+    return ids.filter((id) => table.includes(id)).slice(0, MAX_START_POWER_UPS)
+}
+
 function createGame(seed: RNGSeed, config: GameConfig): GameState {
     const standard = config.standard ?? false
     // Standard runs bring no levels; otherwise each level is clamped to 1 … maxLevel.
@@ -97,7 +110,7 @@ function createGame(seed: RNGSeed, config: GameConfig): GameState {
         : Object.fromEntries(
               Object.entries(config.cropLevels ?? {}).map(([id, l]) => [id, clampLevel(l)])
           )
-    return {
+    const state: GameState = {
         mode: config.mode,
         status: "running",
         tick: 0,
@@ -149,6 +162,7 @@ function createGame(seed: RNGSeed, config: GameConfig): GameState {
         shop: { open: false, stock: null, freeRestocks: 0, restockProgress: 0 },
         nextInterestAt: SHOP.interest.everyTicks
     }
+    return { ...state, powerUps: startPowerUps(state, config.startPowerUps ?? []) }
 }
 
 // The rules step uses for new orders: the current level in Survival (slowed by Steady pace),
@@ -1031,6 +1045,7 @@ function announceDue(state: GameState): GameState {
 }
 
 export {
+    MAX_START_POWER_UPS,
     createGame,
     applyAction,
     step,

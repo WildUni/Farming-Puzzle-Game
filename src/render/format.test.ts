@@ -4,6 +4,15 @@ import {
     hubBestText,
     runKindNote,
     powerUpSlotsNote,
+    CROPS_TO_BRING,
+    CROPS_FULL_TEXT,
+    cropsNeeded,
+    defaultCropPicks,
+    toggleCropPick,
+    cropPickText,
+    powerUpsLeft,
+    powerUpOwnedText,
+    skinRow,
     STANDARD_RULES_TEXT,
     cropLevelText,
     cropXpText,
@@ -1203,7 +1212,61 @@ describe("in-run and hub text from the UI plan", () => {
         )
         expect(runKindNote(true)).not.toBe(runKindNote(false))
         expect(powerUpSlotsNote(true)).toBe("Not in Standard")
-        expect(powerUpSlotsNote(false)).toBe("Coming soon")
+        expect(powerUpSlotsNote(false)).toBe("Tap a slot · bring up to 3")
+    })
+
+    it("pre-run crop picks: a run brings 3 crops, or all of them when there are fewer", () => {
+        const ids = ["garlic", "carrot", "pumpkin", "wheat"]
+        expect(CROPS_TO_BRING).toBe(3)
+        expect(cropsNeeded(4)).toBe(3)
+        expect(cropsNeeded(2)).toBe(2)
+        expect(defaultCropPicks(ids)).toEqual(["garlic", "carrot", "pumpkin"])
+        // The last picks come back in table order while they are still a full set.
+        expect(defaultCropPicks(ids, ["wheat", "garlic", "pumpkin"])).toEqual([
+            "garlic",
+            "pumpkin",
+            "wheat"
+        ])
+        expect(defaultCropPicks(ids, ["wheat", "rice", "garlic"])).toEqual([
+            "garlic",
+            "carrot",
+            "pumpkin"
+        ])
+        expect(defaultCropPicks(["garlic", "carrot"], null)).toEqual(["garlic", "carrot"])
+
+        const picks = ["garlic", "carrot"]
+        expect(toggleCropPick(ids, picks, "carrot")).toEqual(["garlic"])
+        expect(toggleCropPick(ids, picks, "wheat")).toEqual(["garlic", "carrot", "wheat"])
+        expect(toggleCropPick(ids, ["carrot", "wheat"], "garlic")).toEqual([
+            "garlic",
+            "carrot",
+            "wheat"
+        ])
+        expect(toggleCropPick(ids, ["garlic", "carrot", "wheat"], "pumpkin")).toBeNull()
+        expect(picks).toEqual(["garlic", "carrot"])
+        expect(CROPS_FULL_TEXT).toBe("Unpick a crop first")
+
+        expect(cropPickText(2, 3)).toBe("2 / 3 picked")
+        expect(cropPickText(3, 3)).toBe("Ready: 3 crops")
+    })
+
+    it("pre-run power-ups: a slot can take what is owned less what the other slots hold", () => {
+        const owned = { readyOne: 2, coinBag: 1 }
+        const slots = ["readyOne", null, "readyOne"]
+        expect(powerUpsLeft(owned, slots, "readyOne", 1)).toBe(0)
+        // The slot's own power-up doesn't count against it.
+        expect(powerUpsLeft(owned, slots, "readyOne", 0)).toBe(1)
+        expect(powerUpsLeft(owned, slots, "coinBag", 1)).toBe(1)
+        expect(powerUpsLeft(owned, slots, "orderFreeze", 1)).toBe(0)
+        expect(powerUpOwnedText(2, 2)).toBe("Owned ×2")
+        expect(powerUpOwnedText(2, 0)).toBe("Owned ×2 · 0 left")
+    })
+
+    it("skinRow shows every skin that fits, else a +N slot for the rest", () => {
+        expect(skinRow(2, 6)).toEqual({ shown: 2, more: 0 })
+        expect(skinRow(6, 6)).toEqual({ shown: 6, more: 0 })
+        expect(skinRow(9, 6)).toEqual({ shown: 5, more: 4 })
+        expect(skinRow(3, 1)).toEqual({ shown: 0, more: 3 })
     })
 
     it("sellAllText pays for everything held; compostText gives the rate or the upgrade", () => {

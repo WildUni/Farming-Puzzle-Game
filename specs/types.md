@@ -119,7 +119,7 @@ Everything that changes during a run. If `step` or `replay` would give a differe
 | `standard`                        | A Standard run: no power-ups and no crop level bonuses                                     |
 | `cropLevels`                      | cropId -> level brought into the run (clamped); `{}` in a Standard run                     |
 | `cropOrders`                      | cropId -> filled orders it was delivered in, for XP (see [crop_levels.md](crop_levels.md)) |
-| `powerUps`                        | Held power-up ids, one per slot, in the order they dropped                                 |
+| `powerUps`                        | Held power-up ids, one per slot: the pre-loaded ones first, then in the order they dropped |
 | `activeEffects`                   | `ActiveEffect`s working right now (see [effects.md](effects.md))                           |
 | `allowEvents`                     | Copied from `GameConfig.allowEvents`, so the rules can read it                             |
 | `event`                           | The announced or running `RunEvent`, else `null` (see [events.md](events.md))              |
@@ -200,10 +200,11 @@ type GameConfig = {
     allowEvents: boolean
     standard?: boolean // default false
     cropLevels?: Record<string, number> // cropId -> level; missing means 1
+    startPowerUps?: string[] // power-up ids pre-loaded on the pre-run sheet; default none
 }
 ```
 
-Settings chosen before a run. Fixed for the whole run. A **Standard** run (Standard Survival, Standard Timed) has power-ups off whatever `allowPowerUps` says, and ignores `cropLevels`.
+Settings chosen before a run. Fixed for the whole run. A **Standard** run (Standard Survival, Standard Timed) has power-ups off whatever `allowPowerUps` says, and ignores `cropLevels` and `startPowerUps`. `createGame` keeps up to 3 of `startPowerUps` that can drop in the run (see [main.md](main.md)).
 
 ## Open items
 

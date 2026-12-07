@@ -371,6 +371,9 @@ type GameConfig = {
     allowEvents: boolean
     standard?: boolean // Standard run: power-ups off and crop levels ignored; default false
     cropLevels?: Record<string, number> // cropId -> level (1 … maxLevel); missing means 1
+    // Power-up ids pre-loaded on the pre-run sheet, held from tick 0 (see startPowerUps in
+    // main.ts); dropped in a Standard run or with power-ups off. Default none.
+    startPowerUps?: string[]
 }
 
 export type {

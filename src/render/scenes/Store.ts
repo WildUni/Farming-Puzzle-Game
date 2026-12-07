@@ -1,23 +1,36 @@
-// The Store page, a hub tab in the shared hub page frame: on the board, a row of section tabs
-// (Featured, Skins, Crops, Power-ups, Coins), a two-column grid of item cards (a preview, the name and a price pill, or
-// Owned), and the mystery box strip (boxes are never sold, only earned). The stock is hard-coded
-// in placeholders.ts and nothing can be bought yet: tapping an item says so. See specs/ui.md.
+// The Store page, a hub tab in the shared hub page frame: on the board, the paid coins held
+// (with a + that opens the Coins tab), a row of section tabs (Featured, Skins, Crops,
+// Power-ups, Coins), a two-column grid of item cards (a preview, the name and a price pill, or
+// Owned) that scrolls when a tab has more than fits, and the mystery box strip (boxes are never
+// sold, only earned). The stock and the balance are hard-coded in placeholders.ts and nothing
+// can be bought yet: tapping an item says so. See specs/ui.md.
 import { Scene } from "phaser"
 import type { GameObjects } from "phaser"
-import { STORE_SECTIONS, STORE_STOCK, STORE_SOON_TEXT } from "../placeholders"
+import {
+    PAID_COINS,
+    STORE_SECTIONS,
+    STORE_STOCK,
+    STORE_SOON_TEXT,
+    formatCount
+} from "../placeholders"
 import type { StoreCurrency, StoreItem, StoreSection } from "../placeholders"
 import { Slice, addIcon } from "../art"
 import { body, ink } from "../theme"
 import { BoardTabs } from "../views/BoardTabs"
+import { Button } from "../views/Button"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
+import { ScrollList } from "../views/ScrollList"
 
-const TABS_Y = CONTENT.top + 34
-const GRID_TOP = CONTENT.top + 86
+const BALANCE_H = 60
+const BALANCE_Y = CONTENT.top + BALANCE_H / 2
+const TABS_Y = BALANCE_Y + BALANCE_H / 2 + 44
+const GRID_TOP = TABS_Y + 48
 const CARD_GAP = 16
 const CARD_H = 270
 const PREVIEW_H = 146
 const STRIP_H = 110
-const STRIP_TOP = GRID_TOP + 2 * CARD_H + CARD_GAP + 20
+const STRIP_TOP = CONTENT.bottom - STRIP_H
+const GRID_BOTTOM = STRIP_TOP - 14
 
 // The token on a price pill: meta currency, paid coins, or none for a real-money price.
 const CURRENCY_ICONS: Record<StoreCurrency, string | null> = {
@@ -32,7 +45,7 @@ export class Store extends Scene {
     private menuData: MenuData
     private section: StoreSection = "Featured"
     private tabs: BoardTabs<StoreSection>
-    private cards: GameObjects.GameObject[] = []
+    private grid: ScrollList
     private showToast: (text: string) => void
 
     constructor() {
@@ -43,11 +56,11 @@ export class Store extends Scene {
     init(data: MenuData) {
         this.menuData = data ?? {}
         this.section = "Featured"
-        this.cards = []
     }
 
     create() {
         addPageFrame(this, "store", () => this.menuData)
+        this.addBalance()
         this.tabs = new BoardTabs(
             this,
             STORE_SECTIONS,
@@ -58,6 +71,12 @@ export class Store extends Scene {
             17
         )
 
+        this.grid = new ScrollList(this, {
+            left: CONTENT.left,
+            top: GRID_TOP,
+            width: CONTENT.width,
+            height: GRID_BOTTOM - GRID_TOP
+        })
         this.addMysteryStrip()
         this.showToast = addToast(this)
         this.show(this.section)
@@ -66,13 +85,30 @@ export class Store extends Scene {
     private show(section: StoreSection): void {
         this.section = section
         this.tabs.select(section)
-        for (const c of this.cards) c.destroy()
-        this.cards = []
-        const cardW = (CONTENT.width - CARD_GAP) / 2
-        STORE_STOCK[section].forEach((item, i) => {
+        this.grid.clear().scrollTo(0)
+        // Room on the right for the scroll bar.
+        const cardW = (CONTENT.width - CARD_GAP - 14) / 2
+        const items = STORE_STOCK[section]
+        items.forEach((item, i) => {
             const cx = CONTENT.left + cardW / 2 + (i % 2) * (cardW + CARD_GAP)
-            const top = GRID_TOP + Math.floor(i / 2) * (CARD_H + CARD_GAP)
+            const top = Math.floor(i / 2) * (CARD_H + CARD_GAP)
             this.addCard(item, cx, top, cardW)
+        })
+        this.grid.setContentHeight(Math.ceil(items.length / 2) * (CARD_H + CARD_GAP) - CARD_GAP)
+    }
+
+    // The paid coins held, on a cream strip at the top of the board; + opens the Coins tab.
+    private addBalance(): void {
+        const y = BALANCE_Y
+        new Slice(this, "ui-pill-parchment", CONTENT.cx, y, CONTENT.width, BALANCE_H).setTint(
+            0xf2dcae
+        )
+        addIcon(this, "ui-icon-gem", CONTENT.left + 40, y, 42)
+        this.add.text(CONTENT.left + 72, y, "Paid coins", body(20)).setOrigin(0, 0.5)
+        this.add.text(CONTENT.right - 112, y, formatCount(PAID_COINS), ink(28)).setOrigin(1, 0.5)
+        new Button(this, CONTENT.right - 56, y, 76, 46, "+", () => this.show("Coins"), {
+            style: "green",
+            fontSize: 30
         })
     }
 
@@ -105,10 +141,13 @@ export class Store extends Scene {
                 this.add
                     .zone(cx, top + CARD_H / 2, w, CARD_H)
                     .setInteractive({ useHandCursor: true })
-                    .on("pointerdown", () => this.showToast(STORE_SOON_TEXT))
+                    .on(
+                        "pointerdown",
+                        this.grid.tap(() => this.showToast(STORE_SOON_TEXT))
+                    )
             )
         }
-        this.cards.push(...parts)
+        this.grid.add(...parts)
     }
 
     // A wooden strip under the grid: mystery boxes are earned by finishing runs, never sold.

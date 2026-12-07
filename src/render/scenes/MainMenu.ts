@@ -44,13 +44,22 @@ const LOCKED_ROWS: { label: (typeof LOCKED_HUB_ROWS)[number]; icon: string; top:
     { label: "Puzzle", icon: "mode-icon-puzzle", top: PUZZLE_TOP }
 ]
 
-type MenuData = { mode: GameMode; standard: boolean }
+// The hub's selection, handed between the hub pages and back from a run: the mode, Classic or
+// Standard, and the crops and power-ups the last run brought (the pre-run sheet's picks).
+type MenuData = {
+    mode: GameMode
+    standard: boolean
+    crops?: string[] | null
+    powerUps?: string[]
+}
 type ModeCard = { mode: GameMode; ring: GameObjects.Graphics }
 
 export class MainMenu extends Scene {
     private showToast: (text: string) => void
     private mode: GameMode
     private standard: boolean // the pre-run sheet's last choice
+    private crops: string[] | null = null // the sheet's last crop picks
+    private powerUps: string[] = [] // the sheet's last power-up slots
     private cards: ModeCard[]
     private sheet: PreRunSheet
 
@@ -62,6 +71,8 @@ export class MainMenu extends Scene {
     init(data: Partial<MenuData>) {
         this.mode = data.mode ?? "survival"
         this.standard = data.standard ?? false
+        this.crops = Array.isArray(data.crops) ? data.crops : null
+        this.powerUps = Array.isArray(data.powerUps) ? data.powerUps : []
     }
 
     create() {
@@ -78,9 +89,9 @@ export class MainMenu extends Scene {
         this.sheet = new PreRunSheet(
             this,
             this.registry.get("crops") as CropTable,
-            (mode, standard, seed, crops) =>
-                this.scene.start("Game", { seed, mode, standard, crops }),
-            (text) => this.showToast(text)
+            (mode, standard, seed, crops, powerUps) =>
+                this.scene.start("Game", { seed, mode, standard, crops, powerUps }),
+            { crops: this.crops, powerUps: this.powerUps }
         )
     }
 
@@ -186,7 +197,12 @@ export class MainMenu extends Scene {
 
     // What the hub hands to the other hub pages, and gets back from them.
     private menuData(): MenuData {
-        return { mode: this.mode, standard: this.standard }
+        return {
+            mode: this.mode,
+            standard: this.standard,
+            crops: this.crops,
+            powerUps: this.powerUps
+        }
     }
 
     // The selected mode gets the yellow ring.

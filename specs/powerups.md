@@ -8,8 +8,9 @@ This spec covers all fourteen power-ups of the design doc, harvest drops and hel
 
 ## Concepts
 
-- **Held power-up.** An id in `GameState.powerUps`. The list is the player's slots, in the order the power-ups dropped. Using one removes it; the ones after it move up.
+- **Held power-up.** An id in `GameState.powerUps`. The list is the player's slots: the pre-loaded ones first, then in the order the power-ups dropped. Using one removes it; the ones after it move up.
 - **Slots.** The most power-ups the player can hold at once: the `powerUpSlots` modifier (2 to start; Big pockets adds 1).
+- **Pre-loaded.** Up to 3 power-ups brought from the pre-run sheet (`GameConfig.startPowerUps`, see [main.md](main.md)), held from tick 0. They can fill past the slot count; a drop or shop buy needs a free slot as usual, so none fits until enough are used.
 - **Drop.** Each harvest may drop one power-up, rolled from `rng.drops`. A drop with every slot full is lost.
 - **Power-ups allowed.** A run's `GameConfig.allowPowerUps`, copied into `GameState.allowPowerUps` (the rules can't see the config). With it off nothing drops, `usePowerUp` is refused, and upgrades that only help power-ups are never offered. The Daily Challenge and the no-power-up leaderboard will turn it off.
 

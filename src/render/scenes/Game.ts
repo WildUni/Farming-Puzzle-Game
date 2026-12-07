@@ -38,7 +38,14 @@ const SHAKE_STRENGTH = 0.012
 
 // `crops`: the crop ids picked on the pre-run sheet (orders only ask for these); all when absent.
 // `standard`: a Standard run (no power-ups, no crop level bonuses).
-type GameData = { seed: number; mode: GameMode; standard: boolean; crops: string[] | null }
+// `powerUps`: the power-ups pre-loaded on the pre-run sheet (GameConfig.startPowerUps).
+type GameData = {
+    seed: number
+    mode: GameMode
+    standard: boolean
+    crops: string[] | null
+    powerUps: string[]
+}
 
 // Owns one run: holds the GameState, advances it on a fixed tick, turns clicks into
 // actions, and hands each new state to the views.
@@ -48,6 +55,7 @@ export class Game extends Scene {
     private mode: GameMode
     private standard: boolean
     private picked: string[] | null // the crops brought, or null for every crop
+    private preloaded: string[] = [] // the power-ups brought
     private state: GameState
     private shown: GameState | null // the state last drawn, for working out the juice cues
     private log: LogEntry[]
@@ -85,6 +93,7 @@ export class Game extends Scene {
         this.mode = data.mode ?? "survival"
         this.standard = data.standard ?? false
         this.picked = data.crops ?? null
+        this.preloaded = data.powerUps ?? []
     }
 
     create() {
@@ -103,7 +112,8 @@ export class Game extends Scene {
             allowPowerUps: true,
             allowEvents: true,
             standard: this.standard,
-            cropLevels: cropLevels(getSave(this))
+            cropLevels: cropLevels(getSave(this)),
+            startPowerUps: this.preloaded
         })
         this.shown = null
         this.log = []
@@ -303,12 +313,29 @@ export class Game extends Scene {
 
     // The scene data for another run of this kind on `seed`.
     private runData(seed: number): GameData {
-        return { seed, mode: this.mode, standard: this.standard, crops: this.picked }
+        return {
+            seed,
+            mode: this.mode,
+            standard: this.standard,
+            crops: this.picked,
+            powerUps: this.preloaded
+        }
     }
 
-    // The hub's data: the mode just played, Classic or Standard.
-    private menuData(): { mode: GameMode; standard: boolean } {
-        return { mode: this.mode, standard: this.standard }
+    // The hub's data: the mode just played, Classic or Standard, and what the run brought (so
+    // the pre-run sheet opens with the same picks).
+    private menuData(): {
+        mode: GameMode
+        standard: boolean
+        crops: string[] | null
+        powerUps: string[]
+    } {
+        return {
+            mode: this.mode,
+            standard: this.standard,
+            crops: this.picked,
+            powerUps: this.preloaded
+        }
     }
 
     // Restart on the game-over panel and the pause menu: a fresh run on a new random seed.

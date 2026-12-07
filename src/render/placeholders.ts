@@ -150,6 +150,10 @@ type StoreSection = "Featured" | "Skins" | "Crops" | "Power-ups" | "Coins"
 
 const STORE_SECTIONS: StoreSection[] = ["Featured", "Skins", "Crops", "Power-ups", "Coins"]
 
+// Paid coins held (the gem on the Store page). Bought with real money once purchases exist;
+// until then a stand-in balance.
+const PAID_COINS = 240
+
 // What an item is paid with, after the design doc's Monetization section: skins, bundles and
 // power-ups in paid coins, crop unlocks in meta currency, currency packs in real money.
 type StoreCurrency = "meta" | "paid" | "money"
@@ -210,7 +214,9 @@ const STORE_STOCK: Record<StoreSection, StoreItem[]> = {
         { name: "Order freeze x3", art: "powerup-order-freeze", price: "30", currency: "paid" },
         { name: "Growth boost x3", art: "powerup-growth-boost", price: "30", currency: "paid" },
         { name: "Ready all", art: "powerup-ready-all", price: "45", currency: "paid" },
-        { name: "Coin bag x5", art: "powerup-coin-bag", price: "25", currency: "paid" }
+        { name: "Coin bag x5", art: "powerup-coin-bag", price: "25", currency: "paid" },
+        { name: "Ready one x3", art: "powerup-ready-one", price: "20", currency: "paid" },
+        { name: "Finish all", art: "powerup-finish-all", price: "60", currency: "paid" }
     ],
     Coins: [
         { name: "Small coin pack", art: "store-pack-gems-s", price: "$0.99", currency: "money" },
@@ -282,9 +288,16 @@ const SKINS: Record<string, SkinInfo[]> = {
     ]
 }
 
-// Power-ups owned between runs, by id. None yet: they can only be pre-loaded once the store
-// sells them.
-const OWNED_POWER_UPS: Record<string, number> = {}
+// Power-ups owned between runs, by id: what the Inventory shows and what the pre-run sheet can
+// pre-load. A stand-in until the store sells them and saves track them (pre-loading one
+// doesn't use it up yet).
+const OWNED_POWER_UPS: Record<string, number> = {
+    readyOne: 3,
+    growthBoost: 2,
+    orderFreeze: 1,
+    coinBag: 2,
+    finishOne: 1
+}
 
 // Shown when a store item is tapped, since nothing can be bought yet.
 const STORE_SOON_TEXT = "Purchases coming soon"
@@ -313,6 +326,7 @@ export {
     SKINS,
     OWNED_POWER_UPS,
     PLAYER,
+    PAID_COINS,
     MODE_STATS,
     RUN_HISTORY,
     HISTORY_FILTERS,

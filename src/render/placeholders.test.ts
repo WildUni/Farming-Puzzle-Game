@@ -4,6 +4,7 @@ import {
     ALMANAC,
     MODE_STATS,
     PLAYER,
+    PAID_COINS,
     PROFILE_SECTIONS,
     RUN_HISTORY,
     HISTORY_FILTERS,
@@ -45,11 +46,16 @@ describe("placeholder data", () => {
         }
     })
 
-    it("stocks every store section, at most four items each", () => {
+    it("stocks every store section (the grid scrolls past two rows)", () => {
         for (const section of STORE_SECTIONS) {
             expect(STORE_STOCK[section].length).toBeGreaterThan(0)
-            expect(STORE_STOCK[section].length).toBeLessThanOrEqual(4)
         }
+        expect(STORE_STOCK["Power-ups"].length).toBeGreaterThan(4)
+    })
+
+    it("holds a whole number of paid coins", () => {
+        expect(Number.isInteger(PAID_COINS)).toBe(true)
+        expect(PAID_COINS).toBeGreaterThanOrEqual(0)
     })
 
     it("has three profile sections, a run history and an almanac", () => {

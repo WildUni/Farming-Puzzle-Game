@@ -14,11 +14,13 @@ A finished run always returns to the hub and writes itself to Profile's run hist
 
 - Portrait layout at 720 × 1280, the same canvas as the game, scaled to fit the window
 - One standard frame on every page (after the hub reference, Dec 2026): a background image with the farm and the Plot Rush banner sign, one framed parchment board, and the bottom tab bar. Switching pages only swaps what is inside the board. No board titles for now
-- Top corners: player name on the top-left, meta currency balance (paid coins added later) and the settings gear on the top-right, over the banner
+- Top corners: player name on the top-left, meta currency balance and the settings gear on the top-right, over the banner. The paid coins show on the Store page's board
 - Bottom tab bar with four tabs: Hub, Inventory, Store, Profile; the current tab is a yellow tile, the others cream tiles, and the bar hides during a run
 - Tabs inside the board (Inventory's Crops | Power-ups, Profile's sections) are a segmented control; the selected one is blue
 - Tier colors reused from the upgrade cards, so a rare skin and a rare upgrade share a color
 - One back gesture or button on every sheet and detail view, returning to the page it opened from
+- Anything that is a list scrolls inside its space instead of running off the board: drag or the mouse wheel scrolls it, a thin bar shows the position, and a drag never presses a button in the list. This covers the in-run shop's storage rows and Your upgrades, the Inventory's crops and power-ups, each Store section, Profile's run history and the pre-run selection pages
+- Button labels return to their normal style after a tap (a selected tab's outlined text goes back to plain ink when another tab is picked)
 
 ## 1. Loading screen
 
@@ -70,13 +72,33 @@ Tapping a playable mode opens a bottom sheet (drawer) instead of starting straig
 
 1. Mode name and its rules in two lines
 2. **Standard | Boosted** switch. Standard runs bring no power-ups and go on the Standard leaderboard; Boosted runs bring power-ups and go on the Boosted leaderboard
-3. Crop picks: choose which unlocked crops to bring (orders only ask for these)
-4. Power-up selector (Boosted only): pre-loaded power-ups in slots up to the held-slot limit, an empty slot shows "+". Greyed out when Standard is selected
+3. Crops to bring: the 3 crops this run brings (orders only ask for these), with a **Change** button that opens the crop selection page. A run always brings exactly 3 crops (every crop while fewer than 3 are unlocked). The sheet doesn't list every crop: that list lives on the crop page
+4. Power-up slots (Boosted only): 3 slots, an empty slot shows "+", a filled one the power-up's badge. Tapping a slot opens the power-up selection page for it. Greyed out when Standard is selected
 5. Seed input: an optional text field. Blank means a random seed; typing or pasting a seed replays that run's layout. "Play this seed" in run history opens this sheet with the seed filled in
 6. Note: "Boosted runs go on the Boosted leaderboard"
 7. Start button
 
 For the Daily Challenge the sheet hides the switch, power-up selector and seed input: the daily run has fixed modifiers, no power-ups and a shared seed.
+
+#### Crop selection page
+
+Opened from the sheet's Change button (or a tap on its crops), over the sheet:
+
+- Title "Crops to bring" and a line saying orders only ask for the crops brought
+- A scrolling list with a row per unlocked crop: picture, name, grow time, yield and value, and a Pick / Picked button
+- Exactly 3 must be picked. With 3 picked, tapping another says "Unpick a crop first" rather than swapping one out silently
+- Footer: the count ("2 / 3 picked", then "Ready: 3 crops") and **Done**, enabled only with 3 picked
+- The × closes without keeping changes. The sheet remembers the last run's crops
+
+#### Power-up selection page
+
+Opened by tapping one of the sheet's 3 power-up slots:
+
+- Title "Power-ups" and which slot is being filled
+- When the slot holds a power-up, the first row is **Empty slot** with a **Remove** button: a player can bring 0 to 3 power-ups, so emptying a slot is an option
+- Then a row per owned power-up that works in this mode: badge, name, what it does, and how many are owned and still free (copies already in the other slots count against it). Its button reads Pick, "In slot" for the slot's own power-up, or "None left"
+- Picking (or Remove) fills (or empties) the slot and goes straight back to the sheet
+- Pre-loaded power-ups are held from the start of the run. They can fill past the 2 starting slots; until some are used, drops have no free slot
 
 ### Other hub entry points
 
@@ -112,7 +134,7 @@ One full-width row per crop, unlocked first, then locked ones.
 
 Growth time and yield are not on the row; they are in the crop pop-up.
 
-**Skin slots.** The equipped skin has a yellow border; an owned skin is a plain slot; a skin not owned is greyed out with a padlock. Tapping an owned skin asks first ("Equip Ruby carrot?") so a skin is never equipped by accident. Tapping a locked one says where to get it (store price or "From mystery boxes"). When a crop has more skins than fit, the slot row scrolls sideways (or expands to show them all).
+**Skin slots.** The equipped skin has a yellow border; an owned skin is a plain slot; a skin not owned is greyed out with a padlock. Tapping an owned skin asks first ("Equip Ruby carrot?") so a skin is never equipped by accident. Tapping a locked one says where to get it (store price or "From mystery boxes"). When a crop has more skins than fit, the row shows the first few and a "+N" slot that opens all of that crop's skins in a pop-up (a scrolling grid), rather than scrolling the row sideways inside a scrolling page.
 
 **Crop pop-up** (tap the crop's picture): the crop's growth time, yield, order value and fertilizer rate, side by side for a Classic run (with this crop's level bonus) and a Standard run (base values, no bonus); its level, XP bar and the Level up button; its tradeoff line; and how often it has been planted and harvested across all runs.
 
@@ -155,7 +177,7 @@ Once the server exists, each card links to that mode's tab in the leaderboard po
 
 ### Run history tab
 
-A list of past runs, newest first, with a mode filter (All, Survival, Timed). Keep the last 50 runs locally.
+A scrolling list of past runs, newest first, with a mode filter (All, Survival, Timed). Keep the last 50 runs locally.
 
 - Each row: mode icon, score, run length, orders filled, date, and a "New best" tag where it applies
 - Tapping a row opens the run detail: upgrades taken (with tiers), power-ups used, events that hit, the cause of the end (last life lost or timer out) and the seed
@@ -178,9 +200,9 @@ The store is the between-runs shop, where meta currency and (later) paid coins a
 
 Layout, top to bottom:
 
-1. Top bar with both balances: meta currency and paid coins (paid coins hidden until monetization ships; the wireframe shows the later state with both)
+1. Both balances: meta currency in the shared top corner, and the paid coins on a strip at the top of the store's board, with a "+" that opens the Coins section (a stand-in balance until monetization ships)
 2. Section buttons: Featured, Skins, Crops, Power-ups, Coins
-3. A grid of item cards for the chosen section
+3. A grid of item cards for the chosen section, scrolling when a section has more than fits
 
 | Section | What it sells | Paid with | Ships |
 | --- | --- | --- | --- |
@@ -223,7 +245,7 @@ Not yet in Figma: the one-row header and the bottom bar. The wireframe still sho
 Two tabs instead of the design doc's three sections. Opening the page pauses the clock; "Back to farm" resumes it.
 
 - **Shop:** 6 items in 2 rows of 3 (upgrades, power-ups and, in Survival, lives), each with a tier band, icon, name, effect and price. Maxed items stay on show, greyed out. Below: the restock button, free restocks banked and progress to the next one. Below that, storage: a storage bar, fertilizer held, and a row per crop with Sell and Compost buttons
-- **Your upgrades:** one row per owned upgrade with an image, tier stripe, effect and a Sell back button
+- **Your upgrades:** one row per owned upgrade with an image, tier stripe, effect and a Sell back button, in a scrolling list (the storage rows under the shop's stock scroll the same way)
 
 ## 7. Build order and open questions
 

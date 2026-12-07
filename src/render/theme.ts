@@ -101,20 +101,39 @@ const ART = {
 
 const FONT = "Arial Black, Arial"
 
+// No outline. Spelled out because Phaser's setStyle keeps any field the new style leaves out:
+// a button going from blue (outlined light text) back to cream would keep the outline.
+const NO_STROKE: TextStyle = { stroke: "#000000", strokeThickness: 0 }
+
 // Heading text in dark brown, for cream, parchment and yellow.
 function ink(fontSize: number, extra: TextStyle = {}): TextStyle {
-    return { fontFamily: FONT, fontSize, color: ART.ink, ...extra }
+    return {
+        fontFamily: FONT,
+        fontStyle: "normal",
+        fontSize,
+        color: ART.ink,
+        ...NO_STROKE,
+        ...extra
+    }
 }
 
 // Body text in dark brown, lighter weight.
 function body(fontSize: number, extra: TextStyle = {}): TextStyle {
-    return { fontFamily: "Arial", fontStyle: "bold", fontSize, color: ART.softInk, ...extra }
+    return {
+        fontFamily: "Arial",
+        fontStyle: "bold",
+        fontSize,
+        color: ART.softInk,
+        ...NO_STROKE,
+        ...extra
+    }
 }
 
 // Cream text with a dark outline, for wood, green, blue and the board.
 function light(fontSize: number, stroke = "#3b2410", extra: TextStyle = {}): TextStyle {
     return {
         fontFamily: FONT,
+        fontStyle: "normal",
         fontSize,
         color: ART.cream,
         stroke,

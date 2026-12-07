@@ -27,6 +27,7 @@ import { body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { BoardTabs } from "../views/BoardTabs"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
+import { ScrollList } from "../views/ScrollList"
 
 type Section = (typeof PROFILE_SECTIONS)[number]
 
@@ -53,6 +54,7 @@ export class Profile extends Scene {
     private sections: Record<Section, GameObjects.Container>
     private tabs: BoardTabs<Section>
     private filters: Button[] = [] // the Run history tab's mode filter
+    private history: ScrollList // the Run history tab's rows
     private filter: (typeof HISTORY_FILTERS)[number] = "All"
 
     constructor() {
@@ -83,6 +85,7 @@ export class Profile extends Scene {
             container.setVisible(name === section)
         }
         for (const b of this.filters) b.setVisible(section === "Run history")
+        this.history.setVisible(section === "Run history")
         this.tabs.select(section)
     }
 
@@ -170,8 +173,9 @@ export class Profile extends Scene {
         return container
     }
 
-    // Past runs, newest first, under a mode filter (All, Survival, Timed). Each row: the mode's
-    // icon, the score, the run's length and orders filled, when, and a New best tag.
+    // Past runs, newest first, under a mode filter (All, Survival, Timed), in a list that
+    // scrolls. Each row: the mode's icon, the score, the run's length and orders filled, when,
+    // and a New best tag.
     private addHistory(): GameObjects.Container {
         const container = this.add.container(0, 0)
         const filterY = CONTENT_TOP + 26
@@ -188,41 +192,51 @@ export class Profile extends Scene {
                     f,
                     () => {
                         this.filter = f
-                        this.fillHistory(rows)
+                        this.history.scrollTo(0)
+                        this.fillHistory()
                     },
                     { style: "neutral", fontSize: 20 }
                 )
         )
-        const rows = this.add.container(0, 0)
-        container.add(rows)
-        this.fillHistory(rows)
+        const top = CONTENT_TOP + 64
+        this.history = new ScrollList(this, {
+            left: LEFT,
+            top,
+            width: CW,
+            height: CONTENT.bottom - top
+        })
+        this.fillHistory()
         return container
     }
 
-    private fillHistory(rows: GameObjects.Container): void {
-        rows.removeAll(true)
+    private fillHistory(): void {
+        const rows = this.history.clear()
         this.filters.forEach((b, i) => b.setSelected(HISTORY_FILTERS[i] === this.filter))
         const rowH = 80
-        const top = CONTENT_TOP + 64
-        filterRuns(RUN_HISTORY, this.filter).forEach((run, i) => {
-            const cy = top + rowH / 2 + i * (rowH + 8)
-            rows.add([
-                new Slice(this, "ui-card-parchment", CX, cy, CW, rowH),
+        const gap = 8
+        const w = CW - 14 // room for the scroll bar
+        const right = LEFT + w
+        const runs = filterRuns(RUN_HISTORY, this.filter)
+        runs.forEach((run, i) => {
+            const cy = rowH / 2 + i * (rowH + gap)
+            rows.add(
+                new Slice(this, "ui-card-parchment", LEFT + w / 2, cy, w, rowH),
                 addIcon(this, MODE_ICONS[run.mode], LEFT + 44, cy, 54),
                 addIcon(this, "stat-icon-score", LEFT + 100, cy - 14, 28),
                 this.add
                     .text(LEFT + 122, cy - 14, formatCount(run.score), ink(24))
                     .setOrigin(0, 0.5),
                 this.add.text(LEFT + 88, cy + 17, runDetailText(run), body(17)).setOrigin(0, 0.5),
-                this.add.text(RIGHT - 22, cy + 17, run.when, body(16)).setOrigin(1, 0.5)
-            ])
+                this.add.text(right - 22, cy + 17, run.when, body(16)).setOrigin(1, 0.5)
+            )
             if (run.newBest) {
-                rows.add([
-                    new Slice(this, "ui-button-yellow", RIGHT - 82, cy - 15, 132, 34),
-                    this.add.text(RIGHT - 82, cy - 15, "New best", ink(16)).setOrigin(0.5)
-                ])
+                rows.add(
+                    new Slice(this, "ui-button-yellow", right - 82, cy - 15, 132, 34),
+                    this.add.text(right - 82, cy - 15, "New best", ink(16)).setOrigin(0.5)
+                )
             }
         })
+        rows.setContentHeight(runs.length * (rowH + gap) - gap)
     }
 
     // One card per almanac group: its title and count, then every entry, unseen ones as dark

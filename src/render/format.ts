@@ -18,7 +18,7 @@ import { MODES, upcomingRushWave } from "../sim/modes"
 import { progress } from "../sim/plot"
 import { timeLeft } from "../sim/orders"
 import { runLevel } from "../sim/difficulty"
-import { lifePriceFor, maxLivesFor, rerollPriceFor } from "../sim/main"
+import { MAX_START_POWER_UPS, lifePriceFor, maxLivesFor, rerollPriceFor } from "../sim/main"
 import { sellValueFor, storageCap, storageUsed } from "../sim/economy"
 import { UPGRADES, copyCount, effectAmount, modifiersFor, scalePct } from "../sim/upgrades"
 import {
@@ -197,9 +197,56 @@ function runKindNote(standard: boolean): string {
 }
 // The power-up slots' caption on the pre-run sheet.
 function powerUpSlotsNote(standard: boolean): string {
-    return standard ? "Not in Standard" : "Coming soon"
+    return standard ? "Not in Standard" : `Tap a slot · bring up to ${MAX_START_POWER_UPS}`
 }
 const NO_CROPS_TEXT = "Bring at least one crop"
+
+// How many crops a run brings: picked on the pre-run sheet's crop page.
+const CROPS_TO_BRING = 3
+const CROPS_FULL_TEXT = "Unpick a crop first"
+
+// Crops a run must bring: CROPS_TO_BRING, or every crop when there are fewer.
+function cropsNeeded(total: number): number {
+    return Math.min(CROPS_TO_BRING, total)
+}
+
+// The picks the pre-run sheet opens with: the last picks when they are still a full set of
+// known crops (in `ids` order), else the first cropsNeeded of `ids`.
+function defaultCropPicks(ids: string[], last: string[] | null = null): string[] {
+    const needed = cropsNeeded(ids.length)
+    const kept = ids.filter((id) => last?.includes(id) ?? false)
+    return kept.length === needed ? kept : ids.slice(0, needed)
+}
+
+// Tapping a crop on the crop page: unpicks a picked one, picks one while there is room. null
+// when every pick is taken (the page then says CROPS_FULL_TEXT). Kept in `ids` order.
+function toggleCropPick(ids: string[], picks: string[], id: string): string[] | null {
+    if (picks.includes(id)) return picks.filter((p) => p !== id)
+    if (picks.length >= cropsNeeded(ids.length)) return null
+    return ids.filter((i) => i === id || picks.includes(i))
+}
+
+// The crop page's count line: "2 / 3 picked", or "Ready: 3 crops" once the set is full.
+function cropPickText(picked: number, needed: number): string {
+    return picked === needed ? `Ready: ${needed} crops` : `${picked} / ${needed} picked`
+}
+
+// How many more of a power-up can go in `slot` on the pre-run sheet: the number owned, less
+// the copies already in the other slots.
+function powerUpsLeft(
+    owned: Record<string, number>,
+    slots: (string | null)[],
+    id: string,
+    slot: number
+): number {
+    const used = slots.filter((s, i) => i !== slot && s === id).length
+    return Math.max(0, (owned[id] ?? 0) - used)
+}
+
+// The power-up page's line on one power-up: how many are owned, and how many are still free.
+function powerUpOwnedText(owned: number, left: number): string {
+    return left === owned ? `Owned ×${owned}` : `Owned ×${owned} · ${left} left`
+}
 
 // The Settings pop-up's Reset save data button, its confirm step and what it says after.
 const RESET_SAVE_TEXT = "Reset save data"
@@ -510,6 +557,8 @@ export { cropRunStats, equipSkinText, NO_POWER_UPS_TEXT }
 export type { CropRunStat }
 export { modeDescription, LOCKED_HUB_ROWS, HUB_TABS, COMING_SOON_TEXT, SEED_PLACEHOLDER }
 export { TICKER_IDLE_TEXT, modeRulesText, NO_CROPS_TEXT, LEADERBOARD_SOON_TEXT }
+export { CROPS_TO_BRING, CROPS_FULL_TEXT, cropsNeeded, defaultCropPicks, toggleCropPick }
+export { cropPickText, powerUpsLeft, powerUpOwnedText, skinRow }
 export { RESET_SAVE_TEXT, RESET_CONFIRM_TEXT, RESET_DONE_TEXT, TAP_TO_START_TEXT, LOAD_FAILED_TEXT }
 
 type HowToPanel = { title: string; body: string }
@@ -872,3 +921,11 @@ function promotionTargetText(copy: OwnedUpgrade): string {
 
 export { shopTitleText, shopItemText, shopPriceText, ownedUpgradeText, sellRefundText }
 export { restockText, freeRestockText, shopButtonText, promotionTargetText }
+
+// A crop's skin slots in its Inventory row, when `fit` slots fit: every skin when they all
+// fit, else fit - 1 of them and a last slot for the `more` left out (opens them all).
+function skinRow(count: number, fit: number): { shown: number; more: number } {
+    if (count <= fit) return { shown: count, more: 0 }
+    const shown = Math.max(0, fit - 1)
+    return { shown, more: count - shown }
+}

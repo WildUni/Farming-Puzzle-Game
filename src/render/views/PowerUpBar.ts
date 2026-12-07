@@ -51,7 +51,8 @@ export class PowerUpBar {
     // `choosing` is the slot whose target is being picked, or null.
     update(state: GameState, choosing: number | null): void {
         const visible = state.allowPowerUps
-        const count = modifiersFor(state.upgrades).powerUpSlots
+        // Pre-loaded power-ups can fill past the slot count; each held one gets a slot.
+        const count = Math.max(modifiersFor(state.upgrades).powerUpSlots, state.powerUps.length)
         if (this.slots.length !== count) this.build(count)
         this.choosing = choosing
         this.tab.setVisible(visible)

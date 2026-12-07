@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
+    MAX_START_POWER_UPS,
     createGame,
     applyAction,
     step,
@@ -1253,6 +1254,41 @@ describe("plot count", () => {
 
 describe("power-ups: drops and use", () => {
     const on: GameConfig = { mode: "survival", allowPowerUps: true, allowEvents: false }
+
+    it("startPowerUps: holds the pre-loaded power-ups that can drop in this run, at most 3", () => {
+        const start = (c: GameConfig) => createGame(1, c).powerUps
+        expect(start({ ...on, startPowerUps: ["readyOne", "readyOne", "coinBag"] })).toEqual([
+            "readyOne",
+            "readyOne",
+            "coinBag"
+        ])
+        expect(MAX_START_POWER_UPS).toBe(3)
+        expect(
+            start({ ...on, startPowerUps: ["readyOne", "coinBag", "growthBoost", "orderFreeze"] })
+        ).toEqual(["readyOne", "coinBag", "growthBoost"])
+        // Unknown ids, another mode's power-ups and ones needing events (off here) are dropped.
+        expect(
+            start({ ...on, startPowerUps: ["nope", "comboFreeze", "goodOmen", "readyOne"] })
+        ).toEqual(["readyOne"])
+        expect(start({ ...on, allowEvents: true, startPowerUps: ["goodOmen"] })).toEqual([
+            "goodOmen"
+        ])
+        // None with power-ups off or in a Standard run.
+        expect(start({ ...on, allowPowerUps: false, startPowerUps: ["readyOne"] })).toEqual([])
+        expect(start({ ...on, standard: true, startPowerUps: ["readyOne"] })).toEqual([])
+        expect(start(on)).toEqual([])
+    })
+
+    it("startPowerUps past the slot count: a drop finds no free slot until one is used", () => {
+        const g = createGame(1, { ...on, startPowerUps: ["readyOne", "coinBag", "growthBoost"] })
+        const state: GameState = {
+            ...g,
+            plots: [{ state: "ready", cropId: "garlic" }, ...g.plots.slice(1)]
+        }
+        // Whatever the drop roll gives, the held list stays the three pre-loaded ones.
+        const after = apply(state, { type: "harvest", plot: 0 })
+        expect(after.powerUps).toEqual(["readyOne", "coinBag", "growthBoost"])
+    })
     const growingPlot = (readyAt: number): Plot => ({
         state: "growing",
         cropId: "garlic",

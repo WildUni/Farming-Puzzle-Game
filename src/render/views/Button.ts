@@ -2,7 +2,8 @@
 // across the play screen, the shop page, the pop-ups and the hub pages.
 // Styles: green (go), yellow (selected, prices), blue (tools), neutral (cream), red (alarm).
 // Disabled buttons are greyed out and ignore clicks. A selected button switches to its
-// `selectedStyle` (yellow by default).
+// `selectedStyle` (yellow by default). Every repaint sets the label's whole style (theme.ts's
+// ink and light both say what outline they have), so a label never keeps a stale outline.
 import { GameObjects, Scene } from "phaser"
 import { ART, ink, light } from "../theme"
 import { Slice, fitIcon } from "../art"
@@ -84,11 +85,20 @@ export class Button {
             .on("pointerdown", () => {
                 if (!this.enabled) return
                 this.press(0.95)
+                // Released anywhere (often over a pop-up the click opened), it springs back.
+                scene.input.once("pointerup", () => this.zone.active && this.press(1))
                 onClick()
             })
             .on("pointerup", () => this.press(1))
         this.layout()
         this.paint()
+    }
+
+    // Every part, back to front (for moving the button into a container such as a ScrollList).
+    get objects(): GameObjects.GameObject[] {
+        return this.icon === null
+            ? [this.bg, this.label, this.zone]
+            : [this.bg, this.icon, this.label, this.zone]
     }
 
     get bottom(): number {
@@ -145,6 +155,8 @@ export class Button {
     }
 
     setVisible(visible: boolean): this {
+        // A button hidden while pressed or pointed at never gets its pointerup or pointerout.
+        this.press(1)
         this.bg.setVisible(visible)
         this.label.setVisible(visible)
         this.icon?.setVisible(visible)
