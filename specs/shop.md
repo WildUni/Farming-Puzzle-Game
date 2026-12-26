@@ -327,6 +327,7 @@ The first `instant` upgrade: buying it changes an owned copy and is never stored
 **Buying and selling**
 
 - `buyItem` takes the price, marks the slot sold, and adds the upgrade (with a target where needed), power-up or life; refused for a bad or sold slot, too few coins, a Maxed card, a bad target, full power-up slots, full lives.
+- With a Giant order open, selling Bigger barn or buying a fake one shrinks its amounts to the new storage cap; one that still fits, and ordinary orders, are unchanged.
 - `sellUpgrade` removes the copy, pays its refund, and frees a copy and a target; refused for a bad index, not sellable, the last copy another copy `requires`, storage that wouldn't fit the smaller barn.
 
 **Shop-only upgrades**

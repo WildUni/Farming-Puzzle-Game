@@ -23,7 +23,15 @@ import {
 } from "./game_constants"
 import { plant, harvest, updateGrowth } from "./plot"
 import { clampLevel, cropLevelBonus } from "./crop_levels"
-import { createOrder, fitAmounts, fulfill, isExpired, timeLeft, ordersBlocked } from "./orders"
+import {
+    createOrder,
+    fitAmounts,
+    fulfill,
+    giantOpen,
+    isExpired,
+    timeLeft,
+    ordersBlocked
+} from "./orders"
 import { DIFFICULTY, runLevel, orderRulesFor, lifePriceFor, maxLivesFor } from "./difficulty"
 import { MODES, rushWaveAt, rushOrdersAt } from "./modes"
 import { isPairFill, orderPoints } from "./scoring"
@@ -551,12 +559,13 @@ function applyAction(state: GameState, action: Action, crops: CropTable): GameSt
                     }
                     // A Fake merchant card gives a fake copy, which wears off after fakeOrders.
                     if (item.fakeOrders !== undefined) {
-                        return withUpgrade(paid, {
+                        const faked = withUpgrade(paid, {
                             id: item.id,
                             tier: item.tier,
                             target: null,
                             fakeOrdersLeft: item.fakeOrders
                         })
+                        return withFittedGiant(faked)
                     }
                     return withUpgrade(paid, { id: item.id, tier: item.tier, target })
                 }
@@ -571,11 +580,11 @@ function applyAction(state: GameState, action: Action, crops: CropTable): GameSt
         case "sellUpgrade": {
             if (!canSell(state, action.index)) return null
             const copy = state.upgrades[action.index]
-            return {
+            return withFittedGiant({
                 ...state,
                 upgrades: state.upgrades.filter((_, i) => i !== action.index),
                 coins: state.coins + sellRefund(copy)
-            }
+            })
         }
 
         case "openShop":
@@ -721,6 +730,19 @@ function giantOrder(state: GameState, coinsPct: number, timePct: number): Order 
         tip: state.orders.reduce((sum, o) => sum + o.tip, 0),
         mixed: false,
         giant: { orders: state.orders.length, coinsPct }
+    }
+}
+
+// Shrinks an open Giant order to the storage cap again. For the moves that can lower the cap:
+// selling Bigger barn and buying a fake one. Nothing changes when it already fits.
+function withFittedGiant(state: GameState): GameState {
+    if (!giantOpen(state)) return state
+    const cap = storageCap(state)
+    return {
+        ...state,
+        orders: state.orders.map((o) =>
+            o.giant === null ? o : { ...o, required: fitAmounts(o.required, cap) }
+        )
     }
 }
 

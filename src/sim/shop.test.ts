@@ -35,6 +35,7 @@ import type {
     Action,
     GameConfig,
     GameState,
+    Order,
     OwnedUpgrade,
     ShopConfig,
     ShopItem,
@@ -614,6 +615,51 @@ describe("buying and selling", () => {
         const next = apply(state, { type: "sellUpgrade", index: 0 })
         expect(next.upgrades).toEqual([own("greenhouse", "rare", 0)])
         expect(next.coins).toBe(state.coins + sellRefund(own("bigTips", "epic")))
+    })
+
+    it("shrinks an open Giant order again when Bigger barn is sold or faked", () => {
+        const order = (required: Record<string, number>, giant: Order["giant"]): Order => ({
+            id: 0,
+            required,
+            value: 300,
+            expiresAt: 5000,
+            timeLimit: 5000,
+            small: false,
+            rush: false,
+            tip: 4,
+            mixed: false,
+            giant
+        })
+        const merged = { orders: 3, coinsPct: 150 }
+        const fake: ShopItem = {
+            kind: "upgrade",
+            id: "biggerBarn",
+            tier: "common",
+            sold: false,
+            fakeOrders: 2
+        }
+        const barn = inShop([fake], {
+            upgrades: [own("biggerBarn")]
+        })
+        const base = storageCap({ ...barn, upgrades: [] })
+        const giant = order({ carrot: storageCap(barn) - 5, garlic: 5 }, merged)
+        const moves: Action[] = [
+            { type: "sellUpgrade", index: 0 },
+            { type: "buyItem", slot: 0 }
+        ]
+        for (const move of moves) {
+            const next = apply({ ...barn, orders: [giant] }, move)
+            const { required, ...rest } = next.orders[0]
+            expect(storageCap(next)).toBe(base)
+            expect(required.carrot + required.garlic).toBe(base)
+            expect({ ...rest, required: giant.required }).toEqual(giant)
+
+            // One that still fits, and ordinary orders, are left alone.
+            const small = order({ carrot: 3 }, merged)
+            expect(apply({ ...barn, orders: [small] }, move).orders).toEqual([small])
+            const plain = order({ carrot: 100 }, null)
+            expect(apply({ ...barn, orders: [plain] }, move).orders).toEqual([plain])
+        }
     })
 
     it("refuses sellUpgrade in each case, saying why", () => {
