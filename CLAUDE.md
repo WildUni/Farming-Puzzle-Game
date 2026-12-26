@@ -6,13 +6,13 @@ A farming/order-fulfilment puzzle game built on Phaser 4 + TypeScript + Vite (st
 
 ## Commands
 
-- `npm run dev-nolog` — dev server on http://localhost:8080 (hot reload). Prefer this over `npm run dev`, which also runs `log.js` (the template's anonymous telemetry ping). `.claude/launch.json` has a `dev` config for it.
-- `npm run build-nolog` — production build to `dist/`.
+- `npm run dev` — dev server on http://localhost:8080 (hot reload). `.claude/launch.json` has a `dev` config for it. (`dev-nolog` and `build-nolog` are old names for `dev` and `build`.)
+- `npm run build` — production build to `dist/`.
 - `npm test` — Vitest in watch mode. CI runs `npx vitest run` (single pass) on Node 24.
 - Single file: `npx vitest run src/sim/main.test.ts`; single test by name: `npx vitest run -t "buyLife"`.
 - `npm run lint` — ESLint (flat config, `eslint.config.mjs`).
 - `npm run format` / `npm run format:check` — Prettier (4-space indent, no semicolons, double quotes, no trailing commas, width 100).
-- Type check (no script): `npx tsc --noEmit`.
+- `npm run typecheck` — type check of `src/` and the Supabase functions (`supabase/tsconfig.json`). CI runs this, lint, the format check and a build besides the tests.
 
 ## Architecture
 
@@ -34,7 +34,7 @@ The code is split into a pure simulation and a Phaser renderer:
 
 ### Game loop and replay
 
-`render/scenes/Game.ts` owns a run: it calls `step` on a fixed tick (with a catch-up cap), and routes every player move through `act()`, which calls `applyAction` and appends `{ tick, action }` to an action log. A run is fully reproducible from `seed + config + log`; `replay` in `sim/verification.ts` rebuilds it for score checking. Debug keys in `Game`: P/Esc pause, R restart same seed, L print the action log.
+`render/scenes/Game.ts` owns a run: it calls `step` on a fixed tick (with a catch-up cap), and routes every player move through `act()`, which calls `applyAction` and appends `{ tick, action }` to an action log. A run is fully reproducible from `seed + config + log`; `replay` in `sim/verification.ts` rebuilds it for score checking. P/Esc pauses. Dev builds only: R restart same seed, L print the action log, the backtick key opens the debug menu.
 
 ## Specs-first workflow
 

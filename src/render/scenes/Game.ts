@@ -17,7 +17,7 @@ import { getSave, putSave } from "../saves"
 import { beginRun, online, watchScene } from "../online"
 import type { GameData } from "../online"
 import type { RunTicket } from "../../app/online"
-import { MARGIN, TEXT, light } from "../theme"
+import { DEBUG_TEXT, MARGIN, light } from "../theme"
 import { addCover } from "../art"
 import { PLAY } from "../views/layout"
 import { OrdersView } from "../views/OrdersView"
@@ -82,7 +82,7 @@ export class Game extends Scene {
     private debugPanel: DebugPanel | null // dev builds only
     private debugged: boolean // the debug menu changed this run, so its log won't replay
     private bestLine: string | null // the summary's high-score line, set once when the run ends
-    private debug: GameObjects.Text
+    private debug: GameObjects.Text | null // dev builds only
 
     constructor() {
         super("Game")
@@ -177,11 +177,13 @@ export class Game extends Scene {
             () => this.restartNewSeed(),
             () => this.scene.start("MainMenu", this.menuData())
         )
-        this.debug = this.add
-            .text(MARGIN, PLAY.barTop - 4, "", { ...TEXT.debug, fontSize: 13 })
-            .setOrigin(0, 1)
-            .setAlpha(0.7)
-            .setDepth(1000)
+        this.debug = import.meta.env.DEV
+            ? this.add
+                  .text(MARGIN, PLAY.barTop - 4, "", DEBUG_TEXT)
+                  .setOrigin(0, 1)
+                  .setAlpha(0.7)
+                  .setDepth(1000)
+            : null
 
         const keys = this.input.keyboard!
         keys.on("keydown-P", () => this.togglePause())
@@ -190,9 +192,11 @@ export class Game extends Scene {
                 this.stopChoosing()
             else this.togglePause()
         })
-        keys.on("keydown-R", () => this.scene.restart(this.runData(this.seed)))
-        keys.on("keydown-L", () => this.printLog())
-        keys.on("keydown-BACKTICK", () => this.debugPanel?.toggle())
+        if (import.meta.env.DEV) {
+            keys.on("keydown-R", () => this.scene.restart(this.runData(this.seed)))
+            keys.on("keydown-L", () => this.printLog())
+            keys.on("keydown-BACKTICK", () => this.debugPanel?.toggle())
+        }
 
         this.render()
     }
@@ -262,7 +266,7 @@ export class Game extends Scene {
         this.gameOver.update(this.state, this.bestLine ?? "")
         if (this.shown !== null) this.playCues(cues(this.shown, this.state))
         this.shown = this.state
-        this.debug.setText(debugText(this.state, this.seed, this.paused, this.debugged))
+        this.debug?.setText(debugText(this.state, this.seed, this.paused, this.debugged))
         this.debugPanel?.update(this.state)
     }
 

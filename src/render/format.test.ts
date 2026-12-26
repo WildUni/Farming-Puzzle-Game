@@ -43,13 +43,10 @@ import {
     scarecrowText,
     raccoonText,
     timerText,
-    plotText,
-    orderText,
     nextOrderText,
     nextArrivalText,
     isFogged,
     statRows,
-    cropButtonText,
     orderTitle,
     orderCropRows,
     orderFooterText,
@@ -63,7 +60,6 @@ import {
     parseSeed,
     debugText,
     heartsText,
-    buyLifeText,
     upgradeCardText,
     upgradeStatLines,
     STAT_LABELS,
@@ -87,11 +83,8 @@ import {
     storageText,
     storageFill,
     isStorageFull,
-    sellAmount,
-    barnCropText,
     sellButtonText,
     miracleGrowText,
-    makeFertilizerText,
     fertilizeText,
     rerollText,
     shopItemText,
@@ -100,7 +93,6 @@ import {
     ownedUpgradeText,
     restockText,
     promotionTargetText,
-    shopTitleText,
     freeRestockText,
     shopButtonText
 } from "./format"
@@ -108,11 +100,11 @@ import { sellValue, storageUsed, rerollPrice } from "../sim/economy"
 import { ECONOMY } from "../sim/economy_config"
 import { createGame } from "../sim/main"
 import { buildCropTable } from "../sim/plot"
-import { lifePrice, levelFor, DIFFICULTY } from "../sim/difficulty"
+import { levelFor, DIFFICULTY } from "../sim/difficulty"
 import { ORDER_TICKS, TICKS_PER_SECOND } from "../sim/game_constants"
 import { MODES, comboPct } from "../sim/modes"
 import { SCORING, comboPctFor } from "../sim/scoring"
-import { UPGRADES, effectAmount, modifiersFor, scalePct } from "../sim/upgrades"
+import { UPGRADES, effectAmount, modifiersFor } from "../sim/upgrades"
 import { POWER_UPS } from "../sim/powerups"
 import { SHOP, sellRefund } from "../sim/shop"
 import { EVENTS } from "../sim/events"
@@ -151,34 +143,7 @@ describe("timerText", () => {
     })
 })
 
-describe("plotText", () => {
-    it("labels each plot state", () => {
-        expect(plotText({ state: "empty" }, 0)).toBe("empty")
-        expect(
-            plotText({ state: "growing", cropId: "garlic", plantedAt: 0, readyAt: 80 }, 40)
-        ).toBe("garlic\n50%")
-        expect(plotText({ state: "ready", cropId: "carrot" }, 0)).toBe("carrot\nREADY")
-    })
-})
-
-describe("orderText", () => {
-    it("shows crops needed, amount held, value and time left", () => {
-        const order: Order = {
-            id: 3,
-            required: { garlic: 4 },
-            value: 8,
-            expiresAt: 600,
-            timeLimit: 600,
-            small: false,
-            rush: false,
-            tip: 0,
-            mixed: false,
-            giant: null
-        }
-        const state = { ...game("timed"), tick: 100, inventory: { garlic: 2 } }
-        expect(orderText(order, state)).toBe("Order #3\ngarlic x4  (have 2)\nvalue 8   0:50")
-    })
-
+describe("order ticket text", () => {
     it("orderCropRows and orderFooterText split it up for the order ticket", () => {
         const order: Order = {
             id: 3,
@@ -344,27 +309,6 @@ describe("heartsText", () => {
     })
 })
 
-describe("buyLifeText", () => {
-    it("shows the next life's price", () => {
-        const state = { ...game("survival"), livesBought: 2, lives: 1 }
-        expect(buyLifeText(state)).toBe(`Buy life\n${lifePrice(2)} coins`)
-    })
-
-    it("says Lives full at the cap", () => {
-        expect(buyLifeText({ ...game("survival"), lives: MODES.survival.maxLives })).toBe(
-            "Lives full"
-        )
-    })
-
-    it("applies the life price upgrade", () => {
-        const upgrades = [{ id: "lifeDiscount", tier: "epic" as const, target: null }]
-        const state = { ...game("survival"), upgrades, lives: 1 }
-        const pct = 100 + effectAmount(UPGRADES.upgrades.lifeDiscount, 0, "epic")
-        const price = scalePct(lifePrice(0), pct)
-        expect(buyLifeText(state)).toBe(`Buy life\n${price} coins`)
-    })
-})
-
 // The stat line's arrow: no-break spaces either side, so the values never wrap apart.
 const ARROW = " → "
 
@@ -524,12 +468,6 @@ describe("gameOverText", () => {
             "Order points 50",
             "Final score 50"
         ])
-    })
-})
-
-describe("cropButtonText", () => {
-    it("shows the crop id and its grow time", () => {
-        expect(cropButtonText(crops.carrot)).toBe("carrot\n0:15")
     })
 })
 
@@ -871,14 +809,7 @@ describe("second batch text: fog, worms, sneak peek, steady pace", () => {
         expect(isFogged(game("survival"))).toBe(false)
     })
 
-    it("plotText hides growth in fog", () => {
-        const growing = { state: "growing" as const, cropId: "garlic", plantedAt: 0, readyAt: 100 }
-        expect(plotText(growing, 50, true)).toBe("garlic\n?")
-        expect(plotText(growing, 50)).toBe("garlic\n50%")
-        expect(plotText({ state: "ready", cropId: "garlic" }, 50, true)).toBe("garlic\nREADY")
-    })
-
-    it("orderText hides the time left in fog", () => {
+    it("the order ticket hides the time left in fog", () => {
         const order: Order = {
             id: 2,
             required: { garlic: 3 },
@@ -891,7 +822,6 @@ describe("second batch text: fog, worms, sneak peek, steady pace", () => {
             mixed: false,
             giant: null
         }
-        expect(orderText(order, fogged(12))).toBe("Order #2\ngarlic x3  (have 0)\nvalue 6   ?:??")
         expect(orderFooterText(order, fogged(12)).time).toBe("?:??")
     })
 
@@ -908,7 +838,7 @@ describe("second batch text: fog, worms, sneak peek, steady pace", () => {
             mixed: false,
             giant: null
         }
-        expect(orderText(order, game("survival")).split("\n")[0]).toBe("Order #4  SMALL")
+        expect(orderTitle(order)).toBe("Order #4  SMALL")
         expect(nextOrderText(order).split("\n")[0]).toBe("Next order  SMALL")
     })
 
@@ -925,12 +855,10 @@ describe("second batch text: fog, worms, sneak peek, steady pace", () => {
             mixed: false,
             giant: null
         }
-        expect(orderText(order, game("survival")).split("\n")[0]).toBe("Order #4  SMALL TIP +10")
+        expect(orderTitle(order)).toBe("Order #4  SMALL TIP +10")
         const mixed = { ...order, mixed: true }
-        expect(orderText(mixed, game("survival")).split("\n")[0]).toBe(
-            "Order #4  SMALL MIXED TIP +10"
-        )
-        expect(orderText({ ...order, small: false, tip: 0 }, game("survival"))).not.toContain("TIP")
+        expect(orderTitle(mixed)).toBe("Order #4  SMALL MIXED TIP +10")
+        expect(orderTitle({ ...order, small: false, tip: 0 })).not.toContain("TIP")
     })
 
     it("nextArrivalText says when the next regular order comes, only while one is on its way", () => {
@@ -1026,14 +954,14 @@ describe("rush wave text", () => {
 
     it("marks a rush order, before SMALL", () => {
         const order = rushOrder(5)
-        expect(orderText(order, game("timed")).split("\n")[0]).toBe("Order #5  RUSH")
+        expect(orderTitle(order)).toBe("Order #5  RUSH")
         const both = { ...order, small: true }
-        expect(orderText(both, game("timed")).split("\n")[0]).toBe("Order #5  RUSH SMALL")
+        expect(orderTitle(both)).toBe("Order #5  RUSH SMALL")
     })
 
     it("marks a Giant order with how many orders it merged, first", () => {
         const giant = { ...rushOrder(6), rush: false, tip: 4, giant: { orders: 3, coinsPct: 150 } }
-        expect(orderText(giant, game("timed")).split("\n")[0]).toBe("Order #6  GIANT x3 TIP +4")
+        expect(orderTitle(giant)).toBe("Order #6  GIANT x3 TIP +4")
     })
 
     it("counts down the warning in whole seconds, rounding up", () => {
@@ -1088,19 +1016,8 @@ describe("barn panel and reroll text", () => {
         )
     })
 
-    it("sellAmount keeps the typed amount between 1 and what is held", () => {
-        expect(sellAmount("3", 5)).toBe(3)
-        expect(sellAmount(" 9 ", 5)).toBe(5)
-        expect(sellAmount("0", 5)).toBe(1)
-        expect(sellAmount("", 5)).toBe(1)
-        expect(sellAmount("abc", 5)).toBe(1)
-        expect(sellAmount("4", 0)).toBe(1)
-    })
-
     it("button labels show counts, coins and costs", () => {
         const s = { ...game("survival"), inventory: { garlic: 4 }, fertilizer: 2 }
-        expect(barnCropText("garlic", s)).toBe("garlic\n4")
-        expect(barnCropText("carrot", s)).toBe("carrot\n0")
         expect(sellButtonText(s, crops.carrot, 3)).toBe(
             `Sell 3\n+${sellValue(crops.carrot, 3)} coins`
         )
@@ -1137,10 +1054,6 @@ describe("barn panel and reroll text", () => {
         expect(sellButtonText({ ...crashed, tick: 20 }, crops.carrot, 8)).toBe(
             `Sell 8\n+${sellValue(crops.carrot, 8)} coins`
         )
-        expect(makeFertilizerText(crops.garlic)).toBe(
-            `Make fertilizer\nuses ${crops.garlic.fertilizerCost} garlic`
-        )
-        expect(makeFertilizerText(crops.garlic, false)).toBe("Make fertilizer\nneeds Compost")
         expect(fertilizeText(s)).toBe("Fertilize\n2 held")
         expect(rerollText({ ...s, rerollsThisOffer: 2 })).toBe(`Reroll\n${rerollPrice(2)} coins`)
     })
@@ -1248,7 +1161,7 @@ describe("shop text", () => {
         expect(sellRefundText(last, 0)).toBe("Fake: 1 order left")
     })
 
-    it("restockText, freeRestockText, shopButtonText, promotionTargetText, shopTitleText", () => {
+    it("restockText, freeRestockText, shopButtonText, promotionTargetText", () => {
         const bank = (freeRestocks: number, restockProgress = 0) =>
             shopState({ shop: { ...shopState().shop, freeRestocks, restockProgress } })
         expect(restockText(shopState())).toBe(`Restock\n${SHOP.restock.price} coins`)
@@ -1259,7 +1172,6 @@ describe("shop text", () => {
         expect(shopButtonText(shopState())).toBe("Shop")
         expect(shopButtonText(bank(2))).toBe("Shop\n2 free")
         expect(promotionTargetText(own("fastGrowth", "rare"))).toBe("Fast growth\nRare → Epic")
-        expect(shopTitleText(shopState())).toBe("Shop  ·  200 coins")
     })
 })
 

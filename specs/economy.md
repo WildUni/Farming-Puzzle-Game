@@ -149,8 +149,7 @@ No action here reads the clock or moves the tick, so replays work as before: a r
 **Screen text** (in `format.test.ts`)
 
 - `storageText`, `storageFill` and `isStorageFull` for empty, part-full and full storage, and Timed's own cap.
-- `sellAmount` keeps the typed amount from 1 to what is held; blank or bad text is 1.
-- The barn and reroll button labels; `plotOverlays` marks a fertilized crop.
+- The sell and reroll button labels; `plotOverlays` marks a fertilized crop.
 
 **Rerolls**
 

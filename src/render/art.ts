@@ -8,42 +8,27 @@ import type { Scene } from "phaser"
 
 const ART_SCALE = 2 / 3
 
-const PACK = import.meta.glob(
+// Three art sets sit in src/assets, each a redraw of the one before with the same file names.
+// Only the files the game uses are listed here, because every file matched is shipped. The rest
+// of the older sets stays in the repo as source art.
+
+// Plot Rush v2, the newest: everything but its power-up and upgrade icons.
+const V2 = import.meta.glob(
+    ["../assets/PlotRush v2/*/*.png", "!**/powerup-*.png", "!**/upgrade-*.png"],
+    {
+        eager: true,
+        import: "default"
+    }
+) as Record<string, string>
+
+// The cartoon redraw: the power-up and upgrade icons, and what v2 doesn't have.
+const CARTOON = import.meta.glob(
     [
-        "../assets/PlotRush/Plot-Rush-Shared-UI/*.png",
-        "../assets/PlotRush/Plot-Rush-Loading-and-Hub/*.png",
-        "../assets/PlotRush/Plot-Rush-Section-3/*.png",
-        "../assets/PlotRush/Plot-Rush-Section-4/*.png",
-        "../assets/PlotRush/Plot-Rush-Section-5/*.png",
-        "../assets/PlotRush/Plot-Rush-Section-6/*.png",
-        // The hub pages' farm background and board frame.
-        "../assets/PlotRush/Plot-Rush-Menu-Assets/background/bg-farm-portrait.png",
-        "../assets/PlotRush/Plot-Rush-Menu-Assets/ui/ui-frame.png",
-        // Each crop's sprites live in crops/<crop>/: its icon and crop-bar picture (the crop out
-        // of the ground), its growth stages and its skins. The round menu portraits
-        // (crop-<crop>.png) and garlic's harvested picture and strip sit there too, unused.
-        "../assets/PlotRush/crops/*/crop-*-{icon,bar,stage2,stage3,stage4}.png",
-        "../assets/PlotRush/crops/*/skin-*.png"
+        "../assets/PlotRush-CartoonArt/*/{powerup,upgrade}-*.png",
+        "../assets/PlotRush-CartoonArt/*/{bg-run-farm,plot-tile-*,mode-icon-daily}.png"
     ],
     { eager: true, import: "default" }
 ) as Record<string, string>
-
-// The cartoon redraw of the pack (smooth style, same file names and sizes). A file here
-// replaces the pack's file of the same name. The play screen's background (bg-run-farm) and
-// plot tiles (plot-tile-left, -middle, -right) are cartoon-only.
-const CARTOON = import.meta.glob("../assets/PlotRush-CartoonArt/*/*.png", {
-    eager: true,
-    import: "default"
-}) as Record<string, string>
-
-// Plot Rush v2: the fresh art for every section (same file names and sizes as the pack, each
-// folder with an asset-manifest.json). It replaces any older file of the same name; what it
-// doesn't have (bg-run-farm and the plot tiles, mode-icon-daily) keeps the older art, and the
-// power-up and upgrade icons stay the cartoon redraw's (CARTOON_FIRST).
-const V2 = import.meta.glob("../assets/PlotRush v2/*/*.png", {
-    eager: true,
-    import: "default"
-}) as Record<string, string>
 
 // Keys the code uses whose v2 art has a new file name (from v2's manifests).
 const V2_ALIASES: Record<string, string> = {
@@ -55,31 +40,17 @@ const V2_ALIASES: Record<string, string> = {
     "ui-icon-storage": "ui-icon-storage-crate"
 }
 
-// Texture key -> file url, keyed by file name. Later sources win: the pack, then the cartoon
-// redraw, then v2 (with its aliases).
+// Texture key (the file name without `.png`) -> file url.
 const URLS: Record<string, string> = Object.fromEntries(
-    [...Object.entries(PACK), ...Object.entries(CARTOON), ...Object.entries(V2)].map(
-        ([path, url]) => [
-            path
-                .split("/")
-                .pop()!
-                .replace(/\.png$/, ""),
-            url
-        ]
-    )
+    Object.entries({ ...CARTOON, ...V2 }).map(([path, url]) => [
+        path
+            .split("/")
+            .pop()!
+            .replace(/\.png$/, ""),
+        url
+    ])
 )
-for (const [key, file] of Object.entries(V2_ALIASES)) {
-    if (file in URLS) URLS[key] = URLS[file]
-}
-// Power-up and upgrade icons stay the cartoon redraw's, over v2's.
-const CARTOON_FIRST = /^(powerup|upgrade)-/
-for (const [path, url] of Object.entries(CARTOON)) {
-    const key = path
-        .split("/")
-        .pop()!
-        .replace(/\.png$/, "")
-    if (CARTOON_FIRST.test(key)) URLS[key] = url
-}
+for (const [key, file] of Object.entries(V2_ALIASES)) URLS[key] = URLS[file]
 
 function loadArt(scene: Scene): void {
     for (const [key, url] of Object.entries(URLS)) scene.load.image(key, url)

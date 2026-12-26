@@ -1,5 +1,4 @@
 import { Boot } from "./scenes/Boot"
-import { GameOver } from "./scenes/GameOver"
 import { Game as MainGame } from "./scenes/Game"
 import { HowTo } from "./scenes/HowTo"
 import { Inventory } from "./scenes/Inventory"
@@ -23,7 +22,7 @@ const config: Phaser.Types.Core.GameConfig = {
         autoCenter: Scale.CENTER_BOTH
     },
     dom: { createContainer: true },
-    scene: [Boot, Preloader, MainMenu, Inventory, Store, Profile, HowTo, MainGame, Shop, GameOver]
+    scene: [Boot, Preloader, MainMenu, Inventory, Store, Profile, HowTo, MainGame, Shop]
 }
 
 const StartGame = (parent: string) => {

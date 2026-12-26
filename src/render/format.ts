@@ -6,7 +6,6 @@ import type {
     GameState,
     ModifierStat,
     Order,
-    Plot,
     Crop,
     CropTable,
     OwnedUpgrade,
@@ -18,16 +17,9 @@ import type {
 } from "../sim/types"
 import { TICKS_PER_SECOND, TIERS } from "../sim/game_constants"
 import { MODES, upcomingRushWave } from "../sim/modes"
-import { progress } from "../sim/plot"
 import { timeLeft, ordersBlocked } from "../sim/orders"
 import { runLevel } from "../sim/difficulty"
-import {
-    MAX_START_POWER_UPS,
-    lifePriceFor,
-    maxLivesFor,
-    orderRules,
-    rerollPriceFor
-} from "../sim/main"
+import { MAX_START_POWER_UPS, maxLivesFor, orderRules, rerollPriceFor } from "../sim/main"
 import { sellValueFor, storageCap, storageUsed } from "../sim/economy"
 import { UPGRADES, copyCount, effectAmount, modifiersFor, scalePct } from "../sim/upgrades"
 import {
@@ -58,13 +50,6 @@ function heartsText(lives: number, max: number = lives): string {
     if (cap > MAX_HEARTS) return `♥ x${held}`
     if (cap === 0) return "none"
     return "♥".repeat(held) + "♡".repeat(cap - held)
-}
-
-// Label on the buy-life button: the next life's price (upgrades applied), or "Lives full" at
-// the cap.
-function buyLifeText(state: GameState): string {
-    if (state.lives >= maxLivesFor(state)) return "Lives full"
-    return `Buy life\n${lifePriceFor(state)} coins`
 }
 
 // Tier name as shown on a card, e.g. "Rare".
@@ -318,7 +303,6 @@ function runKindNote(standard: boolean): string {
 function powerUpSlotsNote(standard: boolean): string {
     return standard ? "Not in Standard" : `Tap a slot · bring up to ${MAX_START_POWER_UPS}`
 }
-const NO_CROPS_TEXT = "Bring at least one crop"
 
 // How many crops a run brings: picked on the pre-run sheet's crop page.
 const CROPS_TO_BRING = 3
@@ -432,28 +416,6 @@ function isFogged(state: GameState): boolean {
     return fogged(state.activeEffects, state.tick)
 }
 
-// Label inside a plot square: crop id plus growth, or "empty". In fog the growth shows as "?".
-function plotText(plot: Plot, now: number, fog = false): string {
-    switch (plot.state) {
-        case "empty":
-            return "empty"
-        case "growing":
-            return `${plot.cropId}\n${fog ? "?" : `${Math.floor(progress(plot, now) * 100)}%`}`
-        case "ready":
-            return `${plot.cropId}\nREADY`
-    }
-}
-
-// Text on an order card: one line per required crop, then value and time left ("?:??" in fog).
-function orderText(order: Order, state: GameState): string {
-    const lines = Object.entries(order.required).map(
-        ([cropId, amount]) => `${cropId} x${amount}  (have ${state.inventory[cropId] ?? 0})`
-    )
-    const time = isFogged(state) ? "?:??" : formatClock(timeLeft(order, state.tick))
-    lines.push(`value ${order.value}   ${time}`)
-    return `${orderTitle(order)}\n${lines.join("\n")}`
-}
-
 // An order ticket's crop rows: the crop, how many it wants, and how many are held.
 function orderCropRows(
     order: Order,
@@ -545,11 +507,6 @@ function comboText(state: GameState): string {
     return `${mult} ${formatClock(state.comboEndsAt - state.tick)}`
 }
 
-// Label on a plant-picker button: crop id and how long it takes to grow.
-function cropButtonText(crop: Crop): string {
-    return `${crop.id}\n${formatClock(crop.growTicks)}`
-}
-
 // The sections the Inventory page's toggle switches between.
 const INVENTORY_SECTIONS = ["Crops", "Power-ups"] as const
 
@@ -635,15 +592,12 @@ export {
     formatClock,
     timerText,
     comboText,
-    plotText,
-    orderText,
     orderTitle,
     orderCropRows,
     orderFooterText,
     nextOrderText,
     nextArrivalText,
     statRows,
-    cropButtonText,
     cropName,
     cropStatsText,
     INVENTORY_SECTIONS
@@ -679,7 +633,7 @@ function debugText(state: GameState, seed: number, paused: boolean, debugged = f
 }
 
 export { orderTimeFraction, isOrderUrgent, parseSeed, debugText, MAX_SEED }
-export { heartsText, buyLifeText, gameOverText, gameOverTitle }
+export { heartsText, gameOverText, gameOverTitle }
 export { tierName, upgradeDescription, upgradeCardText, upgradeStatLines, STAT_LABELS }
 export { targetTitle, targetText }
 export { PLAYABLE_MODES, modeName, modeButtonText, modeBestText, bestScoreText, soundButtonText }
@@ -688,7 +642,7 @@ export { cropLevelText, cropXpText, levelBonusText, levelUpText, LEVEL_UP_SHORT_
 export { cropRunStats, equipSkinText, NO_POWER_UPS_TEXT }
 export type { CropRunStat }
 export { modeDescription, LOCKED_HUB_ROWS, HUB_TABS, COMING_SOON_TEXT, SEED_PLACEHOLDER }
-export { TICKER_IDLE_TEXT, modeRulesText, NO_CROPS_TEXT, LEADERBOARD_SOON_TEXT }
+export { TICKER_IDLE_TEXT, modeRulesText, LEADERBOARD_SOON_TEXT }
 export { CROPS_TO_BRING, CROPS_FULL_TEXT, cropsNeeded, defaultCropPicks, toggleCropPick }
 export { cropPickText, powerUpsLeft, powerUpOwnedText, skinRow }
 export { GROWTH_RING_FRAMES, growthRingFrame }
@@ -895,29 +849,9 @@ function isStorageFull(state: GameState): boolean {
     return storageUsed(state) >= storageCap(state)
 }
 
-// The amount typed in the sell box, as a whole number from 1 to `held` (1 when nothing is
-// held). Blank or bad text counts as 1.
-function sellAmount(text: string, held: number): number {
-    const n = Number.parseInt(text.trim(), 10)
-    if (!Number.isFinite(n) || n < 1) return 1
-    return Math.max(1, Math.min(n, held))
-}
-
-// Label on a crop button in the barn panel: the crop and how many are held.
-function barnCropText(cropId: string, state: GameState): string {
-    return `${cropId}\n${state.inventory[cropId] ?? 0}`
-}
-
 // Label on the Sell button: how many, and the coins they pay (with Premium produce).
 function sellButtonText(state: GameState, crop: Crop, amount: number): string {
     return `Sell ${amount}\n+${sellValueFor(state, crop, amount)} coins`
-}
-
-// Label on the Make fertilizer button: what one fertilizer costs in the selected crop, or that
-// the Compost upgrade is needed first.
-function makeFertilizerText(crop: Crop, allowed = true): string {
-    if (!allowed) return "Make fertilizer\nneeds Compost"
-    return `Make fertilizer\nuses ${crop.fertilizerCost} ${crop.id}`
 }
 
 // Label on a crop row's Sell all button on the shop page: everything held and what it pays.
@@ -941,8 +875,8 @@ function rerollText(state: GameState): string {
     return `Reroll\n${rerollPriceFor(state)} coins`
 }
 
-export { storageText, storageFill, isStorageFull, sellAmount, barnCropText, sellButtonText }
-export { makeFertilizerText, fertilizeText, rerollText, sellAllText, compostText }
+export { storageText, storageFill, isStorageFull, sellButtonText }
+export { fertilizeText, rerollText, sellAllText, compostText }
 
 // Label on the Miracle grow button: ready, or the time left on its recharge.
 function miracleGrowText(state: GameState): string {
@@ -954,11 +888,6 @@ export { miracleGrowText }
 
 // ---------------------------------------------------------------------------------------------
 // Shop (see specs/ui.md)
-
-// Title line on the shop panel: the coins held.
-function shopTitleText(state: GameState): string {
-    return `Shop  ·  ${state.coins} coins`
-}
 
 // Text on a shop stock card, its first line the name the ribbon shows: an upgrade like a pick
 // card (Promotion has no copy count or stat line), a power-up's button text, or a life with the
@@ -1053,7 +982,7 @@ function promotionTargetText(copy: OwnedUpgrade): string {
     return `${UPGRADES.upgrades[copy.id].name}\n${tierName(copy.tier)} → ${tierName(next)}`
 }
 
-export { shopTitleText, shopItemText, shopPriceText, ownedUpgradeText, sellRefundText }
+export { shopItemText, shopPriceText, ownedUpgradeText, sellRefundText }
 export { restockText, freeRestockText, shopButtonText, promotionTargetText }
 
 // A crop's skin slots in its Inventory row, when `fit` slots fit: every skin when they all

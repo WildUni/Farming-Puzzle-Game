@@ -15,7 +15,6 @@ export class Boot extends Scene {
 
     // Only what the loading screen itself needs; everything else loads in Preloader.
     preload() {
-        this.load.image("background", "assets/bg.png")
         this.load.image("loading-bg", loadingBg)
         this.load.image("loading-title", loadingTitle)
         this.load.image("loading-plot", loadingPlot)

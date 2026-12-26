@@ -4,7 +4,7 @@ What the player sees for each mode, after the UI plan (`notes/UI Plan.md`). Phas
 
 ## Art
 
-Every screen except the loading screen is drawn from the Plot Rush art pack (`src/assets/PlotRush/Plot-Rush-Shared-UI`, `-Loading-and-Hub`, `-Section-3` … `-Section-6`, and `crops/<crop>/` for every crop sprite: each crop's icon and crop-bar picture, growth stages and skins; the round menu portraits there are unused), laid out after the Figma wireframes and the asset list. `render/art.ts` loads the whole pack in Preloader (texture key = file name without `.png`) and holds the helpers. Two newer sets load over it, each replacing any older file of the same name: the cartoon redraw in `src/assets/PlotRush-CartoonArt/`, then **Plot Rush v2** in `src/assets/PlotRush v2/` (the fresh art for every section, same file names and sizes, each folder with an `asset-manifest.json`). v2 renamed four files, so `V2_ALIASES` in `art.ts` points the old keys at them: `ui-frame` → `ui-board-frame`, `ui-icon-shop` → `ui-icon-shop-stall`, `ui-icon-storage` → `ui-icon-storage-crate`, and the hub background `bg-farm-portrait` → `bg-board` (v2's plain farm; its `bg-hub-page` has the title sign painted in for v2's new hub layout, and would clash with the logo and board drawn today). The power-up and upgrade icons (`powerup-*`, `upgrade-*`) stay the cartoon redraw's, over v2's (`CARTOON_FIRST`). What v2 doesn't have keeps the older art: the play screen's background (`bg-run-farm`) and plot tiles (`plot-tile-left`, `-middle`, `-right`), both cartoon-only, and `mode-icon-daily`. v2 art not used yet: `bg-hub-page`, `plot-bed-raised`, `fx-sparkle`, and the new hub layout's pieces (`ui-nav-tile`, `ui-nav-tile-selected`, `ui-button-tab-blue`, `ui-button-primary`, `ui-ribbon`, `ui-segment-track`, `ui-board-vines`, `ui-picture-inset`, `ui-skin-slot`, `-locked`, `-ring`, `ui-icon-crops`, `ui-icon-yield`, `ui-wheat-sprig`).
+Every screen except the loading screen is drawn from the Plot Rush art, laid out after the Figma wireframes and the asset list. `render/art.ts` loads it in Preloader (texture key = file name without `.png`) and holds the helpers. Most of it is **Plot Rush v2** in `src/assets/PlotRush v2/` (each folder with an `asset-manifest.json`). v2 renamed four files, so `V2_ALIASES` in `art.ts` points the old keys at them: `ui-frame` → `ui-board-frame`, `ui-icon-shop` → `ui-icon-shop-stall`, `ui-icon-storage` → `ui-icon-storage-crate`, and the hub background `bg-farm-portrait` → `bg-board` (v2's plain farm; its `bg-hub-page` has the title sign painted in for v2's new hub layout, and would clash with the logo and board drawn today). From the cartoon redraw in `src/assets/PlotRush-CartoonArt/` come the power-up and upgrade icons (`powerup-*`, `upgrade-*`) and what v2 doesn't have: the play screen's background (`bg-run-farm`), the plot tiles (`plot-tile-left`, `-middle`, `-right`) and `mode-icon-daily`. The original pack in `src/assets/PlotRush/` only supplies the loading screen. Files the game doesn't use stay in the repo as source art but aren't matched by `art.ts`, so they aren't shipped; new art goes in the v2 folder. v2 art not used yet: `bg-hub-page`, `plot-bed-raised`, `fx-sparkle`, and the new hub layout's pieces (`ui-nav-tile`, `ui-nav-tile-selected`, `ui-button-tab-blue`, `ui-button-primary`, `ui-ribbon`, `ui-segment-track`, `ui-board-vines`, `ui-picture-inset`, `ui-skin-slot`, `-locked`, `-ring`, `ui-icon-crops`, `ui-icon-yield`, `ui-wheat-sprig`).
 
 - `Slice`: a frame cut in nine so it stretches with sharp corners (wood frames, parchment cards, tickets, tiles, bars). Unlike Phaser's NineSlice it can be tinted, which tier ribbons, bars and disabled buttons need. Pill-shaped pieces (buttons, bars, ribbons) scale to their height so their caps stay round.
 - `Bar`: the cream bar track with a fill tinted green, red or blue.
@@ -412,7 +412,7 @@ Shown over the board as soon as `status` is `'ended'`: a wooden panel with troph
 - Two buttons:
     - **Restart:** a new run of the same mode on a new random seed.
     - **Menu:** back to the hub, with the mode just played selected.
-- The R debug key still restarts the same mode on the same seed.
+- The R debug key (dev builds only, like the debug line, L and the debug menu) still restarts the same mode on the same seed.
 
 ## Debug overlay
 
@@ -448,18 +448,17 @@ Three sections, top to bottom:
 - `debugText` includes the mode, and `DEBUGGED` only when the run was changed by the debug menu.
 - `upgradeCardText` shows name, description with that tier's values (a tiered and a non-tiered example, and one with two effects), the stat line and the copy count after picking; it never names the tier.
 - `upgradeStatLines`: one line per stat for a two-effect upgrade; the run's totals before and after; no line for a stat already at its cap; `Off → On` for an on/off upgrade; none for Promotion; `STAT_LABELS` has every stat.
-- `buyLifeText` shows the price with the `lifePricePct` modifier applied.
 - `powerUpButtonText` gives the name, then the text with `{seconds}` filled from `durationFor`, with and without Long-lasting.
 - `shownEffects` and `ordersFrozen` leave out an effect on its `endsAt` tick; `shownEffects` lists only power-up effects.
 - `newsText` gives the headline from announcement to `warnAt` and `null` after, and for events without news; `eventBannerText` is `null` during the news. `scarecrowText` counts down to `scarecrowUntil`. `plotOverlays` marks `cloverPlots`.
 - `eventBannerText` for the warning of an untargeted and a plot event, for a running lasting event, rounding seconds up, and `null` with no event.
 - `plotOverlays` for each row of the overlay table, including a shielded plot left out of Frost and Crows.
 - `activeEffectText` shows the name and seconds left, rounding up: `1s` with one tick left, `10s` with 100.
-- `isFogged` follows the fog effect's working ticks; `plotText` shows `?` for a growing crop in fog; `orderText` shows `?:??` in fog.
+- `isFogged` follows the fog effect's working ticks; `orderFooterText` shows `?:??` in fog.
 - `nextOrderText` lists the next order's crops and value.
 - `nextArrivalText` gives `Next order in 0:05` while a regular order is on its way (rush orders don't fill the board), and `null` with the board empty or full, the order due on the next step, a Giant order open, or the run over.
-- `orderText` and `nextOrderText` add `SMALL` to the title of a halved order; `orderText` adds `TIP +N` after it for a tipped order, and nothing with no tip; `MIXED` comes before the tip on a mixed order.
-- `heartsText(lives, max)` shows a full heart per life and an empty one up to the cap; `buyLifeText` says `Lives full` at the cap.
+- `orderTitle` and `nextOrderText` add `SMALL` to the title of a halved order; `orderTitle` adds `TIP +N` after it for a tipped order, and nothing with no tip; `MIXED` comes before the tip on a mixed order.
+- `heartsText(lives, max)` shows a full heart per life and an empty one up to the cap.
 - `plotOverlays` marks every plot Worms are working on.
 - The Level row and the game-over level follow `runLevel` (Steady pace).
 - Storage, selling, fertilizer and reroll text: see the "Screen text" tests in [economy.md](economy.md). `sellButtonText` shows Premium produce's boosted price, and a Price crash's lower one while it works.

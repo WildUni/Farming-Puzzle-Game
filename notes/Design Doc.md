@@ -256,7 +256,7 @@ Vercel serves the game as a static site, and Supabase holds everything else: pla
 
 | Piece | Runs on | What it does |
 | --- | --- | --- |
-| Web build | Vercel, static `dist/` from `npm run build-nolog` | Serves the game, with a preview link for each pull request |
+| Web build | Vercel, static `dist/` from `npm run build` | Serves the game, with a preview link for each pull request |
 | Player identity | Supabase Auth: anonymous and emailed codes; Google and Apple later | Gives every player a user id on first launch with no sign-up. Creating an account links a login to that same id |
 | Run check | Supabase Edge Functions `start-run` and `submit-run` | Replays the seed and action log with the same `src/sim` code and stores a summary of the run |
 | Data | Supabase Postgres | Profiles, runs, leaderboard views and daily challenges; later the wallet and purchases |

@@ -1,0 +1,13 @@
+{
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        "allowJs": true,
+        "paths": {
+            "npm:@supabase/supabase-js@2.121.0": ["../node_modules/@supabase/supabase-js"],
+            "npm:@supabase/supabase-js@2.121.0/cors": [
+                "../node_modules/@supabase/supabase-js/dist/cors.d.mts"
+            ]
+        }
+    },
+    "include": ["functions", "deno.d.ts"]
+}

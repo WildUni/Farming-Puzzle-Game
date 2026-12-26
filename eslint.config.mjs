@@ -4,13 +4,7 @@ import tseslint from "typescript-eslint"
 
 export default tseslint.config(
     {
-        ignores: [
-            "dist/",
-            "node_modules/",
-            "public/",
-            "log.js",
-            "supabase/functions/_shared/game.js"
-        ]
+        ignores: ["dist/", "node_modules/", "public/", "supabase/functions/_shared/game.js"]
     },
     js.configs.recommended,
     tseslint.configs.recommended,
