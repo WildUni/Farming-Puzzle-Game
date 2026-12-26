@@ -97,6 +97,31 @@ function ordersBlocked(state: GameState): boolean {
     return giantOpen(state) || (state.mode === "timed" && state.tick < state.giantPenaltyUntil)
 }
 
+// Shrinks amounts to `limit` crops in total, in proportion, when they add up to more. Every crop
+// keeps at least 1; crops left over from rounding down go to the largest remainders, ties by crop
+// id. Expects amounts >= 1 and a limit of at least one crop per kind.
+function fitAmounts(required: Record<string, number>, limit: number): Record<string, number> {
+    const entries = Object.entries(required)
+    const total = entries.reduce((sum, [, n]) => sum + n, 0)
+    if (total <= limit) return required
+    // One of each crop is set aside; the rest of the limit is shared over the rest of the amounts.
+    const room = Math.max(0, limit - entries.length)
+    const extra = total - entries.length
+    const shares = entries.map(([cropId, n]) => ({
+        cropId,
+        amount: 1 + Math.floor(((n - 1) * room) / extra),
+        remainder: ((n - 1) * room) % extra
+    }))
+    const left = room - shares.reduce((sum, s) => sum + s.amount - 1, 0)
+    const byRemainder = [...shares].sort(
+        (a, b) => b.remainder - a.remainder || (a.cropId < b.cropId ? -1 : 1)
+    )
+    const bumped = new Set(byRemainder.slice(0, left).map((s) => s.cropId))
+    return Object.fromEntries(
+        shares.map((s) => [s.cropId, s.amount + (bumped.has(s.cropId) ? 1 : 0)])
+    )
+}
+
 export {
     createOrder,
     orderValue,
@@ -104,6 +129,7 @@ export {
     fulfill,
     isExpired,
     timeLeft,
+    fitAmounts,
     giantOpen,
     ordersBlocked
 }

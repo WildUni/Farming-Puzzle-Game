@@ -78,6 +78,10 @@ What an order for `required` pays: `amount × crop.value`, added up over its cro
 - It is 0 on tick `expiresAt`, the last tick the order can still be filled. Use `isExpired`, not `timeLeft === 0`, to check whether an order has failed.
 - Used by the order card's countdown bar and by the speed bonus in scoring.
 
+### `fitAmounts(required, limit): Record<string, number>`
+
+Shrinks an order's amounts to `limit` crops in total, in proportion, when they add up to more; otherwise returns them as they are. Every crop keeps at least 1, no amount grows, and crops left over from rounding down go to the largest remainders, ties by crop id. Giant order uses it with the storage cap (see [powerups.md](powerups.md)).
+
 ### `giantOpen(state): boolean`
 
 `true` while an open order has `giant` set (a Giant order, see [powerups.md](powerups.md)).
@@ -129,6 +133,11 @@ What an order for `required` pays: `amount × crop.value`, added up over its cro
 
 - Open on `expiresAt − 1` and on `expiresAt`, expired on `expiresAt + 1` and after.
 - `timeLeft` counts down to 0 and stays at 0.
+
+**`fitAmounts`**
+
+- Amounts at or under the limit (`Infinity` included) are unchanged.
+- Over it, they add up to exactly the limit, stay in proportion, keep at least 1 of each crop and never grow; ties go by crop id, whatever the key order.
 
 **`giantOpen` / `ordersBlocked`**
 

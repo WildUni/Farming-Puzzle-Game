@@ -23,7 +23,7 @@ import {
 } from "./game_constants"
 import { plant, harvest, updateGrowth } from "./plot"
 import { clampLevel, cropLevelBonus } from "./crop_levels"
-import { createOrder, fulfill, isExpired, timeLeft, ordersBlocked } from "./orders"
+import { createOrder, fitAmounts, fulfill, isExpired, timeLeft, ordersBlocked } from "./orders"
 import { DIFFICULTY, runLevel, orderRulesFor, lifePriceFor, maxLivesFor } from "./difficulty"
 import { MODES, rushWaveAt, rushOrdersAt } from "./modes"
 import { isPairFill, orderPoints } from "./scoring"
@@ -57,6 +57,7 @@ import {
 import { EVENTS, announceEvent, endEvent, gapTicks, startEvent } from "./events"
 import { POWER_UPS, rollDrop, canUsePowerUp, durationFor, dropTable } from "./powerups"
 import {
+    storageCap,
     storageFree,
     sellValueFor,
     fertilizerAllowed,
@@ -697,7 +698,9 @@ function applyAction(state: GameState, action: Action, crops: CropTable): GameSt
 }
 
 // Giant order: every open order merged into one. Amounts, values and tips add up; its time is
-// timePct% of the orders' time left added up. Takes the next order id; draws nothing.
+// timePct% of the orders' time left added up. An order is filled all at once, so amounts past
+// the storage cap shrink to fit it (the value and tip don't). Takes the next order id; draws
+// nothing.
 function giantOrder(state: GameState, coinsPct: number, timePct: number): Order {
     const required: Record<string, number> = {}
     for (const o of state.orders) {
@@ -709,7 +712,7 @@ function giantOrder(state: GameState, coinsPct: number, timePct: number): Order 
     const timeLimit = Math.max(1, scalePct(left, timePct))
     return {
         id: state.nextOrderId,
-        required,
+        required: fitAmounts(required, storageCap(state)),
         value: state.orders.reduce((sum, o) => sum + o.value, 0),
         expiresAt: state.tick + timeLimit,
         timeLimit,

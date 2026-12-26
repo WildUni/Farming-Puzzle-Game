@@ -5,6 +5,7 @@ import {
     fulfill,
     isExpired,
     timeLeft,
+    fitAmounts,
     giantOpen,
     ordersBlocked,
     orderValue
@@ -334,6 +335,37 @@ describe("isExpired and timeLeft", () => {
         expect(timeLeft(garlicOrder, 599)).toBe(1)
         expect(timeLeft(garlicOrder, 600)).toBe(0)
         expect(timeLeft(garlicOrder, 700)).toBe(0)
+    })
+})
+
+describe("fitAmounts", () => {
+    it("leaves amounts at or under the limit alone", () => {
+        expect(fitAmounts({ carrot: 3, garlic: 2 }, 5)).toEqual({ carrot: 3, garlic: 2 })
+        expect(fitAmounts({ carrot: 300 }, Infinity)).toEqual({ carrot: 300 })
+    })
+
+    it("shrinks in proportion to exactly the limit, keeping at least 1 of each crop", () => {
+        expect(fitAmounts({ carrot: 40 }, 25)).toEqual({ carrot: 25 })
+        expect(fitAmounts({ carrot: 21, garlic: 21 }, 22)).toEqual({ carrot: 11, garlic: 11 })
+        expect(fitAmounts({ carrot: 60, garlic: 1 }, 25)).toEqual({ carrot: 24, garlic: 1 })
+    })
+
+    it("gives crops left over from rounding to ties by crop id, whatever the key order", () => {
+        expect(fitAmounts({ garlic: 20, carrot: 20 }, 25)).toEqual({ carrot: 13, garlic: 12 })
+    })
+
+    it("never asks for more than before, and always adds up to the limit", () => {
+        for (let a = 1; a <= 30; a += 1) {
+            for (let b = 1; b <= 30; b += 1) {
+                const before = { carrot: a, garlic: b, pumpkin: 17 }
+                const after = fitAmounts(before, 25)
+                const total = after.carrot + after.garlic + after.pumpkin
+                expect(total).toBe(Math.min(25, a + b + 17))
+                expect(after.carrot).toBeLessThanOrEqual(a)
+                expect(after.garlic).toBeLessThanOrEqual(b)
+                expect(Math.min(after.carrot, after.garlic, after.pumpkin)).toBeGreaterThan(0)
+            }
+        }
     })
 })
 

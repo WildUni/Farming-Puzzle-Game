@@ -98,7 +98,7 @@ Built with the Day 8b shop rework, since it needs the restock bank (see [shop.md
 | Field       | Value                                                                                    |
 | ----------- | ---------------------------------------------------------------------------------------- |
 | `id`        | `nextOrderId` (which then goes up by 1)                                                  |
-| `required`  | each crop's amounts added up over the open orders                                        |
+| `required`  | each crop's amounts added up over the open orders, shrunk to the storage cap (below)     |
 | `value`     | the open orders' values added up                                                         |
 | `tip`       | the open orders' tips added up                                                           |
 | `timeLimit` | `max(1, scalePct(Σ timeLeft(order, tick), timePct))`, and `expiresAt = tick + timeLimit` |
@@ -108,6 +108,7 @@ Built with the Day 8b shop rework, since it needs the restock bank (see [shop.md
 
 - Refused with no order open, or while a giant order is open (`giantOpen`).
 - Works during a rush wave: the wave's orders are merged too.
+- **It always fits in storage.** An order is filled all at once, so when the summed amounts pass `storageCap(state)` they shrink in proportion to add up to exactly the cap (`fitAmounts`, see [orders.md](orders.md)). `value`, `tip`, the time and the coins keep the full sums. The cap is read once, when the power-up is used: a later Bigger barn doesn't raise the amounts.
 - No draws: the orders' streams are untouched.
 - **While it is open**, `step` makes no new orders: no top-up, and a rush wave due on one of those ticks is skipped (its orders never come; `rng.rush` is not drawn). Emergency order (`addOrder`) adds nothing while it is open.
 - **Filled** (by `deliver`, Finish one or Finish all), it counts as one filled order (one step of the combo, one toward the next upgrade offer and free restock). Its points are `orderPoints` on its `value`, as for any order. Its coins are the per-order pay (base pay, Big tips, Gold rush, Early bird on the giant order's own time) × `orders` × `coinsPct` %, plus its `tip`.
@@ -313,6 +314,7 @@ All three are marked `"needs": ["powerUps"]`, so they are never offered in a run
 - Combo freeze: refused with no streak; with a streak, the combo survives past its old `comboEndsAt` for the freeze's length; a failed order still breaks it; order timers keep running.
 - Auto harvest: ready crops are harvested on the next steps without a harvest action; full storage leaves them ready; after it ends they are left alone; the harvests roll drops.
 - Giant order: refused with no order open and while a giant order is open; merges every open order (rush orders included) into one with the summed amounts, value and tips, `timeLimit` 150% of the summed time left, `giant.orders` set, a new id, and no draws.
+- Giant order past the storage cap: the amounts add up to the cap (Bigger barn included), the value stays the full sum, and it can be delivered from full storage.
 - No new order (regular, rush or Emergency) arrives while it is open; the next order arrives on the tick after it is filled (the board is empty, so it doesn't wait), and the rest follow an interval apart.
 - Filled, it pays `coinsPct` % of `orders` per-order pays plus its tip, and counts as one filled order.
 - Failed in Survival: one life, then one more open order than the level allows until the penalty ends (filled an interval at a time). Failed in Timed: no order arrives for 10 s, then orders arrive again, one at once and the rest an interval apart.
@@ -327,6 +329,8 @@ All three are marked `"needs": ["powerUps"]`, so they are never offered in a run
 - [x] Ready all, Finish one, Finish all, Gold rush, Clean slate, Good omen.
 - [x] Combo freeze, Auto harvest and Giant order (Day 9).
 - [ ] Giant order numbers (150% coins, 150% time, weight 4, 30 s and +1 order in Survival, 10 s in Timed) are placeholders. Is skipping a rush wave that comes due while a giant order is open too harsh?
+- [x] A Giant order could ask for more crops than storage holds, so it could never be filled (Dec 2026): its amounts now shrink to the storage cap.
+- [ ] Selling Bigger barn back (or a fake one lowering the cap) while a Giant order is open can still leave it asking for more than storage holds. Should it shrink again?
 - [ ] Should Giant order also raise the score, not just coins? It sums the orders' values for now, so its only gain is coins (and the longer time).
 - [ ] Should Auto harvest's harvests roll power-up drops? They do for now, like Auto-harvester's.
 - [ ] Gold rush: keep "+5 coins per order for 15 s", or double coins for 15 s instead? (Also in the design doc's open questions.)

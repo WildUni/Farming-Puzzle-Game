@@ -2596,6 +2596,33 @@ describe("power-ups: Day 9", () => {
             expect(giant.required).toEqual({ carrot: 6 })
         })
 
+        it("shrinks the amounts to the storage cap, so it can be filled from full storage", () => {
+            const s = holding({
+                orders: [
+                    makeOrder({ id: 0, required: { carrot: 30 }, value: 240 }),
+                    makeOrder({ id: 1, required: { garlic: 20 }, value: 40 })
+                ]
+            })
+            const next = apply(s, { type: "usePowerUp", slot: 0 })
+            const giant = next.orders[0]
+            const total = Object.values(giant.required).reduce((sum, n) => sum + n, 0)
+            expect(total).toBe(storageCap(s))
+            expect(giant.required.carrot).toBeGreaterThan(giant.required.garlic)
+            expect(giant.value).toBe(280)
+            const stocked = { ...next, inventory: { ...giant.required } }
+            expect(apply(stocked, { type: "deliver", orderId: 2 }).ordersCompleted).toBe(1)
+        })
+
+        it("asks for more with Bigger barn, up to the raised storage cap", () => {
+            const s = holding({
+                upgrades: [{ id: "biggerBarn", tier: "common", target: null }],
+                orders: [makeOrder({ id: 0, required: { carrot: 100 } })]
+            })
+            expect(storageCap(s)).toBeGreaterThan(MODES.survival.storageCap)
+            const giant = apply(s, { type: "usePowerUp", slot: 0 }).orders[0]
+            expect(giant.required).toEqual({ carrot: storageCap(s) })
+        })
+
         it("blocks new orders while open, and the board fills again after it is filled", () => {
             const s = apply(holding(), { type: "usePowerUp", slot: 0 })
             const waited = stepTo(s, 200)
