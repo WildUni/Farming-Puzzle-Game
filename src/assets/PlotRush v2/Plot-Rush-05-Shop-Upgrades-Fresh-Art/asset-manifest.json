@@ -1,0 +1,360 @@
+{
+  "section": "05-Shop-Upgrades",
+  "reference": "Plot Rush - Asset List (7)",
+  "art": "New smooth cartoon artwork, 4× base size",
+  "dependencies": {
+    "shared": [
+      "ui-frame-wood",
+      "ui-card-parchment",
+      "ui-card-band",
+      "ui-button-yellow",
+      "ui-button-neutral"
+    ],
+    "aliases": {
+      "ui-icon-storage": "Section 6: ui-icon-storage-crate"
+    },
+    "upgradeTier": "Tint the shared card band in game."
+  },
+  "sprites": [
+    {
+      "file": "shop-life.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "ui-badge-maxed.png",
+      "width": 96,
+      "height": 40
+    },
+    {
+      "file": "ui-icon-compost.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-paused.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-restock.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-sell.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "upgrade-big-pockets.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-big-spender.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-big-tips.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-bigger-barn.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-bigger-bumper.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-bird-net.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-bumper-harvest.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-calm-nerves.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-calm-skies.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-clear-orders.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-combo-builder.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-combo-keeper.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-compost.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-crow-decoy.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-discount-card.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-double-delivery.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-early-bird.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-early-warning.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-extra-heart.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-extra-plot.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-fast-growth.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-fast-restock.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-favorite-crop.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-festival-spirit.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-free-restock.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-frost-cover.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-good-fortune.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-good-neighbors.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-grand-finale.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-greenhouse.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-guard-dog.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-haggler.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-head-start.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-interest.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-irrigation.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-keen-eye.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-lantern.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-last-stand.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-life-discount.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-loaded-coin.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-long-summer.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-lucky-drops.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-lucky-stars.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-miracle-grow.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-mole-traps.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-patient-customers.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-pest-control.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-premium-produce.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-price-floor.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-promotion.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-quick-soil.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-rain-check.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-rainmaker.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-rich-soil.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-root-cellar.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-rush-pay.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-second-chance.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-second-wind.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-sneak-peek.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-steady-pace.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-weed-killer.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "upgrade-worm-farm.png",
+      "width": 96,
+      "height": 96
+    }
+  ]
+}

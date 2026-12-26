@@ -15,7 +15,7 @@ The game has three modes built on the same loop, plus shared systems for events,
 | Mode | Goal | How it ends | Mode-specific features |
 | --- | --- | --- | --- |
 | Survival | Last as long as possible | Lives run out | Limited lives; coins buy lives back |
-| Timed | Highest score in a set time | Timer runs out (it is never extended) | Several orders can arrive at once; combo multiplier; rush waves |
+| Timed | Highest score in a set time | Timer runs out (it is never extended) | Orders arrive every few seconds up to a cap; combo multiplier; rush waves that grow over the run |
 | Puzzle | Solve handcrafted levels | Order filled or failed | Orders and time limits shown before the start; plan first, then play in real time |
 |  |  |  |  |
 
@@ -181,7 +181,19 @@ Events are good or bad, and every one gives a warning before it hits. Every even
 
 ### Ending a Survival run
 
-Difficulty keeps rising until the player runs out of lives: tighter timers, more orders at once, and more frequent events. Rising life prices make sure every run ends eventually.
+Difficulty keeps rising until the player runs out of lives: tighter timers, more orders at once, orders arriving closer together, more orders asking for two crops, and more frequent events. Rising life prices make sure every run ends eventually.
+
+The ramp is deliberately slow (Dec 8, 2026): a level takes 6 filled orders, and each level changes the order rules only a little, so the last hand-tuned level comes after about 48 filled orders instead of 30. See `specs/difficulty.md` for the table.
+
+**There is no last level** (Dec 8, 2026). A strong farm could hold the last hand-tuned level for ever, so past it every level gets a step harder on its own: less time per order (down to 15 s), more orders open (up to 6), orders arriving closer together (down to 3 s), more mixed orders (up to 60%), and amounts that keep rising with no limit. That last one is what makes every run end, however good the build.
+
+**Bad events grow likelier** as the run goes on: the good-event chance (40%) drops 5 points for every 10 filled orders, down to 10% after 60. Good fortune still adds on top.
+
+### How orders arrive
+
+- **One at a time.** Orders don't refill every free place at once. A new order arrives every few seconds (Survival: 20 s on level 1 down to 6 s on the last; Timed: 8 s), up to the most the board can hold (the level's open-order count, 3 in Timed). An empty board gets an order at once, and while the board is full the clock waits, so a freed place fills a few seconds later. The board often shows fewer than its most, which gives the player room to breathe after a good stretch.
+- **Mixed orders.** An order can ask for two crops, for example 2 garlic + 1 carrot. The total amount is the same as a one-crop order's; it is split between the two. They only ask for crops the player brought. Survival starts with none and brings them in from level 2 (10%, rising to 40%); Timed has a flat 25%.
+- **Rush waves (Timed).** Rush orders sit outside the cap, so a wave never stops regular orders arriving. Later waves bring more: 2, then 3, then 4 (one more every 90 s of the run, at most 4).
 
 There is no early cash-out. A Survival run only ends when the player runs out of lives.
 
@@ -353,7 +365,8 @@ The device sends the run id from start-run and the action log with the player's 
 - [ ] Should Timed orders pay coins, and how many? For now they pay the same as Survival (base pay, Big tips, Early bird). Revisit once the shop exists: Timed may want its own, lower rate.
 - [ ] Should Scarecrow be an upgrade, an event or a power-up? For now it is a good event that keeps Crows and Birds away for 60 s.
 - [ ] Tune how long Combo freeze and Auto harvest last. Both are 10 s for now.
-- [ ] Tune how hard orders are: amounts, time limits and how they change with difficulty.
+- [ ] Tune how hard orders are: amounts, time limits and how they change with difficulty. The Dec 8 slower Survival ramp, the arrival intervals, the mixed-order chances and the growing rush waves are first guesses; check them in the Day 12 balance pass. A slower ramp means longer runs, so the 5–10 minute target may need revisiting.
+- [ ] Should Survival get rush waves too, with the count rising with the level?
 - [ ] Calm skies: for now it lengthens the gap between every event, good ones too, while Good fortune raises the share of good events. Should Calm skies cut only bad events instead?
 - [ ] Pest control: for now one upgrade bans Drought, Birds and Crows together. Should it be three upgrades, one per event?
 - [x] Plot unlocks: every run starts with 6 plots (2 rows). Filling orders adds none; only the Extra plot upgrade adds plots, a full row of 3 per copy, up to 3 copies, so a farm can reach all 15.

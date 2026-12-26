@@ -2,9 +2,12 @@ import type { Order, OrderRules, CropTable, RNGState, Inventory, GameState } fro
 import { pick, randomInt } from "./mulberry"
 import { DEFAULT_ORDER_RULES } from "./game_constants"
 
-// Creates a random single-crop order. Uses exactly two random draws:
-// the first picks the crop, the second picks the amount.
-// `rules` sets the time limit and amount range (maxOpenOrders is step's concern).
+// Creates a random order. The first draw picks the crop, the second the amount. Then, when it
+// can be mixed (mixChancePct > 0, at least two crops, amount >= 2), a third draw rolls 0-99;
+// below mixChancePct the order is mixed: a fourth draw picks a second crop from the rest and a
+// fifth how many of the amount (1 to amount - 1) it takes, so a mixed order asks for the same
+// total split between two crops. `rules` sets the time limit, amount range and mix chance
+// (maxOpenOrders and intervalTicks are step's concern).
 function createOrder(
     id: number,
     now: number,
@@ -18,10 +21,26 @@ function createOrder(
     const [cropId, afterCrop] = pick(rng, ids)
     const [amount, afterAmount] = randomInt(afterCrop, rules.minAmount, rules.maxAmount)
 
+    let required: Record<string, number> = { [cropId]: amount }
+    let after = afterAmount
+    if (rules.mixChancePct > 0 && ids.length >= 2 && amount >= 2) {
+        const [roll, afterRoll] = randomInt(after, 0, 99)
+        after = afterRoll
+        if (roll < rules.mixChancePct) {
+            const [second, afterSecond] = pick(
+                after,
+                ids.filter((c) => c !== cropId)
+            )
+            const [split, afterSplit] = randomInt(afterSecond, 1, amount - 1)
+            required = { [cropId]: amount - split, [second]: split }
+            after = afterSplit
+        }
+    }
+
     const order: Order = {
         id,
-        required: { [cropId]: amount },
-        value: amount * crops[cropId].value,
+        required,
+        value: orderValue(required, crops),
         expiresAt: now + rules.orderTicks,
         timeLimit: rules.orderTicks,
         small: false,
@@ -30,7 +49,12 @@ function createOrder(
         mixed: false,
         giant: null
     }
-    return [order, afterAmount]
+    return [order, after]
+}
+
+// What an order for `required` is worth: amount x crop value, added up over its crops.
+function orderValue(required: Record<string, number>, crops: CropTable): number {
+    return Object.entries(required).reduce((sum, [c, n]) => sum + n * crops[c].value, 0)
 }
 
 function canFulfill(order: Order, inventory: Inventory): boolean {
@@ -73,4 +97,13 @@ function ordersBlocked(state: GameState): boolean {
     return giantOpen(state) || (state.mode === "timed" && state.tick < state.giantPenaltyUntil)
 }
 
-export { createOrder, canFulfill, fulfill, isExpired, timeLeft, giantOpen, ordersBlocked }
+export {
+    createOrder,
+    orderValue,
+    canFulfill,
+    fulfill,
+    isExpired,
+    timeLeft,
+    giantOpen,
+    ordersBlocked
+}

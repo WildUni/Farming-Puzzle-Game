@@ -45,6 +45,7 @@ import {
     plotText,
     orderText,
     nextOrderText,
+    nextArrivalText,
     isFogged,
     statRows,
     cropButtonText,
@@ -63,6 +64,8 @@ import {
     heartsText,
     buyLifeText,
     upgradeCardText,
+    upgradeStatLines,
+    STAT_LABELS,
     upgradeDescription,
     targetTitle,
     targetText,
@@ -361,24 +364,34 @@ describe("buyLifeText", () => {
     })
 })
 
+// The stat line's arrow: no-break spaces either side, so the values never wrap apart.
+const ARROW = " → "
+
 describe("upgradeCardText", () => {
     const own = (id: string) => ({ id, tier: "common" as const, target: null })
 
-    it("shows name, tier, the tier's values and the copy count after picking", () => {
+    it("shows name, the tier's values, what picking it changes and the copy count", () => {
         const def = UPGRADES.upgrades.fastGrowth
         const pct = -effectAmount(def, 0, "rare")
         expect(upgradeCardText(def, "rare", [])).toBe(
             `Fast growth
-Rare
 Crops grow ${pct}% faster
+Growth time 100%${ARROW}${100 - pct}%
 1 / ${def.maxCopies}`
         )
-        expect(upgradeCardText(def, "rare", [own("fastGrowth"), own("bigTips")])).toBe(
+        const owned = [own("fastGrowth"), own("bigTips")]
+        const now = modifiersFor(owned).growthPct
+        expect(upgradeCardText(def, "rare", owned)).toBe(
             `Fast growth
-Rare
 Crops grow ${pct}% faster
+Growth time ${now}%${ARROW}${now - pct}%
 2 / ${def.maxCopies}`
         )
+    })
+
+    it("no longer names the tier: the ribbon's colour shows it", () => {
+        const text = upgradeCardText(UPGRADES.upgrades.fastGrowth, "rare", [])
+        expect(text).not.toContain("Rare")
     })
 
     it("fills every effect of a two-effect upgrade", () => {
@@ -392,12 +405,48 @@ Crops grow ${pct}% faster
 
     it("shows a non-tiered upgrade at its own tier", () => {
         const def = UPGRADES.upgrades.extraPlot
+        const added = effectAmount(def, 0, "rare")
         expect(upgradeCardText(def, "rare", [])).toBe(
             `Extra plot
-Rare
 A row of 3 more plots to plant on
+Extra plots 0${ARROW}${added}
 1 / ${def.maxCopies}`
         )
+    })
+})
+
+describe("upgradeStatLines", () => {
+    const own = (id: string, tier: Tier = "common") => ({ id, tier, target: null })
+
+    it("gives one before → after line per stat the upgrade moves", () => {
+        const def = UPGRADES.upgrades.favoriteCrop
+        const grow = effectAmount(def, 0, "epic")
+        const bonus = effectAmount(def, 1, "epic")
+        expect(upgradeStatLines(def, "epic", [])).toEqual([
+            `Growth time 100%${ARROW}${100 + grow}%`,
+            `Extra crops a harvest 0${ARROW}${bonus}`
+        ])
+    })
+
+    it("shows the run's totals, so a stat already at its cap gives no line", () => {
+        const def = UPGRADES.upgrades.fastGrowth
+        const min = UPGRADES.stats.growthPct.min
+        const many = Array.from({ length: 20 }, () => own("fastGrowth", "legendary"))
+        expect(modifiersFor(many).growthPct).toBe(min)
+        expect(upgradeStatLines(def, "legendary", many)).toEqual([])
+    })
+
+    it("shows on/off upgrades as Off → On, and Promotion has no line", () => {
+        expect(upgradeStatLines(UPGRADES.upgrades.sneakPeek, "rare", [])).toEqual([
+            `See the next order Off${ARROW}On`
+        ])
+        expect(upgradeStatLines(UPGRADES.upgrades.promotion, "epic", [])).toEqual([])
+    })
+
+    it("has a label for every stat", () => {
+        for (const stat of Object.keys(UPGRADES.stats)) {
+            expect(STAT_LABELS[stat as keyof typeof STAT_LABELS]).toBeDefined()
+        }
     })
 })
 
@@ -883,6 +932,36 @@ describe("second batch text: fog, worms, sneak peek, steady pace", () => {
         expect(orderText({ ...order, small: false, tip: 0 }, game("survival"))).not.toContain("TIP")
     })
 
+    it("nextArrivalText says when the next regular order comes, only while one is on its way", () => {
+        const o = (id: number, extra: Partial<Order> = {}): Order => ({
+            id,
+            required: { carrot: 2 },
+            value: 16,
+            expiresAt: 10_000,
+            timeLimit: 600,
+            small: false,
+            rush: false,
+            tip: 0,
+            mixed: false,
+            giant: null,
+            ...extra
+        })
+        const t = game("timed")
+        const one = { ...t, tick: 100, orders: [o(0)], nextOrderAt: 150 }
+        expect(nextArrivalText(one)).toBe("Next order in 0:05")
+        // Rush orders don't fill the board.
+        const rushed = { ...one, orders: [o(0), o(1, { rush: true }), o(2, { rush: true })] }
+        expect(nextArrivalText(rushed)).toBe("Next order in 0:05")
+        // Nothing to wait for: an empty board, a full board, the order due next step, a Giant
+        // order, or the run over.
+        expect(nextArrivalText({ ...one, orders: [] })).toBeNull()
+        expect(nextArrivalText({ ...one, orders: [o(0), o(1), o(2)] })).toBeNull()
+        expect(nextArrivalText({ ...one, nextOrderAt: 101 })).toBeNull()
+        const giant = o(0, { giant: { orders: 2, coinsPct: 150 } })
+        expect(nextArrivalText({ ...one, orders: [giant] })).toBeNull()
+        expect(nextArrivalText({ ...one, status: "ended" })).toBeNull()
+    })
+
     it("nextOrderText lists the next order's crops and value", () => {
         const order: Order = {
             id: 9,
@@ -1113,7 +1192,7 @@ describe("shop text", () => {
     it("shopItemText for an upgrade, Promotion, a power-up and a life", () => {
         const s = shopState({ lives: 2 })
         expect(shopItemText(s, 0)).toBe(upgradeCardText(UPGRADES.upgrades.bigTips, "rare", []))
-        expect(shopItemText(s, 1)).toBe("Promotion\nEpic\nRaise one owned upgrade by one tier")
+        expect(shopItemText(s, 1)).toBe("Promotion\nRaise one owned upgrade by one tier")
         expect(shopItemText(s, 2)).toBe("Order freeze\nOrder timers stop for 10 s\nPower-up")
         expect(shopItemText(s, 3)).toBe("Life\n♥♥♥")
         expect(shopItemText(shopState(), 3)).toBe("Life\nLives full")

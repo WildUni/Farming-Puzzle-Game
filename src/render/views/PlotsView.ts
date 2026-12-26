@@ -19,7 +19,7 @@ import { MAX_PLOTS, PLOT_COLUMNS } from "../../sim/game_constants"
 import { growthRingFrame, isFogged, plotOverlays } from "../format"
 import type { PlotOverlay } from "../format"
 import { ART, light } from "../theme"
-import { PLOT_TILES, cropStage, eventIcon, fitIcon, plotTile } from "../art"
+import { PLOT_TILES, cropHarvest, cropStage, eventIcon, fitIcon, plotTile } from "../art"
 import { fieldEdges, fieldRows } from "./layout"
 
 const MAX_ROWS = MAX_PLOTS / PLOT_COLUMNS // 5
@@ -203,8 +203,9 @@ export class PlotsView {
         })
     }
 
-    // Harvest pop: the plot punches up in size and coins burst out of it.
-    pop(plot: number): void {
+    // Harvest pop: the plot punches up in size, the harvested crop (crop-<crop>-harvest) jumps
+    // out of it and floats up, and a coin bursts out beside it.
+    pop(plot: number, cropId: string): void {
         const square = this.squares[plot]
         if (square === undefined) return
         const { root } = square
@@ -217,8 +218,32 @@ export class PlotsView {
             yoyo: true,
             ease: "Quad.Out"
         })
+        const key = cropHarvest(cropId)
+        const size = square.w * 0.6
+        const picked = fitIcon(this.scene.add.image(root.x, root.y - 10, key), key, size).setDepth(
+            61
+        )
+        const full = picked.scale
+        picked.setScale(full * 0.4)
+        this.scene.tweens.add({
+            targets: picked,
+            scale: full,
+            y: root.y - square.h * 0.9,
+            duration: 220,
+            ease: "Back.Out",
+            onComplete: () =>
+                this.scene.tweens.add({
+                    targets: picked,
+                    y: picked.y - 40,
+                    alpha: 0,
+                    delay: 180,
+                    duration: 320,
+                    ease: "Quad.In",
+                    onComplete: () => picked.destroy()
+                })
+        })
         const coin = this.scene.add
-            .image(root.x, root.y - 10, "fx-coin-pop-frame1")
+            .image(root.x + square.w * 0.3, root.y - 10, "fx-coin-pop-frame1")
             .setScale(0.9)
             .setDepth(60)
         let frame = 1
@@ -232,7 +257,7 @@ export class PlotsView {
         })
         this.scene.tweens.add({
             targets: coin,
-            y: root.y - 80,
+            y: root.y - 70,
             alpha: 0,
             duration: 420,
             ease: "Cubic.Out",

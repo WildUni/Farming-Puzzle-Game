@@ -226,13 +226,13 @@ Item cards marked with a paid-coin power-up tag remind the player that bringing 
 
 ## 6. In-run screens (wireframe changes)
 
-The Figma wireframe changes two in-run screens from the design doc: the play screen and the shop page. The free upgrade pick pop-up is unchanged.
+The Figma wireframe changes two in-run screens from the design doc: the play screen and the shop page. The free upgrade pick pop-up is unchanged apart from its cards (Dec 8, 2026): the coloured ribbon carries the upgrade's name, with no tier text (the colour is the tier), and under the description a green line says what picking it changes, e.g. "Growth time 100% → 95%". Shop cards do the same.
 
 ### Play screen
 
 - **Header, one row:** lives as hearts in Survival or time left in Timed, orders completed, score, coins, pause
 - **News ticker** under the header for event warnings; it never stops play
-- **Orders:** a row of order cards, each with the crops wanted, a countdown bar (green, then orange when time is short), reward and time left
+- **Orders:** a row of order cards, each with the crops wanted (one row per crop, so an order for two crops is a row taller), a countdown bar (green, then orange when time is short), reward and time left. Orders arrive one at a time, so the row often has free places; the next free place says when the next order comes ("Next order in 0:05")
 - **Plots:** up to 15, in 5 rows of 3, centered. Plots unlock during play and stay hidden until unlocked, so a new run shows only the unlocked rows. Plot art uses a slightly angled front view
 - **Power-ups tab** on the left edge with the held power-up slots; it may overlap the outer plots
 - **Crop bar:** always visible; the selected crop stays selected so several plots can be planted in a row
@@ -244,7 +244,7 @@ Not yet in Figma: the one-row header and the bottom bar. The wireframe still sho
 
 Two tabs instead of the design doc's three sections. Opening the page pauses the clock; "Back to farm" resumes it.
 
-- **Shop:** 6 items in 2 rows of 3 (upgrades, power-ups and, in Survival, lives), each with a tier band, icon, name, effect and price. Maxed items stay on show, greyed out. Below: the restock button, free restocks banked and progress to the next one. Below that, storage: a storage bar, fertilizer held, and a row per crop with Sell and Compost buttons
+- **Shop:** 6 items in 2 rows of 3 (upgrades, power-ups and, in Survival, lives), each with a tier band carrying the name (no tier text), icon, effect, what buying it changes ("Growth time 100% → 95%") and price. Maxed items stay on show, greyed out. Below: the restock button, free restocks banked and progress to the next one. Below that, storage: a storage bar, fertilizer held, and a row per crop with Sell and Compost buttons
 - **Your upgrades:** one row per owned upgrade with an image, tier stripe, effect and a Sell back button, in a scrolling list (the storage rows under the shop's stock scroll the same way)
 
 ## 7. Build order and open questions

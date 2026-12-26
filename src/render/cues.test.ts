@@ -32,7 +32,7 @@ describe("cues", () => {
     it("gives harvest for a plot that went from ready to empty", () => {
         const prev = { ...game(), plots: [ready, ready] }
         const next = { ...prev, plots: [empty, ready] }
-        expect(cues(prev, next)).toEqual([{ kind: "harvest", plot: 0 }])
+        expect(cues(prev, next)).toEqual([{ kind: "harvest", plot: 0, cropId: "garlic" }])
     })
 
     it("gives no harvest for a ready plot that started over (Moles)", () => {

@@ -313,9 +313,9 @@ All three are marked `"needs": ["powerUps"]`, so they are never offered in a run
 - Combo freeze: refused with no streak; with a streak, the combo survives past its old `comboEndsAt` for the freeze's length; a failed order still breaks it; order timers keep running.
 - Auto harvest: ready crops are harvested on the next steps without a harvest action; full storage leaves them ready; after it ends they are left alone; the harvests roll drops.
 - Giant order: refused with no order open and while a giant order is open; merges every open order (rush orders included) into one with the summed amounts, value and tips, `timeLimit` 150% of the summed time left, `giant.orders` set, a new id, and no draws.
-- No new order (regular, rush or Emergency) arrives while it is open; the board fills again on the tick after it is filled.
+- No new order (regular, rush or Emergency) arrives while it is open; the next order arrives on the tick after it is filled (the board is empty, so it doesn't wait), and the rest follow an interval apart.
 - Filled, it pays `coinsPct` % of `orders` per-order pays plus its tip, and counts as one filled order.
-- Failed in Survival: one life, then one more open order than the level allows until the penalty ends. Failed in Timed: no order arrives for 10 s, then the board fills again.
+- Failed in Survival: one life, then one more open order than the level allows until the penalty ends (filled an interval at a time). Failed in Timed: no order arrives for 10 s, then orders arrive again, one at once and the rest an interval apart.
 
 **Replay (`verification.test.ts`)**
 

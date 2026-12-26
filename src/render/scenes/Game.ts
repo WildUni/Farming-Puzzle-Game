@@ -262,7 +262,7 @@ export class Game extends Scene {
         for (const cue of list) {
             switch (cue.kind) {
                 case "harvest":
-                    this.plots.pop(cue.plot)
+                    this.plots.pop(cue.plot, cue.cropId)
                     break
                 case "score":
                     this.floatScore(cue.points, cue.orderId)

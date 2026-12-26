@@ -20,6 +20,7 @@ Returns a fresh state for a new run.
 | `inventory`                                                                                                | `{}`                                                                                                                                                                                                                                                             |
 | `orders`                                                                                                   | `[]`                                                                                                                                                                                                                                                             |
 | `nextOrderId`                                                                                              | `0`                                                                                                                                                                                                                                                              |
+| `nextOrderAt`                                                                                              | `0` (the first order arrives on tick 1)                                                                                                                                                                                                                          |
 | `score`, `ordersCompleted`, `ordersFailed`                                                                 | `0`                                                                                                                                                                                                                                                              |
 | `lives`                                                                                                    | Survival: `MODES.survival.startLives`. Other modes: `0`                                                                                                                                                                                                          |
 | `coins`, `livesBought`                                                                                     | `0`                                                                                                                                                                                                                                                              |
@@ -192,7 +193,7 @@ Price of the next life with upgrades applied: `scalePct(lifePrice(livesBought), 
 The order rules `step` uses for new orders.
 
 - **Survival:** `orderRulesFor(runLevel(state))` from `difficulty.ts` (the level slowed by Steady pace), with `orderTicks` scaled by the `orderTimePct` modifier (`scalePct`).
-- **Timed:** `DEFAULT_ORDER_RULES` with `maxOpenOrders` set to `MODES.timed.openOrders` (3), so a Timed run starts with 3 open orders and keeps 3 open. `orderTicks` is scaled by `orderTimePct` as in Survival (rush orders scale from the result).
+- **Timed:** `DEFAULT_ORDER_RULES` with `maxOpenOrders` set to `MODES.timed.openOrders` (3), `intervalTicks` to `MODES.timed.orderIntervalTicks` and `mixChancePct` to `MODES.timed.mixChancePct`, so a Timed run holds at most 3 regular orders, arriving one at a time. `orderTicks` is scaled by `orderTimePct` as in Survival (rush orders scale from the result).
 - **Puzzle:** the fixed `DEFAULT_ORDER_RULES` from `game_constants.ts` (`MAX_OPEN_ORDERS`, `ORDER_TICKS`, `ORDER_MIN_AMOUNT`, `ORDER_MAX_AMOUNT`).
 
 ### `step(state: GameState, crops: CropTable): GameState`
@@ -218,9 +219,9 @@ Returns a **new** state. The steps run in this order, each one using the result 
     - **Timed:** `tick >= MODES.timed.runTicks`. Ticks `0` to `MODES.timed.runTicks − 1` are playable.
     - **Survival:** `lives` is 0. Once ended, `applyAction` refuses every action, including `buyLife`.
     - **Puzzle:** no end condition yet (see Open items).
-7. **New orders:** with `rules = orderRules(state)`, while fewer than `rules.maxOpenOrders` orders are open, create one with `createOrder(nextOrderId, tick, rng.orders, crops, rules)`, add it to the **end** of `orders`, store the returned state in `rng.orders`, and add 1 to `nextOrderId`. **Small order:** with `smallOrderChance` above 0, each new order then draws `randomInt(rng.shrink, 0, 99)`; below the chance, every amount becomes `ceil(amount / 2)`, the value stays, and the order's `small` is set to `true` so the screen can mark it. **Second wind:** while `secondWind` is `true`, the first order made uses `orderTicks = scalePct(rules.orderTicks, secondWindPct)`, and `secondWind` becomes `false`. This also creates the first orders, on tick 1, and refills a slot the tick after an order is delivered or failed. If more orders are open than `maxOpenOrders` allows, none are removed; no new ones are made until the count drops.
+7. **New orders:** with `rules = orderRules(state)`. Rush orders (below) come first; then **at most one regular order** arrives per tick. The regular orders open are the open orders without `rush` (Emergency orders and the Giant order count; rush orders don't). When fewer than `rules.maxOpenOrders` regular orders are open, and either none is open or `tick >= nextOrderAt`, create one with `createOrder(nextOrderId, tick, rng.orders, crops, rules)` (which may make it mixed, see [orders.md](orders.md)), add it to the **end** of `orders`, store the returned state in `rng.orders`, add 1 to `nextOrderId` and set `nextOrderAt = tick + rules.intervalTicks`. While `rules.maxOpenOrders` or more regular orders are open, `nextOrderAt` is held at `tick + rules.intervalTicks`, so the next order comes `intervalTicks` after a place frees up. An **empty board never waits**: with no regular order open, one arrives on this tick whatever `nextOrderAt` says. This also creates the first order, on tick 1 (`nextOrderAt` starts at 0). **Small order:** with `smallOrderChance` above 0, each new order then draws `randomInt(rng.shrink, 0, 99)`; below the chance, every amount becomes `ceil(amount / 2)`, the value stays, and the order's `small` is set to `true` so the screen can mark it. **Second wind:** while `secondWind` is `true`, the next regular order made uses `orderTicks = scalePct(rules.orderTicks, secondWindPct)`, and `secondWind` becomes `false`. If more orders are open than `maxOpenOrders` allows, none are removed; no new ones are made until the count drops. While new orders are blocked (below), `nextOrderAt` doesn't change.
     - **Giant order:** while an open order has `giant` set, no orders are made at all (no top-up, and a rush wave due now is skipped without drawing). In Timed, none are made either while `tick < giantPenaltyUntil`. In Survival, `orderRules` adds `giantPenalty.extraOrders` to `maxOpenOrders` while `tick < giantPenaltyUntil`.
-    - **Rush wave (Timed):** before the top-up, if `rushWaveAt(tick)` is not `null`, `MODES.timed.rush.orders` rush orders are added to the end of `orders`, past `maxOpenOrders`. Each is made like a regular order (`createOrder` and the Small order roll, ids from `nextOrderId`) but draws from `rng.rush` instead of `rng.orders`, uses `orderTicks = scalePct(rules.orderTicks, rush.timePct)`, has `value = scalePct(value, rush.valuePct + rushValuePct)` (Rush pay) and `rush: true`. Second wind is not used. They count toward `maxOpenOrders`, so no regular order arrives until the board drops back below it. A failed rush order breaks the combo like any other.
+    - **Rush wave (Timed):** before the regular order, if `rushWaveAt(tick)` is not `null`, `rushOrdersAt(tick)` rush orders are added to the end of `orders` (2, 3 and 4 for the shipped waves: the count grows with the run up to `rush.orders.max`, see [modes.md](modes.md)). Each is made like a regular order (`createOrder` and the Small order roll, ids from `nextOrderId`) but draws from `rng.rush` instead of `rng.orders`, uses `orderTicks = scalePct(rules.orderTicks, rush.timePct)`, has `value = scalePct(value, rush.valuePct + rushValuePct)` (Rush pay) and `rush: true`. Second wind is not used, and `nextOrderAt` doesn't change. They sit **outside** `maxOpenOrders`: they don't count toward it, so regular orders keep arriving on their own clock while a wave is open. A failed rush order breaks the combo like any other.
 8. **Event announcement:** if `allowEvents`, no event is announced or running and `tick >= nextEventAt`, `announceEvent(state)` picks the next event from `rng.events` and stores it in `event`; if nothing is eligible, `nextEventAt = tick + gapTicks(state)`. Skipped when the run ended on this step.
    4a. **Auto-harvester** (after growth): every ready plot with `autoHarvest > 0` at it, or under a working Auto harvest effect (`autoHarvestAt`), is harvested exactly as the `harvest` action would (`harvestPlot`), in plot order; a plot Crows block, or with storage full, stays ready. See [shop.md](shop.md).
    4b. **Interest** (`withInterest`): when `tick >= nextInterestAt`, `coins += interestFor(state)` and `nextInterestAt += interest.everyTicks`. `step` doesn't run while the shop is open, so Interest's clock stops then. See [shop.md](shop.md).
@@ -233,7 +234,7 @@ Returns a **new** state. The steps run in this order, each one using the result 
 - While `upgradeOffer` is not `null`, returns `state` unchanged: time stops until `chooseUpgrade`.
 - Never changes `state` or anything inside it.
 - Never changes `score`, `ordersCompleted`, `coins`, `livesBought`, `bestCombo` or `powerUps`. Those only change through `applyAction`. `combo` only goes back to 0 in `step`; it only climbs through `applyAction`. `inventory` changes in `step` only when Helpful neighbor or Rot starts. `lives` only goes down in `step` (and up through `buyLife` and Extra heart). `activeEffects` gains entries through `usePowerUp` and lasting events; `step` only removes ended ones.
-- `rng.orders` changes only when orders are created (exactly two draws per order). `rng.upgrades` changes only when an upgrade offer is made (exactly two draws per card). `rng.events` changes only when an event is announced (two or three draws), Moles' block roll is made (one draw), or Birds (two per seeded plot) or Emergency order (two) start. `rng.lives` changes only on a failed order with Second chance (one draw each), `rng.shrink` only on a new order with Small order (one draw each), and `rng.rush` only when a rush wave starts (two draws per rush order). `step` never touches `rng.harvest` or `rng.drops`. No stream's draws depend on another's, so upgrade picks, harvests, drops, power-up use and events never change which orders come next.
+- `rng.orders` changes only when regular orders are created (as `createOrder` draws: two, or three or five with a mix chance). `rng.upgrades` changes only when an upgrade offer is made (exactly two draws per card). `rng.events` changes only when an event is announced (two or three draws), Moles' block roll is made (one draw), or Birds (two per seeded plot) or Emergency order (two) start. `rng.lives` changes only on a failed order with Second chance (one draw each), `rng.shrink` only on a new order with Small order (one draw each), and `rng.rush` only when a rush wave starts (`createOrder`'s draws per rush order). `step` never touches `rng.harvest` or `rng.drops`. No stream's draws depend on another's, so upgrade picks, harvests, drops, power-up use and events never change which orders come next.
 - Deterministic: the same arguments always give an equal result, so the same seed and the same actions always give the same run.
 
 ## Tests (`main.test.ts`)
@@ -301,12 +302,15 @@ Returns a **new** state. The steps run in this order, each one using the result 
 
 **`step`: orders** (run in Timed, where the order rules are the fixed constants)
 
-- In Timed, the first step fills up to `MODES.timed.openOrders` orders, with ids from 0, `expiresAt = tick + ORDER_TICKS`, and `nextOrderId` and `rng.orders` advanced to match `createOrder`.
+- In Timed, the first step opens one order (id 0, `expiresAt = tick + ORDER_TICKS`) and sets `nextOrderAt = 1 + orderIntervalTicks`; the next arrives on that tick and not before, and so on until `MODES.timed.openOrders` are open, with ids, `nextOrderId` and `rng.orders` matching `createOrder` with the Timed rules. A full board gets no more however long it waits.
+- `createGame` starts `nextOrderAt` at 0 in every mode.
+- An empty board gets an order on the next step whatever `nextOrderAt` says; a board with room but not empty waits for `nextOrderAt`.
+- While the board is full the clock is held: after a fill, the next order comes `intervalTicks` later.
 - Never opens more than `MODES.timed.openOrders` regular orders in Timed (rush waves add past it).
-- `orderRules` is `DEFAULT_ORDER_RULES` with `MODES.timed.openOrders` in Timed (with `orderTimePct` applied), and `DEFAULT_ORDER_RULES` in Puzzle.
+- `orderRules` is `DEFAULT_ORDER_RULES` with `MODES.timed.openOrders`, `orderIntervalTicks` and `mixChancePct` in Timed (with `orderTimePct` applied), and `DEFAULT_ORDER_RULES` (mix chance 0) in Puzzle.
 - An order is still open on its `expiresAt` tick and fails on the tick after: it is removed and `ordersFailed` goes up by 1.
 - A failed order is replaced on the same step with a new id, and the remaining orders keep their order.
-- A delivered order is replaced on the next step.
+- A delivered order that empties the board is replaced on the next step.
 
 **`step`: end of run**
 
@@ -319,8 +323,8 @@ Returns a **new** state. The steps run in this order, each one using the result 
 - Two orders failing on the same tick with one life left end the run at 0 lives, not −1.
 - The run ends on the tick lives reach 0, creates no new orders on that step, and refuses every action after, including `buyLife`.
 - A player who does nothing loses all lives in a fixed number of ticks. With level-1 rules (`T = orderTicks`, `k = maxOpenOrders`) and `L` lives, orders fail in groups of `k` every `T + 1` ticks starting on tick `T + 2`, so the run ends on tick `ceil(L / k) × (T + 1) + 1`. The test checks this formula against the shipped config and pins the default value.
-- New orders use the current level's rules: level-1 orders at the start, and after `ordersPerLevel` filled orders, new orders get level 2's time limit, amount range and open-order count.
-- Two or more orders are open at once when the level allows it.
+- New orders use the current level's rules: level-1 orders at the start, and after `ordersPerLevel` filled orders, new orders get level 2's time limit, amount range, arrival interval and open-order count (reached one interval at a time).
+- Two or more orders are open at once on the last level, once enough intervals have passed.
 
 **`step` with `applyAction`**
 
@@ -348,9 +352,11 @@ Returns a **new** state. The steps run in this order, each one using the result 
 **Timed rush waves**
 
 - `createGame` seeds `rng.rush` with salt 7.
-- On each wave tick, `rush.orders` orders with `rush: true` are added after the regular ones, with `timeLimit = scalePct(ORDER_TICKS, timePct)` and `value = scalePct(createOrder's value, valuePct)`, ids following on, and `rng.rush` advanced two draws per order.
+- On each wave tick, `rushOrdersAt(tick)` orders with `rush: true` are added after the regular ones, with `timeLimit = scalePct(ORDER_TICKS, timePct)` and `value = scalePct(createOrder's value, valuePct)`, ids following on, and `rng.rush` advanced as `createOrder` draws.
 - No rush orders on the ticks either side of a wave, and none in Survival.
-- A wave leaves `rng.orders` unchanged, and no regular order is made while the board is at or above `openOrders`.
+- A wave leaves `rng.orders` unchanged.
+- Rush orders don't count toward `openOrders`: with a wave open and one regular order filled, a regular order arrives once the interval has passed; with only rush orders open, a regular order arrives at once.
+- Later waves add more rush orders (`rushOrdersAt` at each wave tick), never above `rush.orders.max`.
 - A failed rush order breaks the combo.
 
 **Power-ups and effects** (see [powerups.md](powerups.md) and [effects.md](effects.md) for the full lists)
@@ -376,6 +382,9 @@ Returns a **new** state. The steps run in this order, each one using the result 
 `replay`, which rebuilds a run from its seed and action log, lives in `verification.ts` (see [verification.md](verification.md)).
 
 ## Open items
+
+- [x] Orders arrive over time (Dec 8, 2026): one regular order at a time, `intervalTicks` apart, up to `maxOpenOrders`; an empty board never waits; rush orders sit outside the cap and grow per wave.
+- [ ] Survival has no rush waves. If it gets them, scale their count with the level like the rest of the curve.
 
 - [ ] Plot count (Dec 2026): a run starts with 6 plots and only the Extra plot upgrade adds more, a row of 3 per copy. Its cap (3 copies, `extraPlots` max 9) lets a farm reach `MAX_PLOTS`, 15. Its price is a placeholder to tune.
 

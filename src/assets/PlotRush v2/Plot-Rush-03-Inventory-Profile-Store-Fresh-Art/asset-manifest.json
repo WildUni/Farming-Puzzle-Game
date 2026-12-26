@@ -1,0 +1,165 @@
+{
+  "section": "03-Inventory-Profile-Store",
+  "reference": "Plot Rush - Asset List (7)",
+  "art": "New smooth cartoon artwork, 4× base size",
+  "dependencies": {
+    "shared": [
+      "ui-avatar-frame",
+      "ui-avatar-*",
+      "ui-card-parchment",
+      "ui-button-yellow"
+    ],
+    "section2": [
+      "mode-icon-*"
+    ],
+    "section4": [
+      "crop-*-stage4",
+      "crop-*-icon"
+    ],
+    "skins": [
+      "wheat-golden",
+      "carrot-ruby",
+      "pumpkin-moon"
+    ],
+    "drawInGame": [
+      "locked-silhouettes"
+    ]
+  },
+  "sprites": [
+    {
+      "file": "skin-carrot-ruby-icon.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "skin-carrot-ruby-stage1.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-carrot-ruby-stage2.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-carrot-ruby-stage3.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-carrot-ruby-stage4.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-pumpkin-moon-icon.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "skin-pumpkin-moon-stage1.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-pumpkin-moon-stage2.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-pumpkin-moon-stage3.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-pumpkin-moon-stage4.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-wheat-golden-icon.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "skin-wheat-golden-stage1.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-wheat-golden-stage2.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-wheat-golden-stage3.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "skin-wheat-golden-stage4.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "stat-icon-combo.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "stat-icon-orders.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "stat-icon-runs.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "stat-icon-score.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "stat-icon-time.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "stat-icon-upgrade.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "store-bundle.png",
+      "width": 160,
+      "height": 160
+    },
+    {
+      "file": "store-pack-gems-l.png",
+      "width": 160,
+      "height": 160
+    },
+    {
+      "file": "store-pack-gems-m.png",
+      "width": 160,
+      "height": 160
+    },
+    {
+      "file": "store-pack-gems-s.png",
+      "width": 160,
+      "height": 160
+    },
+    {
+      "file": "store-pack-return.png",
+      "width": 160,
+      "height": 160
+    },
+    {
+      "file": "ui-icon-mystery-box.png",
+      "width": 96,
+      "height": 96
+    }
+  ]
+}

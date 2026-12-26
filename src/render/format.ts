@@ -2,6 +2,7 @@
 import type {
     GameMode,
     GameState,
+    ModifierStat,
     Order,
     Plot,
     Crop,
@@ -16,9 +17,15 @@ import type {
 import { TICKS_PER_SECOND, TIERS } from "../sim/game_constants"
 import { MODES, upcomingRushWave } from "../sim/modes"
 import { progress } from "../sim/plot"
-import { timeLeft } from "../sim/orders"
+import { timeLeft, ordersBlocked } from "../sim/orders"
 import { runLevel } from "../sim/difficulty"
-import { MAX_START_POWER_UPS, lifePriceFor, maxLivesFor, rerollPriceFor } from "../sim/main"
+import {
+    MAX_START_POWER_UPS,
+    lifePriceFor,
+    maxLivesFor,
+    orderRules,
+    rerollPriceFor
+} from "../sim/main"
 import { sellValueFor, storageCap, storageUsed } from "../sim/economy"
 import { UPGRADES, copyCount, effectAmount, modifiersFor, scalePct } from "../sim/upgrades"
 import {
@@ -71,14 +78,124 @@ function upgradeDescription(def: UpgradeDef, tier: Tier): string {
     })
 }
 
-// Text on an upgrade pick card: name, tier, what it does at that tier, and the copy count
+// How a stat reads in an upgrade's before → after line: its name, and how its value is shown
+// ("%": 95%, "s": 2 s, "flag": Off / On, "": a plain number).
+type StatLabel = { label: string; unit: "%" | "s" | "flag" | "" }
+
+// Every stat an upgrade can change, so a new stat can't ship without a label (the Record type
+// makes a missing one a compile error).
+const STAT_LABELS: Record<ModifierStat, StatLabel> = {
+    extraPlots: { label: "Extra plots", unit: "" },
+    growthPct: { label: "Growth time", unit: "%" },
+    yieldBonus: { label: "Extra crops a harvest", unit: "" },
+    bumperChance: { label: "Bumper chance", unit: "%" },
+    orderTimePct: { label: "Order time", unit: "%" },
+    coinsPerOrder: { label: "Bonus coins an order", unit: "" },
+    lifePricePct: { label: "Life price", unit: "%" },
+    dropChance: { label: "Drop chance", unit: "%" },
+    powerUpSlots: { label: "Power-up slots", unit: "" },
+    powerUpDurationPct: { label: "Power-up length", unit: "%" },
+    warnBonusSeconds: { label: "Extra event warning", unit: "s" },
+    goodEventPct: { label: "Good event chance", unit: "%" },
+    eventGapPct: { label: "Time between events", unit: "%" },
+    rainCutPct: { label: "Rain shower boost", unit: "%" },
+    sunnyDurationPct: { label: "Sunny spell length", unit: "%" },
+    deliverBonusPct: { label: "Generous customer bonus", unit: "%" },
+    frostDurationPct: { label: "Frost length", unit: "%" },
+    crowDurationPct: { label: "Crows' stay", unit: "%" },
+    moleBlockChance: { label: "Chance to stop Moles", unit: "%" },
+    shielded: { label: "Shielded from bad events", unit: "flag" },
+    bumperExtra: { label: "Crops a Bumper adds", unit: "" },
+    smallOrderChance: { label: "Small order chance", unit: "%" },
+    sneakPeek: { label: "See the next order", unit: "flag" },
+    pestBan: { label: "Pests kept away", unit: "flag" },
+    earlyBirdCoins: { label: "Early bird coins", unit: "" },
+    levelPacePct: { label: "Orders a level takes", unit: "%" },
+    extraLives: { label: "Extra lives", unit: "" },
+    lastStandGrowthPct: { label: "Last-life growth time", unit: "%" },
+    secondChance: { label: "Chance to keep a life", unit: "%" },
+    secondWindPct: { label: "Order time after a lost life", unit: "%" },
+    wormBonusPct: { label: "Worms' extra crops", unit: "%" },
+    neighborReplant: { label: "Neighbor replants", unit: "flag" },
+    cloverExtraPlots: { label: "Extra clover plots", unit: "" },
+    waterBonusSeconds: { label: "Extra time a watering", unit: "s" },
+    birdPlotsPct: { label: "Plots Birds seed", unit: "%" },
+    rotPct: { label: "Rot's share", unit: "%" },
+    fogDurationPct: { label: "Fog length", unit: "%" },
+    emergencyTimePct: { label: "Emergency order time", unit: "%" },
+    crashPricePct: { label: "Price in a crash", unit: "%" },
+    mixKeepPct: { label: "Mix-up crops kept", unit: "%" },
+    raccoonDurationPct: { label: "Raccoon's wait", unit: "%" },
+    fakeReveal: { label: "Fakes labelled", unit: "flag" },
+    storageBonus: { label: "Extra storage", unit: "" },
+    fertilizerUnlocked: { label: "Fertilizer", unit: "flag" },
+    comboMissesForgiven: { label: "Misses forgiven", unit: "" },
+    comboStepBonusPct: { label: "Combo step bonus", unit: "%" },
+    comboStartPct: { label: "Combo head start", unit: "%" },
+    rushValuePct: { label: "Rush pay bonus", unit: "%" },
+    finalePct: { label: "Finale bonus", unit: "%" },
+    doubleDeliveryPct: { label: "Double delivery bonus", unit: "%" },
+    sellPricePct: { label: "Sell price", unit: "%" },
+    miracleGrow: { label: "Miracle grow", unit: "flag" },
+    miracleRechargeSeconds: { label: "Miracle grow recharge", unit: "s" },
+    quickSoilSeconds: { label: "Growth time cut", unit: "s" },
+    autoHarvest: { label: "Harvests itself", unit: "flag" },
+    interestPct: { label: "Interest", unit: "%" },
+    shopPricePct: { label: "Shop prices", unit: "%" },
+    freeRestockBonus: { label: "Extra free restocks", unit: "" },
+    restockOrdersCut: { label: "Orders saved a restock", unit: "" },
+    restockBankBonus: { label: "Extra banked restocks", unit: "" },
+    tierLuck: { label: "Tier luck", unit: "" }
+}
+
+// Between a stat's before and after values. No-break spaces keep "95% → 90%" together when a
+// card wraps the line, so it breaks after the label instead of after the arrow.
+const ARROW = " → "
+
+function statValueText(value: number, unit: StatLabel["unit"]): string {
+    switch (unit) {
+        case "%":
+            return `${value}%`
+        case "s":
+            return `${value} s`
+        case "flag":
+            return value > 0 ? "On" : "Off"
+        case "":
+            return String(value)
+    }
+}
+
+// What picking (or buying) one more copy of `def` at `tier` changes: one "Growth time 95% → 90%"
+// line per stat it moves, worked out from the run's totals before and after (so caps show: a
+// stat already at its limit gives no line). A targeted upgrade is shown from the run-wide totals,
+// as if its plot or crop had no copies yet. Instant upgrades (Promotion) change no stat.
+function upgradeStatLines(
+    def: UpgradeDef,
+    tier: Tier,
+    upgrades: readonly OwnedUpgrade[]
+): string[] {
+    const before = modifiersFor(upgrades)
+    const after = modifiersFor([...upgrades, { id: def.id, tier, target: null }])
+    const stats = [...new Set(def.effects.map((e) => e.stat))]
+    return stats
+        .filter((stat) => before[stat] !== after[stat])
+        .map((stat) => {
+            const { label, unit } = STAT_LABELS[stat]
+            return `${label} ${statValueText(before[stat], unit)}${ARROW}${statValueText(after[stat], unit)}`
+        })
+}
+
+// Text on an upgrade pick card: name (drawn on the tier-coloured ribbon, so the tier needs no
+// words), what it does at that tier, what it changes (upgradeStatLines), and the copy count
 // after picking it.
 function upgradeCardText(def: UpgradeDef, tier: Tier, upgrades: readonly OwnedUpgrade[]): string {
     const copies = `${copyCount(upgrades, def.id) + 1} / ${def.maxCopies}`
-    return `${def.name}
-${tierName(tier)}
-${upgradeDescription(def, tier)}
-${copies}`
+    return [
+        def.name,
+        upgradeDescription(def, tier),
+        ...upgradeStatLines(def, tier, upgrades),
+        copies
+    ].join("\n")
 }
 
 // Title of the target step after a targeted card is clicked.
@@ -369,6 +486,17 @@ function orderTitle(order: Order): string {
     return tags.length === 0 ? `Order #${order.id}` : `Order #${order.id}  ${tags.join(" ")}`
 }
 
+// When the next regular order arrives, for the board's free spot: "Next order in 0:05". null
+// when nothing is waiting to arrive: the run is over, new orders are blocked (Giant order), the
+// board is full, or the next order comes on the next step (an empty board, or its time is up).
+function nextArrivalText(state: GameState): string | null {
+    if (state.status === "ended" || ordersBlocked(state)) return null
+    const regular = state.orders.filter((o) => !o.rush).length
+    if (regular === 0 || regular >= orderRules(state).maxOpenOrders) return null
+    const wait = state.nextOrderAt - state.tick
+    return wait <= 1 ? null : `Next order in ${formatClock(wait)}`
+}
+
 // Text on the Sneak peek card: the order that comes next, with its crops and value.
 function nextOrderText(order: Order): string {
     const lines = Object.entries(order.required).map(([cropId, amount]) => `${cropId} x${amount}`)
@@ -511,6 +639,7 @@ export {
     orderCropRows,
     orderFooterText,
     nextOrderText,
+    nextArrivalText,
     statRows,
     cropButtonText,
     cropName,
@@ -549,7 +678,8 @@ function debugText(state: GameState, seed: number, paused: boolean, debugged = f
 
 export { orderTimeFraction, isOrderUrgent, parseSeed, debugText, MAX_SEED }
 export { heartsText, buyLifeText, gameOverText, gameOverTitle }
-export { tierName, upgradeDescription, upgradeCardText, targetTitle, targetText }
+export { tierName, upgradeDescription, upgradeCardText, upgradeStatLines, STAT_LABELS }
+export { targetTitle, targetText }
 export { PLAYABLE_MODES, modeName, modeButtonText, modeBestText, bestScoreText, soundButtonText }
 export { hubBestText, runKindNote, powerUpSlotsNote, STANDARD_RULES_TEXT }
 export { cropLevelText, cropXpText, levelBonusText, levelUpText, LEVEL_UP_SHORT_TEXT, xpGainText }
@@ -828,8 +958,9 @@ function shopTitleText(state: GameState): string {
     return `Shop  ·  ${state.coins} coins`
 }
 
-// Text on a shop stock card: an upgrade like a pick card (Promotion has no copy count), a
-// power-up's button text, or a life with the hearts after buying (or Lives full).
+// Text on a shop stock card, its first line the name the ribbon shows: an upgrade like a pick
+// card (Promotion has no copy count or stat line), a power-up's button text, or a life with the
+// hearts after buying (or Lives full).
 function shopItemText(state: GameState, slot: number): string {
     const item = stockItem(state, slot)
     if (item === null) return ""
@@ -837,7 +968,7 @@ function shopItemText(state: GameState, slot: number): string {
         case "upgrade": {
             const def = UPGRADES.upgrades[item.id]
             if (def.kind === "instant") {
-                return `${def.name}\n${tierName(item.tier)}\n${upgradeDescription(def, item.tier)}`
+                return `${def.name}\n${upgradeDescription(def, item.tier)}`
             }
             const text = upgradeCardText(def, item.tier, state.upgrades)
             // Keen eye reveals the Fake merchant's cards; without it they look real.

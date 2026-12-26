@@ -262,6 +262,14 @@ function validateEvents(raw: unknown): EventConfig {
     const firstEventTicks =
         wholeAtLeast(raw.firstEventSeconds, 1, "firstEventSeconds") * TICKS_PER_SECOND
     const timedGapTicks = wholeAtLeast(raw.timedGapSeconds, 1, "timedGapSeconds") * TICKS_PER_SECOND
+    const ramp = raw.badRamp
+    if (!isObject(ramp)) fail("badRamp", "an object")
+    const badRamp = {
+        everyOrders: wholeAtLeast(ramp.everyOrders, 1, "badRamp.everyOrders"),
+        pctStep: wholeAtLeast(ramp.pctStep, 0, "badRamp.pctStep"),
+        maxPct: wholeAtLeast(ramp.maxPct, 0, "badRamp.maxPct")
+    }
+    if (badRamp.maxPct > 100) fail("badRamp.maxPct", "at most 100")
     const list = raw.events
     if (!Array.isArray(list) || list.length === 0) fail("events", "a non-empty list")
     const events: Record<string, EventDef> = {}
@@ -270,7 +278,7 @@ function validateEvents(raw: unknown): EventConfig {
         if (has(events, def.id)) fail(`events[${i}].id`, `unique ("${def.id}")`)
         events[def.id] = def
     })
-    return { firstEventTicks, timedGapTicks, events }
+    return { firstEventTicks, timedGapTicks, badRamp, events }
 }
 
 const EVENTS: EventConfig = validateEvents(rawEvents)
@@ -349,6 +357,15 @@ function eligibleEvents(state: GameState, kind: EventKind, config: EventConfig =
         .sort()
 }
 
+// % chance the next announced event is good: goodEventPct (Good fortune adds to it) minus the
+// bad-event ramp, which grows by pctStep every everyOrders filled orders up to maxPct. Never
+// below 0.
+function goodEventChance(state: GameState, config: EventConfig = EVENTS): number {
+    const { everyOrders, pctStep, maxPct } = config.badRamp
+    const ramp = Math.min(maxPct, Math.floor(state.ordersCompleted / everyOrders) * pctStep)
+    return Math.max(0, modifiersFor(state.upgrades).goodEventPct - ramp)
+}
+
 // Picks the next event from rng.events: a kind roll, a weighted event roll, and a plot pick for
 // plot events. Every number the event uses is fixed here. With `kind` given (Good omen), there
 // is no kind roll and only that kind is used.
@@ -366,10 +383,9 @@ function announceEvent(
         if (ids.length === 0) return [null, rng]
     } else {
         if (good.length === 0 && bad.length === 0) return [null, rng]
-        const m = modifiersFor(state.upgrades)
         const [kindRoll, afterKind] = randomInt(rng, 0, 99)
         rng = afterKind
-        ids = kindRoll < m.goodEventPct ? good : bad
+        ids = kindRoll < goodEventChance(state, config) ? good : bad
         if (ids.length === 0) ids = ids === good ? bad : good
     }
 
@@ -545,8 +561,8 @@ function markClover(state: GameState, count: number): GameState {
     return { ...state, cloverPlots: marked, rng: { ...state.rng, events: rng } }
 }
 
-// Emergency order: one extra order with `timePct`% of the usual time, from rng.events (two
-// draws, as createOrder). It is added past maxOpenOrders.
+// Emergency order: one extra single-crop order with `timePct`% of the usual time, from
+// rng.events (two draws, as createOrder with mixChancePct 0). It is added past maxOpenOrders.
 function addOrder(
     state: GameState,
     timePct: number,
@@ -555,7 +571,7 @@ function addOrder(
 ): GameState {
     // No new orders while a Giant order is open, or during Timed's Giant order penalty.
     if (ordersBlocked(state)) return state
-    const short = { ...rules, orderTicks: scalePct(rules.orderTicks, timePct) }
+    const short = { ...rules, orderTicks: scalePct(rules.orderTicks, timePct), mixChancePct: 0 }
     const [order, events] = createOrder(
         state.nextOrderId,
         state.tick,
@@ -801,6 +817,7 @@ export {
     eventTargets,
     eligibleEvents,
     announceEvent,
+    goodEventChance,
     buildEvent,
     startEvent,
     endEvent,

@@ -1,0 +1,549 @@
+{
+  "section": "04-In-Run-Play",
+  "reference": "Plot Rush - Asset List (7)",
+  "art": "New smooth cartoon artwork, 4× base size",
+  "dependencies": {
+    "aliases": {
+      "ui-hud-bar": "Shared UI: ui-frame-wood",
+      "ui-icon-score": "Section 3: stat-icon-score",
+      "ui-icon-shop": "Section 6: ui-icon-shop-stall",
+      "ui-drawer-handle": "Section 6: ui-icon-drawer"
+    },
+    "cropAnchorPixels": [
+      128,
+      200
+    ],
+    "animationOrder": [
+      "fx-progress-ring-1 through fx-progress-ring-8",
+      "fx-coin-pop-frame1 through fx-coin-pop-frame4",
+      "critter-*-frame1 then critter-*-frame2"
+    ]
+  },
+  "sprites": [
+    {
+      "file": "bg-board.png",
+      "width": 1080,
+      "height": 1920
+    },
+    {
+      "file": "critter-bird-frame1.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "critter-bird-frame2.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "critter-crow-frame1.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "critter-crow-frame2.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "critter-mole-frame1.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "critter-mole-frame2.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "critter-raccoon-frame1.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "critter-raccoon-frame2.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "critter-worm-frame1.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "critter-worm-frame2.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "crop-carrot-bar.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "crop-carrot-harvest.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "crop-carrot-icon.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "crop-carrot-stage2.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-carrot-stage3.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-carrot-stage4.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-garlic-bar.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "crop-garlic-harvest.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "crop-garlic-icon.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "crop-garlic-stage2.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-garlic-stage3.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-garlic-stage4.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-pumpkin-bar.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "crop-pumpkin-harvest.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "crop-pumpkin-icon.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "crop-pumpkin-stage2.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-pumpkin-stage3.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-pumpkin-stage4.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-wheat-bar.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "crop-wheat-harvest.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "crop-wheat-icon.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "crop-wheat-stage2.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-wheat-stage3.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "crop-wheat-stage4.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "event-birds.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-crows.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-drought.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-emergency-order.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-fake-merchant.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-fog.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-frost.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-generous-customer.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-helpful-neighbor.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-lucky-clover.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-moles.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-price-crash.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-raccoon.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-rain-shower.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-rot.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-scarecrow.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-slow-day.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-sunny-spell.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "event-worms.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "fx-coin-pop-frame1.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "fx-coin-pop-frame2.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "fx-coin-pop-frame3.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "fx-coin-pop-frame4.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "fx-progress-ring-1.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "file": "fx-progress-ring-2.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "file": "fx-progress-ring-3.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "file": "fx-progress-ring-4.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "file": "fx-progress-ring-5.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "file": "fx-progress-ring-6.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "file": "fx-progress-ring-7.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "file": "fx-progress-ring-8.png",
+      "width": 48,
+      "height": 48
+    },
+    {
+      "file": "fx-ready-glow.png",
+      "width": 256,
+      "height": 160
+    },
+    {
+      "file": "overlay-drought.png",
+      "width": 256,
+      "height": 160
+    },
+    {
+      "file": "overlay-frost.png",
+      "width": 256,
+      "height": 160
+    },
+    {
+      "file": "overlay-moles.png",
+      "width": 256,
+      "height": 160
+    },
+    {
+      "file": "overlay-rock.png",
+      "width": 256,
+      "height": 160
+    },
+    {
+      "file": "overlay-rot.png",
+      "width": 256,
+      "height": 160
+    },
+    {
+      "file": "overlay-weeds.png",
+      "width": 256,
+      "height": 160
+    },
+    {
+      "file": "plot-seed-mound.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "plot-soil.png",
+      "width": 256,
+      "height": 176
+    },
+    {
+      "file": "powerup-auto-harvest.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-clean-slate.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-coin-bag.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-combo-freeze.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-finish-all.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-finish-one.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-giant-order.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-gold-rush.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-good-omen.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-growth-boost.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-merchant-call.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-order-freeze.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-ready-all.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "powerup-ready-one.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "ui-crop-tile.png",
+      "width": 128,
+      "height": 128,
+      "nineSlice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "file": "ui-icon-fertilizer.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-news.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-orders.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-powerups.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-time.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-news-banner.png",
+      "width": 160,
+      "height": 56,
+      "nineSlice": {
+        "left": 24,
+        "top": 16,
+        "right": 24,
+        "bottom": 16
+      }
+    },
+    {
+      "file": "ui-order-ticket.png",
+      "width": 128,
+      "height": 96,
+      "nineSlice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "file": "ui-side-tab-left.png",
+      "width": 72,
+      "height": 224,
+      "nineSlice": {
+        "left": 16,
+        "top": 24,
+        "right": 16,
+        "bottom": 24
+      }
+    },
+    {
+      "file": "ui-side-tab-right.png",
+      "width": 72,
+      "height": 224,
+      "nineSlice": {
+        "left": 16,
+        "top": 24,
+        "right": 16,
+        "bottom": 24
+      }
+    }
+  ]
+}

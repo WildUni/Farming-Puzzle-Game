@@ -25,7 +25,7 @@ import { plant, harvest, updateGrowth } from "./plot"
 import { clampLevel, cropLevelBonus } from "./crop_levels"
 import { createOrder, fulfill, isExpired, timeLeft, ordersBlocked } from "./orders"
 import { DIFFICULTY, runLevel, orderRulesFor, lifePriceFor, maxLivesFor } from "./difficulty"
-import { MODES, rushWaveAt } from "./modes"
+import { MODES, rushWaveAt, rushOrdersAt } from "./modes"
 import { isPairFill, orderPoints } from "./scoring"
 import {
     UPGRADES,
@@ -129,6 +129,7 @@ function createGame(seed: RNGSeed, config: GameConfig): GameState {
         inventory: {},
         orders: [],
         nextOrderId: 0,
+        nextOrderAt: 0,
         score: 0,
         ordersCompleted: 0,
         ordersFailed: 0,
@@ -166,13 +167,19 @@ function createGame(seed: RNGSeed, config: GameConfig): GameState {
 }
 
 // The rules step uses for new orders: the current level in Survival (slowed by Steady pace),
-// fixed otherwise, with Timed keeping MODES.timed.openOrders open. Survival and Timed order
-// timers are scaled by the orderTimePct upgrade modifier (Patient customers).
+// fixed otherwise, with Timed's open-order cap, arrival interval and mix chance from
+// MODES.timed. Survival and Timed order timers are scaled by the orderTimePct upgrade modifier
+// (Patient customers).
 function orderRules(state: GameState): OrderRules {
     if (state.mode === "puzzle") return DEFAULT_ORDER_RULES
     const rules =
         state.mode === "timed"
-            ? { ...DEFAULT_ORDER_RULES, maxOpenOrders: MODES.timed.openOrders }
+            ? {
+                  ...DEFAULT_ORDER_RULES,
+                  maxOpenOrders: MODES.timed.openOrders,
+                  intervalTicks: MODES.timed.orderIntervalTicks,
+                  mixChancePct: MODES.timed.mixChancePct
+              }
             : orderRulesFor(runLevel(state))
     const { orderTimePct } = modifiersFor(state.upgrades)
     // A failed Giant order in Survival: more orders open at once until the penalty ends.
@@ -964,15 +971,16 @@ function step(state: GameState, crops: CropTable): GameState {
     let shrinkRng = next.rng.shrink
     let rushRng = next.rng.rush
     let nextOrderId = next.nextOrderId
+    let nextOrderAt = next.nextOrderAt
     let wind = next.secondWind
     // No new orders at all while a Giant order is open or Timed's penalty runs.
     const blocked = ordersBlocked(next)
-    // Timed rush wave: short, well-paid orders from rng.rush, added past maxOpenOrders. They
-    // count toward it, so regular orders wait until the board drops back below it.
+    // Timed rush wave: short, well-paid orders from rng.rush, added on top of the regular
+    // orders. They don't count toward maxOpenOrders; their number grows with the run.
     if (!blocked && next.mode === "timed" && rushWaveAt(tick) !== null) {
         const rush = MODES.timed.rush
         const rushRules = { ...rules, orderTicks: scalePct(rules.orderTicks, rush.timePct) }
-        for (let i = 0; i < rush.orders; i++) {
+        for (let i = 0; i < rushOrdersAt(tick); i++) {
             const [order, afterRush, afterShrink] = makeOrder(
                 next,
                 nextOrderId,
@@ -989,7 +997,11 @@ function step(state: GameState, crops: CropTable): GameState {
             nextOrderId += 1
         }
     }
-    while (!blocked && orders.length < rules.maxOpenOrders) {
+    // Regular orders arrive one at a time, intervalTicks apart, up to maxOpenOrders. An empty
+    // board never waits, and while the board is full the clock is held, so the next order comes
+    // intervalTicks after a place frees up.
+    const regular = orders.filter((o) => !o.rush).length
+    if (!blocked && regular < rules.maxOpenOrders && (regular === 0 || tick >= nextOrderAt)) {
         const [order, afterOrders, afterShrink] = makeOrder(
             next,
             nextOrderId,
@@ -1003,13 +1015,17 @@ function step(state: GameState, crops: CropTable): GameState {
         ordersRng = afterOrders
         shrinkRng = afterShrink
         nextOrderId += 1
+        nextOrderAt = tick + rules.intervalTicks
         wind = false
+    } else if (!blocked && regular >= rules.maxOpenOrders) {
+        nextOrderAt = tick + rules.intervalTicks
     }
 
     const withOrders: GameState = {
         ...next,
         orders,
         nextOrderId,
+        nextOrderAt,
         secondWind: wind,
         rng: { ...next.rng, orders: ordersRng, shrink: shrinkRng, rush: rushRng }
     }

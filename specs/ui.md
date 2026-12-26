@@ -4,7 +4,7 @@ What the player sees for each mode, after the UI plan (`notes/UI Plan.md`). Phas
 
 ## Art
 
-Every screen except the loading screen is drawn from the Plot Rush art pack (`src/assets/PlotRush/Plot-Rush-Shared-UI`, `-Loading-and-Hub`, `-Section-3` … `-Section-6`, and `crops/<crop>/` for every crop sprite: each crop's icon and crop-bar picture, growth stages and skins; the round menu portraits there are unused), laid out after the Figma wireframes and the asset list. `render/art.ts` loads the whole pack in Preloader (texture key = file name without `.png`) and holds the helpers. The cartoon redraw in `src/assets/PlotRush-CartoonArt/` (same file names and sizes) replaces any pack file of the same name; what it doesn't redraw (shared UI, the loading screen, garlic) keeps the pack's art. The play screen's background (`bg-run-farm`) and plot tiles (`plot-tile-left`, `-middle`, `-right`) exist only in the cartoon art.
+Every screen except the loading screen is drawn from the Plot Rush art pack (`src/assets/PlotRush/Plot-Rush-Shared-UI`, `-Loading-and-Hub`, `-Section-3` … `-Section-6`, and `crops/<crop>/` for every crop sprite: each crop's icon and crop-bar picture, growth stages and skins; the round menu portraits there are unused), laid out after the Figma wireframes and the asset list. `render/art.ts` loads the whole pack in Preloader (texture key = file name without `.png`) and holds the helpers. Two newer sets load over it, each replacing any older file of the same name: the cartoon redraw in `src/assets/PlotRush-CartoonArt/`, then **Plot Rush v2** in `src/assets/PlotRush v2/` (the fresh art for every section, same file names and sizes, each folder with an `asset-manifest.json`). v2 renamed four files, so `V2_ALIASES` in `art.ts` points the old keys at them: `ui-frame` → `ui-board-frame`, `ui-icon-shop` → `ui-icon-shop-stall`, `ui-icon-storage` → `ui-icon-storage-crate`, and the hub background `bg-farm-portrait` → `bg-board` (v2's plain farm; its `bg-hub-page` has the title sign painted in for v2's new hub layout, and would clash with the logo and board drawn today). The power-up and upgrade icons (`powerup-*`, `upgrade-*`) stay the cartoon redraw's, over v2's (`CARTOON_FIRST`). What v2 doesn't have keeps the older art: the play screen's background (`bg-run-farm`) and plot tiles (`plot-tile-left`, `-middle`, `-right`), both cartoon-only, and `mode-icon-daily`. v2 art not used yet: `bg-hub-page`, `plot-bed-raised`, `fx-sparkle`, and the new hub layout's pieces (`ui-nav-tile`, `ui-nav-tile-selected`, `ui-button-tab-blue`, `ui-button-primary`, `ui-ribbon`, `ui-segment-track`, `ui-board-vines`, `ui-picture-inset`, `ui-skin-slot`, `-locked`, `-ring`, `ui-icon-crops`, `ui-icon-yield`, `ui-wheat-sprig`).
 
 - `Slice`: a frame cut in nine so it stretches with sharp corners (wood frames, parchment cards, tickets, tiles, bars). Unlike Phaser's NineSlice it can be tinted, which tier ribbons, bars and disabled buttons need. Pill-shaped pieces (buttons, bars, ribbons) scale to their height so their caps stay round.
 - `Bar`: the cream bar track with a fill tinted green, red or blue.
@@ -199,11 +199,11 @@ Small animations that follow the state. They never change it: every one is worke
 
 `cues(prev, next): Cue[]` compares two states and lists what happened:
 
-| Cue                       | When                                                                                           | Drawn as                                                                           |
-| ------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `harvest` (plot)          | a plot that was `ready` is `empty` (the player, Auto harvest or Helpful neighbor harvested it) | the plot punches up in size and a coin pops out of it (`fx-coin-pop-frame1` … 4)   |
-| `score` (points, orderId) | `score` went up; `orderId` is the filled order that left, or `null` when none or several did   | `+N` floats up from that order's card and fades, or from the Score row when `null` |
-| `lifeLost`                | Survival and `lives` went down                                                                 | the camera shakes briefly                                                          |
+| Cue                       | When                                                                                           | Drawn as                                                                                                                                                                                                                                 |
+| ------------------------- | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `harvest` (plot, cropId)  | a plot that was `ready` is `empty` (the player, Auto harvest or Helpful neighbor harvested it) | the plot punches up in size, the harvested crop (`crop-<crop>-harvest`, via `cropHarvest`; its crop-bar picture if it has none) jumps out of it, hangs a moment and floats off, and a coin pops out beside it (`fx-coin-pop-frame1` … 4) |
+| `score` (points, orderId) | `score` went up; `orderId` is the filled order that left, or `null` when none or several did   | `+N` floats up from that order's card and fades, or from the Score row when `null`                                                                                                                                                       |
+| `lifeLost`                | Survival and `lives` went down                                                                 | the camera shakes briefly                                                                                                                                                                                                                |
 
 Orders slide (`orderChanges(prev, next)`, in `cues.ts`, gives `added` ids and `removed` `{ id, failed }`; an order is failed when it left after its `expiresAt` tick):
 
@@ -240,14 +240,20 @@ The header is one row drawn from `statRows`: Lives as heart icons (`ui-icon-hear
 
 ## Upgrade pick (UpgradePickView)
 
-Shown over the board while `state.upgradeOffer` is not `null` (Survival only). Cards are parchment, with a ribbon (`ui-card-band`) tinted the tier's colour and labelled with the tier, and the upgrade's picture (`upgradeIcon`).
+### `upgradeStatLines(def, tier, upgrades): string[]`
+
+What one more copy of `def` at `tier` would change: one line per stat its effects move, `label before → after`, where `before` is `modifiersFor(upgrades)` and `after` is `modifiersFor` with the new copy added. Because both are the run's clamped totals, the line shows what the player would really get: a stat already at its limit gives no line, and one that would pass it shows the limit. A targeted upgrade (one plot or crop) is shown from the run-wide totals, as if its target had no copies yet. Instant upgrades (Promotion) give none. A fake shop card (Fake merchant) shows the real upgrade's line, so the line never gives a fake away.
+
+Labels and units come from `STAT_LABELS`, one per stat (a `Record` over every stat, so a new stat can't ship without one): `%` stats read `95%`, seconds `2 s`, on/off stats `Off → On`, counts a plain number. Examples: `Growth time 100% → 95%`, `Extra crops a harvest 0 → 1`, `See the next order Off → On`.
+
+Shown over the board while `state.upgradeOffer` is not `null` (Survival only). Cards are parchment, with a ribbon (`ui-card-band`) tinted the tier's colour and labelled with the **upgrade's name** (shrunk to fit when long), and the upgrade's picture (`upgradeIcon`). The tier is not written anywhere: the ribbon's colour tells it (Dec 8, 2026).
 
 - A shade covers the board and swallows clicks, like the pause shade. Any plot choosing (fertilizer, Miracle grow, a power-up) stops when it opens.
 - Title `Choose an upgrade`, and one card per offered card, side by side.
-- Each card's text (`upgradeCardText`): name, tier, the one-line description with the tier's values filled in, and how many copies the player will have after picking it out of `maxCopies`, e.g. `Fast growth
-Rare
+- Each card's text (`upgradeCardText`): the name (on the ribbon), the one-line description with the tier's values filled in, what picking it changes (`upgradeStatLines`, in dark green), and how many copies the player will have after picking it out of `maxCopies`, e.g. `Fast growth
 Crops grow 7% faster
-2 / 5`. Non-tiered upgrades show their tier the same way.
+Growth time 93% → 86%
+2 / 5`.
 - The card's frame is coloured by tier, one colour per tier, so the tier reads at a glance.
 - **Untargeted card:** clicking it sends `chooseUpgrade` through `act()`, so it is logged; the view closes and time resumes.
 - **Targeted card:** clicking it moves to a second step instead of picking. The title becomes `Choose a plot` or `Choose a crop`.
@@ -338,6 +344,13 @@ Each open order is a pinned paper ticket (`ui-order-ticket`): its title and tags
 
 `[{ cropId: "garlic", amount: "x4", have: "have 2" }, …]`, one per crop in `required`; `{ value: "8", time: "0:50" }`, with `?:??` for the time in fog.
 
+### Mixed orders and arrivals
+
+- **Mixed orders** (two crops, see [orders.md](orders.md)) list two crop rows, so their ticket is a row taller than a one-crop ticket; the row of tickets takes the height of its tallest, as for a Giant order. They get no tag: `MIXED` stays the Mix-up's tag. The green ring needs both crops held.
+- **Fewer than the most:** regular orders arrive one at a time (see `step` in [main.md](main.md)), so the board often shows fewer tickets than the level allows, down to one. A row with fewer than 3 tickets keeps the wide ticket size and fills from the left.
+- **Next arrival** (`nextArrivalText(state)`): while a regular order is on its way, the next free spot (the last row's free place, or under the tickets when that row is full) shows `Next order` over `in 0:05` in faded text. It says nothing when the board is empty or full, when the next order comes on the next step, while a Giant order blocks new orders, or once the run has ended. With Sneak peek, the wait goes under the peek ticket's order instead (`in 0:05`).
+- **Arriving:** a new ticket slides in from the left whenever it comes, as before; with orders arriving over time this happens one ticket at a time.
+
 ## Small orders (OrdersView)
 
 An order Small order halved has `SMALL` after its number on the first line of its card (`Order #4  SMALL`), and so does a Sneak peek card for one (`Next order  SMALL`).
@@ -357,7 +370,7 @@ Timed only.
     - While any rush order is open: `Rush wave! 2 left`.
     - Not shown otherwise, in Survival and once the run has ended.
 - **Tickets:** a rush order's ticket is tinted orange and has `RUSH` after its number (`Order #5  RUSH`, or `Order #5  RUSH SMALL`).
-- **Layout:** up to 3 open orders sit in one row of wide tickets. With more, tickets narrow to 4 a row and list their crops two to a line, and the rows stack down; the plot grid starts below them.
+- **Layout:** up to 3 open orders sit in one row of wide tickets. With more, tickets narrow to 4 a row and list their crops two to a line, and the rows stack down; the plot grid starts below them. Rush orders sit outside the regular cap, and later waves bring more (2, 3, then 4), so the last wave can stack 7 tickets in two rows.
 
 ## Sneak peek (OrdersView)
 
@@ -374,7 +387,7 @@ A Phaser scene launched over the Game scene (`scene.launch`). The Game scene kee
 - **Shop button** (yellow, with a market stall) at the right end of the bottom bar: `Shop`, with the free restocks banked when there are any (`shopButtonText`: `Shop\n2 free`). Clicking it sends `openShop`; the shop page opens and the clock stops. It is disabled while an upgrade offer is open (the pick comes first), while paused, and after the run ends.
 - The page covers the whole screen. At the top, a wooden header: `Shop` with the paused sign, the coins held on a yellow pill, and a round × that closes the page. Then two tab buttons, **Shop** and **Your upgrades**, the open one yellow. It opens on **Shop**. A green **Back to farm** button at the bottom (or the ×) sends `closeShop`; the clock resumes. Swiping between tabs may come later.
 - **Shop tab**, top to bottom:
-    - **Stock cards** (parchment), 6 in 2 rows of 3, in slot order (upgrades, then power-ups, then the life in Survival; see `stockSlots` in [shop.md](shop.md)). Each card (`shopItemText`): a ribbon in the tier's colour for an upgrade, purple for a power-up, red for a life; the item's picture; and the text: an upgrade as on a pick card (name, tier, line, copy count after buying), a power-up's button text, a life with the hearts after buying, or `Lives full`.
+    - **Stock cards** (parchment), 6 in 2 rows of 3, in slot order (upgrades, then power-ups, then the life in Survival; see `stockSlots` in [shop.md](shop.md)). Each card (`shopItemText`): a ribbon in the tier's colour for an upgrade, purple for a power-up, red for a life, labelled with the item's name (the first line of `shopItemText`; no tier text); the item's picture; and the rest of the text under it: an upgrade as on a pick card (description, then the `upgradeStatLines` line in dark green, then the copy count after buying; Promotion has neither), a power-up's description and `Power-up`, a life with the hearts after buying, or `Lives full`.
     - Under each card's text a yellow **Buy** button with a coin and the price (`shopPriceText`: `Buy 18`), disabled when `canBuyAny` is false. A sold card shows `SOLD`; a Maxed card is greyed out and shows `Maxed` on a gold rosette and no button.
     - A targeted upgrade, or Promotion, moves to a second step: `Choose a plot`, `Choose a crop` or `Choose an upgrade to promote`, one button per valid target (3 to a row, in a scrolling list), and **Back** under the list. Plot targets use `targetText`; Promotion targets show the copy's name and its tier now and after (`promotionTargetText`).
     - **Restock** (`restockText` on one line: `Restock · free (2 left)` or `Restock · 10 coins`), disabled when `canRestock` is false, and beside it the progress to the next free restock (`freeRestockText`: `Next free restock in 3 orders`, or `Free restocks full`).
@@ -433,7 +446,8 @@ Three sections, top to bottom:
 - `comboText` shows the multiplier and the time left on the streak, and `x1` with none.
 - `gameOverTitle` and `gameOverText` for each mode.
 - `debugText` includes the mode, and `DEBUGGED` only when the run was changed by the debug menu.
-- `upgradeCardText` shows name, tier, description with that tier's values (a tiered and a non-tiered example, and one with two effects) and the copy count after picking.
+- `upgradeCardText` shows name, description with that tier's values (a tiered and a non-tiered example, and one with two effects), the stat line and the copy count after picking; it never names the tier.
+- `upgradeStatLines`: one line per stat for a two-effect upgrade; the run's totals before and after; no line for a stat already at its cap; `Off → On` for an on/off upgrade; none for Promotion; `STAT_LABELS` has every stat.
 - `buyLifeText` shows the price with the `lifePricePct` modifier applied.
 - `powerUpButtonText` gives the name, then the text with `{seconds}` filled from `durationFor`, with and without Long-lasting.
 - `shownEffects` and `ordersFrozen` leave out an effect on its `endsAt` tick; `shownEffects` lists only power-up effects.
@@ -443,6 +457,7 @@ Three sections, top to bottom:
 - `activeEffectText` shows the name and seconds left, rounding up: `1s` with one tick left, `10s` with 100.
 - `isFogged` follows the fog effect's working ticks; `plotText` shows `?` for a growing crop in fog; `orderText` shows `?:??` in fog.
 - `nextOrderText` lists the next order's crops and value.
+- `nextArrivalText` gives `Next order in 0:05` while a regular order is on its way (rush orders don't fill the board), and `null` with the board empty or full, the order due on the next step, a Giant order open, or the run over.
 - `orderText` and `nextOrderText` add `SMALL` to the title of a halved order; `orderText` adds `TIP +N` after it for a tipped order, and nothing with no tip; `MIXED` comes before the tip on a mixed order.
 - `heartsText(lives, max)` shows a full heart per life and an empty one up to the cap; `buyLifeText` says `Lives full` at the cap.
 - `plotOverlays` marks every plot Worms are working on.
@@ -464,7 +479,7 @@ Three sections, top to bottom:
 
 ## Tests (`cues.test.ts`)
 
-- `cues`: a harvested plot gives `harvest`; a plot that went from `ready` to `growing` (Moles) does not; a score rise gives `score` with the one filled order's id, or `null` when two orders were filled; a lost life in Survival gives `lifeLost`; two equal states give no cues.
+- `cues`: a harvested plot gives `harvest` with the crop that was picked; a plot that went from `ready` to `growing` (Moles) does not; a score rise gives `score` with the one filled order's id, or `null` when two orders were filled; a lost life in Survival gives `lifeLost`; two equal states give no cues.
 - `orderChanges`: a new id is `added`; an order that left before its `expiresAt` is removed and not failed; one that left after it is failed.
 - `lowTimePulse`: `null` in Survival and before the last 10 seconds of a Timed run; 1 on the tick a second starts in the last 10 seconds, falling towards 0 through the second; `null` once the run has ended.
 

@@ -6,7 +6,8 @@ import {
     isExpired,
     timeLeft,
     giantOpen,
-    ordersBlocked
+    ordersBlocked,
+    orderValue
 } from "./orders"
 import { createGame } from "./main"
 import { buildCropTable } from "./plot"
@@ -104,7 +105,14 @@ describe("createOrder", () => {
 })
 
 describe("createOrder with rules", () => {
-    const rules: OrderRules = { maxOpenOrders: 3, orderTicks: 250, minAmount: 7, maxAmount: 9 }
+    const rules: OrderRules = {
+        maxOpenOrders: 3,
+        orderTicks: 250,
+        minAmount: 7,
+        maxAmount: 9,
+        intervalTicks: 50,
+        mixChancePct: 0
+    }
 
     it("uses the rules' time limit", () => {
         const [order] = createOrder(0, 100, seedRNG(1), crops, rules)
@@ -138,6 +146,111 @@ describe("createOrder with rules", () => {
                 createOrder(1, 5, seedRNG(seed), crops, DEFAULT_ORDER_RULES)
             )
         }
+    })
+})
+
+describe("createOrder: mixed orders", () => {
+    const mixRules: OrderRules = { ...DEFAULT_ORDER_RULES, minAmount: 2, maxAmount: 6 }
+    const always = { ...mixRules, mixChancePct: 100 }
+
+    // The state `n` draws after `start`.
+    function advanced(start: number, n: number): number {
+        let s = start
+        for (let i = 0; i < n; i++) s = nextValue(s)[1]
+        return s
+    }
+
+    it("with mixChancePct 100, asks for two different crops adding up to an amount in range", () => {
+        for (const seed of SEEDS) {
+            const [order] = createOrder(0, 0, seedRNG(seed), crops, always)
+            const entries = Object.entries(order.required)
+            expect(entries).toHaveLength(2)
+            expect(entries[0][0]).not.toBe(entries[1][0])
+            const total = entries.reduce((sum, [, n]) => sum + n, 0)
+            expect(total).toBeGreaterThanOrEqual(2)
+            expect(total).toBeLessThanOrEqual(6)
+            for (const [cropId, n] of entries) {
+                expect(crops[cropId]).toBeDefined()
+                expect(n).toBeGreaterThanOrEqual(1)
+            }
+        }
+    })
+
+    it("keeps the first crop and the total of the single-crop order the same draws would give", () => {
+        for (const seed of SEEDS.slice(0, 50)) {
+            const [single] = createOrder(0, 0, seedRNG(seed), crops, mixRules)
+            const [mixed] = createOrder(0, 0, seedRNG(seed), crops, always)
+            const [cropId, amount] = Object.entries(single.required)[0]
+            expect(mixed.required[cropId]).toBeGreaterThanOrEqual(1)
+            const total = Object.values(mixed.required).reduce((a, b) => a + b, 0)
+            expect(total).toBe(amount)
+        }
+    })
+
+    it("is worth amount x value added up over its crops", () => {
+        for (const seed of SEEDS) {
+            const [order] = createOrder(0, 0, seedRNG(seed), crops, always)
+            const expected = Object.entries(order.required).reduce(
+                (sum, [c, n]) => sum + n * crops[c].value,
+                0
+            )
+            expect(order.value).toBe(expected)
+            expect(orderValue(order.required, crops)).toBe(expected)
+        }
+    })
+
+    it("asks only for crops in the table it is given (the crops brought into the run)", () => {
+        const brought = buildCropTable([cropList[0], cropList[2]])
+        for (const seed of SEEDS) {
+            const [order] = createOrder(0, 0, seedRNG(seed), brought, always)
+            expect(Object.keys(order.required).sort()).toEqual(["garlic", "pumpkin"])
+        }
+    })
+
+    it("shows up at roughly mixChancePct, and never at 0", () => {
+        const some = { ...mixRules, mixChancePct: 30 }
+        let mixedCount = 0
+        for (const seed of SEEDS) {
+            const [order] = createOrder(0, 0, seedRNG(seed), crops, some)
+            if (Object.keys(order.required).length === 2) mixedCount += 1
+            const [plain] = createOrder(0, 0, seedRNG(seed), crops, mixRules)
+            expect(Object.keys(plain.required)).toHaveLength(1)
+        }
+        expect(mixedCount).toBeGreaterThan(SEEDS.length * 0.15)
+        expect(mixedCount).toBeLessThan(SEEDS.length * 0.45)
+    })
+
+    it("draws three times when the roll misses and five when it hits", () => {
+        const some = { ...mixRules, mixChancePct: 50 }
+        let hits = 0
+        let misses = 0
+        for (const seed of SEEDS.slice(0, 60)) {
+            const start = seedRNG(seed)
+            const [order, after] = createOrder(0, 0, start, crops, some)
+            const mixed = Object.keys(order.required).length === 2
+            expect(after).toBe(advanced(start, mixed ? 5 : 3))
+            if (mixed) hits += 1
+            else misses += 1
+        }
+        expect(hits).toBeGreaterThan(0)
+        expect(misses).toBeGreaterThan(0)
+    })
+
+    it("never mixes, and draws twice, with one crop or an amount of 1", () => {
+        const one = buildCropTable([cropList[0]])
+        const start = seedRNG(9)
+        const [order, after] = createOrder(0, 0, start, one, always)
+        expect(Object.keys(order.required)).toEqual(["garlic"])
+        expect(after).toBe(advanced(start, 2))
+        const ones = { ...always, minAmount: 1, maxAmount: 1 }
+        const [single, afterSingle] = createOrder(0, 0, start, crops, ones)
+        expect(Object.keys(single.required)).toHaveLength(1)
+        expect(afterSingle).toBe(advanced(start, 2))
+    })
+
+    it("is not marked mixed (that tag is the Mix-up event's)", () => {
+        const [order] = createOrder(0, 0, seedRNG(3), crops, always)
+        expect(order.mixed).toBe(false)
     })
 })
 

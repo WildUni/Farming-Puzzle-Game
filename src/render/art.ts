@@ -29,24 +29,57 @@ const PACK = import.meta.glob(
 ) as Record<string, string>
 
 // The cartoon redraw of the pack (smooth style, same file names and sizes). A file here
-// replaces the pack's file of the same name; anything it doesn't redraw (shared UI, the
-// loading screen, garlic) keeps the pack's art. The play screen's background (bg-run-farm) and
+// replaces the pack's file of the same name. The play screen's background (bg-run-farm) and
 // plot tiles (plot-tile-left, -middle, -right) are cartoon-only.
 const CARTOON = import.meta.glob("../assets/PlotRush-CartoonArt/*/*.png", {
     eager: true,
     import: "default"
 }) as Record<string, string>
 
-// Texture key -> file url, keyed by file name. Cartoon files come last, so they win.
+// Plot Rush v2: the fresh art for every section (same file names and sizes as the pack, each
+// folder with an asset-manifest.json). It replaces any older file of the same name; what it
+// doesn't have (bg-run-farm and the plot tiles, mode-icon-daily) keeps the older art, and the
+// power-up and upgrade icons stay the cartoon redraw's (CARTOON_FIRST).
+const V2 = import.meta.glob("../assets/PlotRush v2/*/*.png", {
+    eager: true,
+    import: "default"
+}) as Record<string, string>
+
+// Keys the code uses whose v2 art has a new file name (from v2's manifests).
+const V2_ALIASES: Record<string, string> = {
+    "ui-frame": "ui-board-frame", // the hub pages' and pop-ups' board
+    // The hub pages' background: the plain farm. (bg-hub-page has the title sign painted in,
+    // for v2's new hub layout, and clashes with the logo and board drawn today.)
+    "bg-farm-portrait": "bg-board",
+    "ui-icon-shop": "ui-icon-shop-stall",
+    "ui-icon-storage": "ui-icon-storage-crate"
+}
+
+// Texture key -> file url, keyed by file name. Later sources win: the pack, then the cartoon
+// redraw, then v2 (with its aliases).
 const URLS: Record<string, string> = Object.fromEntries(
-    [...Object.entries(PACK), ...Object.entries(CARTOON)].map(([path, url]) => [
-        path
-            .split("/")
-            .pop()!
-            .replace(/\.png$/, ""),
-        url
-    ])
+    [...Object.entries(PACK), ...Object.entries(CARTOON), ...Object.entries(V2)].map(
+        ([path, url]) => [
+            path
+                .split("/")
+                .pop()!
+                .replace(/\.png$/, ""),
+            url
+        ]
+    )
 )
+for (const [key, file] of Object.entries(V2_ALIASES)) {
+    if (file in URLS) URLS[key] = URLS[file]
+}
+// Power-up and upgrade icons stay the cartoon redraw's, over v2's.
+const CARTOON_FIRST = /^(powerup|upgrade)-/
+for (const [path, url] of Object.entries(CARTOON)) {
+    const key = path
+        .split("/")
+        .pop()!
+        .replace(/\.png$/, "")
+    if (CARTOON_FIRST.test(key)) URLS[key] = url
+}
 
 function loadArt(scene: Scene): void {
     for (const [key, url] of Object.entries(URLS)) scene.load.image(key, url)
@@ -72,6 +105,11 @@ function cropIcon(cropId: string, big = false): string {
     if (big && has(`crop-${cropId}-bar`)) return `crop-${cropId}-bar`
     if (has(`crop-${cropId}-icon`)) return `crop-${cropId}-icon`
     return "plot-seed-mound"
+}
+
+// The crop just picked, for the harvest pop: its harvested picture, else its icon.
+function cropHarvest(cropId: string): string {
+    return has(`crop-${cropId}-harvest`) ? `crop-${cropId}-harvest` : cropIcon(cropId, true)
 }
 
 // The crop on a plot. Stage 1 is the seed mound every crop shares; 4 is ready to harvest.
@@ -342,6 +380,7 @@ export {
     kebab,
     hasCropArt,
     cropIcon,
+    cropHarvest,
     cropStage,
     powerUpIcon,
     upgradeIcon,

@@ -32,7 +32,7 @@ import {
     TICKS_PER_SECOND
 } from "./game_constants"
 import { DIFFICULTY, lifePrice, levelFor, orderRulesFor, runLevel } from "./difficulty"
-import { MODES, comboPct, rushWaveAt } from "./modes"
+import { MODES, comboPct, rushWaveAt, rushOrdersAt } from "./modes"
 import { CROP_LEVELS, levelBonus } from "./crop_levels"
 import { SCORING, comboPctFor, fillBonusPct, isFinale, isPairFill, orderPoints } from "./scoring"
 import {
@@ -567,23 +567,66 @@ describe("step: growth", () => {
 const TIMED_OPEN = MODES.timed.openOrders
 
 describe("step: orders", () => {
-    it("fills up to TIMED_OPEN orders on the first step", () => {
+    it("opens one order on the first step, then one every intervalTicks up to TIMED_OPEN", () => {
         const state = createGame(3, timed)
-        const next = step(state, crops)
+        const rules = orderRules(state)
+        const interval = MODES.timed.orderIntervalTicks
+        expect(rules.intervalTicks).toBe(interval)
 
         // Build the expected orders the same way step should.
         let rng = state.rng.orders
         const expected: Order[] = []
         for (let id = 0; id < TIMED_OPEN; id++) {
-            const [order, after] = createOrder(id, 1, rng, crops)
+            const [order, after] = createOrder(id, 1 + id * interval, rng, crops, rules)
             expected.push(order)
             rng = after
         }
 
-        expect(next.orders).toEqual(expected)
-        expect(next.orders.every((o) => o.expiresAt === 1 + ORDER_TICKS)).toBe(true)
-        expect(next.nextOrderId).toBe(TIMED_OPEN)
-        expect(next.rng.orders).toBe(rng)
+        const first = step(state, crops)
+        expect(first.orders).toEqual(expected.slice(0, 1))
+        expect(first.orders[0].expiresAt).toBe(1 + ORDER_TICKS)
+        expect(first.nextOrderAt).toBe(1 + interval)
+        // Nothing more until the interval has passed.
+        expect(stepN(first, interval - 1).orders).toHaveLength(1)
+        const second = stepN(first, interval)
+        expect(second.orders).toEqual(expected.slice(0, 2))
+
+        const full = stepN(first, (TIMED_OPEN - 1) * interval)
+        expect(full.orders).toEqual(expected)
+        expect(full.nextOrderId).toBe(TIMED_OPEN)
+        expect(full.rng.orders).toBe(rng)
+        // Full: no more regular orders however long it waits.
+        expect(stepN(full, 5 * interval).orders.filter((o) => !o.rush)).toHaveLength(TIMED_OPEN)
+    })
+
+    it("createGame lets the first order arrive at once (nextOrderAt 0)", () => {
+        expect(createGame(1, config).nextOrderAt).toBe(0)
+        expect(createGame(1, timed).nextOrderAt).toBe(0)
+    })
+
+    it("never waits when the board is empty", () => {
+        const s = makeTimed({ tick: 50, orders: [], nextOrderAt: 10_000 })
+        const next = step(s, crops)
+        expect(next.orders).toHaveLength(1)
+        expect(next.nextOrderAt).toBe(51 + MODES.timed.orderIntervalTicks)
+    })
+
+    it("waits for nextOrderAt while the board has room but is not empty", () => {
+        const one = makeOrder({ id: 0, expiresAt: 100_000 })
+        const s = makeTimed({ tick: 50, orders: [one], nextOrderId: 1, nextOrderAt: 60 })
+        expect(stepN(s, 9).orders).toHaveLength(1) // tick 59
+        expect(stepN(s, 10).orders).toHaveLength(2) // tick 60
+    })
+
+    it("holds the clock while the board is full, so a freed place waits intervalTicks", () => {
+        const full = [0, 1, 2].map((id) => makeOrder({ id, expiresAt: 100_000 }))
+        const interval = MODES.timed.orderIntervalTicks
+        let s = makeTimed({ tick: 99, orders: full, nextOrderId: 3, nextOrderAt: 0 })
+        s = step(s, crops) // tick 100, full
+        expect(s.nextOrderAt).toBe(100 + interval)
+        s = apply({ ...s, inventory: { carrot: 3 } }, { type: "deliver", orderId: 0 })
+        expect(stepN(s, interval - 1).orders).toHaveLength(TIMED_OPEN - 1)
+        expect(stepN(s, interval).orders).toHaveLength(TIMED_OPEN)
     })
 
     it("never opens more than TIMED_OPEN regular orders (rush waves add past it)", () => {
@@ -624,16 +667,17 @@ describe("step: orders", () => {
         expect(next.nextOrderId).toBe(4)
     })
 
-    it("replaces a delivered order on the next step", () => {
+    it("replaces a delivered order on the next step when the board empties", () => {
         let state = step(createGame(4, timed), crops)
+        expect(state.orders).toHaveLength(1)
         const target = state.orders[0]
         state = { ...state, inventory: { ...target.required } }
         state = apply(state, { type: "deliver", orderId: target.id })
-        expect(state.orders).toHaveLength(TIMED_OPEN - 1)
+        expect(state.orders).toHaveLength(0)
 
         state = step(state, crops)
-        expect(state.orders).toHaveLength(TIMED_OPEN)
-        expect(state.orders[state.orders.length - 1].id).toBe(TIMED_OPEN)
+        expect(state.orders).toHaveLength(1)
+        expect(state.orders[0].id).toBe(1)
         expect(state.ordersFailed).toBe(0)
     })
 })
@@ -670,12 +714,15 @@ describe("orderRules", () => {
     it("uses the fixed constants in Timed, with MODES.timed.openOrders open", () => {
         expect(orderRules(makeTimed({ ordersCompleted: 50 }))).toEqual({
             ...DEFAULT_ORDER_RULES,
-            maxOpenOrders: MODES.timed.openOrders
+            maxOpenOrders: MODES.timed.openOrders,
+            intervalTicks: MODES.timed.orderIntervalTicks,
+            mixChancePct: MODES.timed.mixChancePct
         })
         expect(MODES.timed.openOrders).toBe(3)
         expect(orderRules(makeTimed({ mode: "puzzle" }))).toEqual(DEFAULT_ORDER_RULES)
         expect(DEFAULT_ORDER_RULES.maxOpenOrders).toBe(MAX_OPEN_ORDERS)
         expect(DEFAULT_ORDER_RULES.orderTicks).toBe(ORDER_TICKS)
+        expect(DEFAULT_ORDER_RULES.mixChancePct).toBe(0)
     })
 
     it("follows the level in Survival", () => {
@@ -791,20 +838,29 @@ describe("step: Survival lives and difficulty", () => {
     it("uses the next level's rules after ordersPerLevel filled orders", () => {
         expect(DIFFICULTY.levels.length).toBeGreaterThanOrEqual(2)
         const rules = orderRulesFor(1)
-        const state = makeState({ tick: 10, ordersCompleted: DIFFICULTY.ordersPerLevel })
+        // offersMade keeps the fills' upgrade offer (which stops time) out of the way.
+        const state = makeState({
+            tick: 10,
+            ordersCompleted: DIFFICULTY.ordersPerLevel,
+            offersMade: 1000
+        })
         const next = step(state, crops)
-        expect(next.orders).toHaveLength(rules.maxOpenOrders)
-        for (const order of next.orders) {
-            expect(order.timeLimit).toBe(rules.orderTicks)
-            expect(order.expiresAt).toBe(11 + rules.orderTicks)
-        }
+        expect(next.orders).toHaveLength(1)
+        expect(next.orders[0].timeLimit).toBe(rules.orderTicks)
+        expect(next.orders[0].expiresAt).toBe(11 + rules.orderTicks)
+        expect(next.nextOrderAt).toBe(11 + rules.intervalTicks)
+        // The level's open-order count fills up one interval at a time.
+        const full = stepN(next, (rules.maxOpenOrders - 1) * rules.intervalTicks)
+        expect(full.orders).toHaveLength(rules.maxOpenOrders)
+        for (const order of full.orders) expect(order.timeLimit).toBe(rules.orderTicks)
     })
 
     it("raises the level by filling orders", () => {
         let state = step(createGame(8, config), crops)
         for (let i = 0; i < DIFFICULTY.ordersPerLevel; i++) {
             const order = state.orders[0]
-            const stocked = { ...state, inventory: { ...order.required } }
+            // Clear any upgrade offer the fills made, so the next deliver isn't refused.
+            const stocked = { ...state, upgradeOffer: null, inventory: { ...order.required } }
             state = step(apply(stocked, { type: "deliver", orderId: order.id }), crops)
         }
         expect(levelFor(state.ordersCompleted)).toBe(1)
@@ -815,8 +871,12 @@ describe("step: Survival lives and difficulty", () => {
     it("keeps two or more orders open on the last level", () => {
         const last = DIFFICULTY.levels.length - 1
         const done = last * DIFFICULTY.ordersPerLevel
-        const next = step(makeState({ ordersCompleted: done }), crops)
-        expect(next.orders.length).toBe(orderRulesFor(last).maxOpenOrders)
+        const rules = orderRulesFor(last)
+        const next = stepN(
+            makeState({ ordersCompleted: done, lives: 1000, offersMade: 1000 }),
+            1 + (rules.maxOpenOrders - 1) * rules.intervalTicks
+        )
+        expect(next.orders.length).toBe(rules.maxOpenOrders)
         expect(next.orders.length).toBeGreaterThanOrEqual(2)
     })
 })
@@ -1512,10 +1572,10 @@ describe("upgrades: rules added with the second batch", () => {
                 )
             )
             small.orders.forEach((o, i) => {
-                const [cropId, n] = Object.entries(plain.orders[i].required)[0]
-                const got = o.required[cropId]
-                expect([n, Math.ceil(n / 2)]).toContain(got)
-                expect(o.small).toBe(got !== n)
+                // Every crop is halved (rounding up) on a hit, and none on a miss.
+                for (const [cropId, n] of Object.entries(plain.orders[i].required)) {
+                    expect(o.required[cropId]).toBe(o.small ? Math.ceil(n / 2) : n)
+                }
                 expect(plain.orders[i].small).toBe(false)
                 if (o.small) halved++
                 expect(o.value).toBe(plain.orders[i].value)
@@ -1846,7 +1906,7 @@ describe("Timed rush waves", () => {
         expect(createGame(1, timed).rng.rush).toBe(seedStream(1, 7))
     })
 
-    it("adds rush.orders short, well-paid orders on a wave tick, from rng.rush", () => {
+    it("adds rushOrdersAt(tick) short, well-paid orders on a wave tick, from rng.rush", () => {
         const s = before(WAVE)
         const next = step(s, crops)
         expect(rushWaveAt(WAVE)).toBe(0)
@@ -1855,14 +1915,15 @@ describe("Timed rush waves", () => {
         const rules = { ...orderRules(s), orderTicks: scalePct(ORDER_TICKS, RUSH.timePct) }
         let rng = s.rng.rush
         const expected: Order[] = []
-        for (let i = 0; i < RUSH.orders; i++) {
+        const count = rushOrdersAt(WAVE)
+        for (let i = 0; i < count; i++) {
             const [order, after] = createOrder(3 + i, WAVE, rng, crops, rules)
             expected.push({ ...order, value: scalePct(order.value, RUSH.valuePct), rush: true })
             rng = after
         }
         expect(next.orders.slice(3)).toEqual(expected)
         expect(next.rng.rush).toBe(rng)
-        expect(next.nextOrderId).toBe(3 + RUSH.orders)
+        expect(next.nextOrderId).toBe(3 + count)
         expect(next.orders[3].timeLimit).toBe(scalePct(ORDER_TICKS, RUSH.timePct))
     })
 
@@ -1882,17 +1943,37 @@ describe("Timed rush waves", () => {
         expect(step(s, crops).orders.some((o) => o.rush)).toBe(false)
     })
 
-    it("makes no regular order until the board drops below openOrders", () => {
+    it("doesn't count rush orders toward openOrders", () => {
         let s = step(before(WAVE), crops)
-        const open = s.orders.length
-        // Fill one regular order: the board is still at or above openOrders, so nothing comes.
+        const rush = s.orders.filter((o) => o.rush).length
+        expect(rush).toBeGreaterThan(0)
+        // Fill one regular order: with rush orders open the board is past openOrders, but a
+        // regular place is free, so a regular order comes once the interval has passed.
         s = apply({ ...s, inventory: { carrot: 99 } }, { type: "deliver", orderId: 0 })
-        s = step(s, crops)
-        expect(s.orders.length).toBe(open - 1)
-        // Down to one below openOrders: a regular order fills the gap.
-        s = step({ ...s, orders: s.orders.slice(0, TIMED_OPEN - 1) }, crops)
-        expect(s.orders.length).toBe(TIMED_OPEN)
-        expect(s.orders[TIMED_OPEN - 1].rush).toBe(false)
+        const interval = MODES.timed.orderIntervalTicks
+        expect(stepN(s, interval - 1).orders.filter((o) => !o.rush)).toHaveLength(TIMED_OPEN - 1)
+        const after = stepN(s, interval)
+        expect(after.orders.filter((o) => !o.rush)).toHaveLength(TIMED_OPEN)
+        expect(after.orders.filter((o) => o.rush)).toHaveLength(rush)
+        expect(after.orders[after.orders.length - 1].rush).toBe(false)
+    })
+
+    it("makes a regular order with only rush orders open", () => {
+        const onlyRush = [3, 4].map((id) => makeOrder({ id, expiresAt: 100_000, rush: true }))
+        const s = makeTimed({ tick: 10, orders: onlyRush, nextOrderId: 5, nextOrderAt: 500 })
+        const next = step(s, crops)
+        expect(next.orders).toHaveLength(3)
+        expect(next.orders[2].rush).toBe(false)
+    })
+
+    it("adds more rush orders to later waves, up to rush.orders.max", () => {
+        const counts = RUSH.atTicks.map((at) => {
+            const next = step(before(at), crops)
+            return next.orders.filter((o) => o.rush).length
+        })
+        expect(counts).toEqual(RUSH.atTicks.map((at) => rushOrdersAt(at)))
+        expect(counts[counts.length - 1]).toBeGreaterThan(counts[0])
+        for (const n of counts) expect(n).toBeLessThanOrEqual(RUSH.orders.max)
     })
 
     it("a failed rush order breaks the combo", () => {
@@ -2547,7 +2628,11 @@ describe("power-ups: Day 9", () => {
             expect(next.lives).toBe(s.lives - 1)
             expect(next.giantPenaltyUntil).toBe(101 + PENALTY.ticks)
             const base = orderRulesFor(runLevel(next)).maxOpenOrders
-            expect(next.orders).toHaveLength(base + PENALTY.extraOrders)
+            // The emptied board gets its first order at once; the rest arrive an interval apart.
+            expect(next.orders).toHaveLength(1)
+            const interval = orderRulesFor(runLevel(next)).intervalTicks
+            const filled = stepN(next, (base + PENALTY.extraOrders - 1) * interval)
+            expect(filled.orders).toHaveLength(base + PENALTY.extraOrders)
             const at = (tick: number) => orderRules({ ...next, tick }).maxOpenOrders
             expect(at(100 + PENALTY.ticks)).toBe(base + PENALTY.extraOrders)
             expect(at(101 + PENALTY.ticks)).toBe(base)
@@ -2562,7 +2647,10 @@ describe("power-ups: Day 9", () => {
             expect(next.orders).toEqual([])
             expect(next.giantPenaltyUntil).toBe(until)
             expect(stepTo(next, until - 1).orders).toEqual([])
-            expect(stepTo(next, until).orders).toHaveLength(MODES.timed.openOrders)
+            expect(stepTo(next, until).orders).toHaveLength(1)
+            const interval = MODES.timed.orderIntervalTicks
+            const full = stepTo(next, until + (MODES.timed.openOrders - 1) * interval)
+            expect(full.orders).toHaveLength(MODES.timed.openOrders)
         })
     })
 })

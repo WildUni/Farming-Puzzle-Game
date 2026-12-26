@@ -18,19 +18,22 @@ type ComboRules = {
     windowTicks: number
 }
 
-// Timed rush waves: at each of atTicks, step adds `orders` short orders past the open-order
-// count. The screen warns warnTicks before each one.
+// Timed rush waves: at each of atTicks, step adds short orders outside the open-order cap. The
+// count grows with the run: orders.start, plus 1 every orders.addEveryTicks, at most orders.max
+// (rushOrdersAt). The screen warns warnTicks before each one.
 type RushRules = {
     atTicks: number[] // ascending, each inside the run
     warnTicks: number
-    orders: number // rush orders a wave adds
+    orders: { start: number; addEveryTicks: number; max: number } // rush orders a wave adds
     timePct: number // % of the usual order time
     valuePct: number // % of the order's usual value
 }
 
 type TimedMode = {
     runTicks: number // a Timed run ends on this tick
-    openOrders: number // step keeps this many orders open in Timed
+    openOrders: number // most regular orders open at once in Timed (rush orders don't count)
+    orderIntervalTicks: number // ticks between one regular order arriving and the next
+    mixChancePct: number // % chance a new order asks for two crops
     storageCap: number // most crops storage holds, before Bigger barn
     finaleTicks: number // Grand finale: the run's last finaleTicks score more
     pairTicks: number // Double delivery: a fill within pairTicks of an unpaired one pairs with it
@@ -94,6 +97,14 @@ function validateModes(raw: unknown): ModesConfig {
     if (!isObject(timed)) fail("timed", "an object")
     const runSeconds = wholeAtLeast(timed, "runSeconds", 1, "timed.runSeconds")
     const openOrders = wholeAtLeast(timed, "openOrders", 1, "timed.openOrders")
+    const orderIntervalSeconds = wholeAtLeast(
+        timed,
+        "orderIntervalSeconds",
+        1,
+        "timed.orderIntervalSeconds"
+    )
+    const mixChancePct = wholeAtLeast(timed, "mixChancePct", 0, "timed.mixChancePct")
+    if (mixChancePct > 100) fail("timed.mixChancePct", "at most 100")
     const timedCap = wholeAtLeast(timed, "storageCap", 1, "timed.storageCap")
     const finaleSeconds = wholeAtLeast(timed, "finaleSeconds", 1, "timed.finaleSeconds")
     if (finaleSeconds > runSeconds) fail("timed.finaleSeconds", "at most timed.runSeconds")
@@ -123,6 +134,8 @@ function validateModes(raw: unknown): ModesConfig {
         timed: {
             runTicks: runSeconds * TICKS_PER_SECOND,
             openOrders,
+            orderIntervalTicks: orderIntervalSeconds * TICKS_PER_SECOND,
+            mixChancePct,
             storageCap: timedCap,
             finaleTicks: finaleSeconds * TICKS_PER_SECOND,
             pairTicks: pairSeconds * TICKS_PER_SECOND,
@@ -152,7 +165,17 @@ function validateRush(rush: unknown, runSeconds: number): RushRules {
             fail("timed.rush.warnSeconds", `shorter than the gap before every wave (${gap})`)
         }
     })
-    const orders = wholeAtLeast(rush, "orders", 1, "timed.rush.orders")
+    const ordersRaw = rush.orders
+    if (!isObject(ordersRaw)) fail("timed.rush.orders", "an object")
+    const start = wholeAtLeast(ordersRaw, "start", 1, "timed.rush.orders.start")
+    const addEverySeconds = wholeAtLeast(
+        ordersRaw,
+        "addEverySeconds",
+        1,
+        "timed.rush.orders.addEverySeconds"
+    )
+    const max = wholeAtLeast(ordersRaw, "max", start, "timed.rush.orders.max")
+    const orders = { start, addEveryTicks: addEverySeconds * TICKS_PER_SECOND, max }
     const timePct = wholeAtLeast(rush, "timePct", 1, "timed.rush.timePct")
     if (timePct > 100) fail("timed.rush.timePct", "at most 100")
     const valuePct = wholeAtLeast(rush, "valuePct", 1, "timed.rush.valuePct")
@@ -185,6 +208,13 @@ function rushWaveAt(tick: number, rules: RushRules = MODES.timed.rush): number |
     return i === -1 ? null : i
 }
 
+// Rush orders a wave starting on `tick` adds: orders.start, plus 1 for every whole
+// orders.addEveryTicks since the run began, at most orders.max.
+function rushOrdersAt(tick: number, rules: RushRules = MODES.timed.rush): number {
+    const { start, addEveryTicks, max } = rules.orders
+    return Math.min(max, start + Math.floor(tick / addEveryTicks))
+}
+
 // The rush wave whose warning is showing on `tick`, or null outside every warning.
 function upcomingRushWave(
     tick: number,
@@ -194,5 +224,5 @@ function upcomingRushWave(
     return index === -1 ? null : { index, startsAt: rules.atTicks[index] }
 }
 
-export { validateModes, MODES, comboPct, rushWaveAt, upcomingRushWave }
+export { validateModes, MODES, comboPct, rushWaveAt, rushOrdersAt, upcomingRushWave }
 export type { ModesConfig, SurvivalMode, TimedMode, ComboRules, RushRules }

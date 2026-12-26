@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { validateModes, MODES, rushWaveAt, upcomingRushWave } from "./modes"
+import { validateModes, MODES, rushWaveAt, rushOrdersAt, upcomingRushWave } from "./modes"
 import type { RushRules } from "./modes"
 import { TICKS_PER_SECOND } from "./game_constants"
 import shipped from "../data/modes.json"
@@ -15,12 +15,20 @@ const raw = {
     timed: {
         runSeconds: 60,
         openOrders: 2,
+        orderIntervalSeconds: 4,
+        mixChancePct: 30,
         storageCap: 18,
         finaleSeconds: 10,
         pairSeconds: 2,
         giantPenalty: { seconds: 5 },
         combo: { stepPct: 50, capPct: 200, windowSeconds: 5 },
-        rush: { atSeconds: [10, 30], warnSeconds: 3, orders: 2, timePct: 40, valuePct: 200 }
+        rush: {
+            atSeconds: [10, 30],
+            warnSeconds: 3,
+            orders: { start: 1, addEverySeconds: 20, max: 2 },
+            timePct: 40,
+            valuePct: 200
+        }
     }
 }
 
@@ -52,6 +60,8 @@ describe("validateModes", () => {
             timed: {
                 runTicks: shipped.timed.runSeconds * TICKS_PER_SECOND,
                 openOrders: shipped.timed.openOrders,
+                orderIntervalTicks: shipped.timed.orderIntervalSeconds * TICKS_PER_SECOND,
+                mixChancePct: shipped.timed.mixChancePct,
                 storageCap: shipped.timed.storageCap,
                 finaleTicks: shipped.timed.finaleSeconds * TICKS_PER_SECOND,
                 pairTicks: shipped.timed.pairSeconds * TICKS_PER_SECOND,
@@ -64,7 +74,11 @@ describe("validateModes", () => {
                 rush: {
                     atTicks: shipped.timed.rush.atSeconds.map((s) => s * TICKS_PER_SECOND),
                     warnTicks: shipped.timed.rush.warnSeconds * TICKS_PER_SECOND,
-                    orders: shipped.timed.rush.orders,
+                    orders: {
+                        start: shipped.timed.rush.orders.start,
+                        addEveryTicks: shipped.timed.rush.orders.addEverySeconds * TICKS_PER_SECOND,
+                        max: shipped.timed.rush.orders.max
+                    },
                     timePct: shipped.timed.rush.timePct,
                     valuePct: shipped.timed.rush.valuePct
                 }
@@ -89,6 +103,8 @@ describe("validateModes", () => {
             timed: {
                 runTicks: 60 * TICKS_PER_SECOND,
                 openOrders: 2,
+                orderIntervalTicks: 4 * TICKS_PER_SECOND,
+                mixChancePct: 30,
                 storageCap: 18,
                 finaleTicks: 10 * TICKS_PER_SECOND,
                 pairTicks: 2 * TICKS_PER_SECOND,
@@ -97,7 +113,7 @@ describe("validateModes", () => {
                 rush: {
                     atTicks: [10 * TICKS_PER_SECOND, 30 * TICKS_PER_SECOND],
                     warnTicks: 3 * TICKS_PER_SECOND,
-                    orders: 2,
+                    orders: { start: 1, addEveryTicks: 20 * TICKS_PER_SECOND, max: 2 },
                     timePct: 40,
                     valuePct: 200
                 }
@@ -125,6 +141,11 @@ describe("validateModes", () => {
         ["runSeconds text", broken((c) => (c.timed.runSeconds = "60"))],
         ["openOrders 0", broken((c) => (c.timed.openOrders = 0))],
         ["openOrders missing", broken((c) => delete c.timed.openOrders)],
+        ["orderIntervalSeconds 0", broken((c) => (c.timed.orderIntervalSeconds = 0))],
+        ["orderIntervalSeconds missing", broken((c) => delete c.timed.orderIntervalSeconds)],
+        ["mixChancePct negative", broken((c) => (c.timed.mixChancePct = -1))],
+        ["mixChancePct above 100", broken((c) => (c.timed.mixChancePct = 101))],
+        ["mixChancePct fractional", broken((c) => (c.timed.mixChancePct = 12.5))],
         ["survival.storageCap missing", broken((c) => delete c.survival.storageCap)],
         ["survival.storageCap 0", broken((c) => (c.survival.storageCap = 0))],
         ["timed.storageCap missing", broken((c) => delete c.timed.storageCap)],
@@ -171,7 +192,19 @@ describe("validateModes", () => {
         ["rush.warnSeconds negative", broken((c) => (rushOf(c).warnSeconds = -1))],
         ["rush.warnSeconds >= first wave", broken((c) => (rushOf(c).warnSeconds = 10))],
         ["rush.warnSeconds >= a gap", broken((c) => (rushOf(c).atSeconds = [10, 13]))],
-        ["rush.orders 0", broken((c) => (rushOf(c).orders = 0))],
+        ["rush.orders a number", broken((c) => (rushOf(c).orders = 2))],
+        [
+            "rush.orders.start 0",
+            broken((c) => ((rushOf(c).orders as Record<string, unknown>).start = 0))
+        ],
+        [
+            "rush.orders.addEverySeconds 0",
+            broken((c) => ((rushOf(c).orders as Record<string, unknown>).addEverySeconds = 0))
+        ],
+        [
+            "rush.orders.max below start",
+            broken((c) => ((rushOf(c).orders as Record<string, unknown>).max = 0))
+        ],
         ["rush.timePct 0", broken((c) => (rushOf(c).timePct = 0))],
         ["rush.timePct above 100", broken((c) => (rushOf(c).timePct = 101))],
         ["rush.valuePct 0", broken((c) => (rushOf(c).valuePct = 0))]
@@ -184,10 +217,29 @@ describe("rush wave timing", () => {
     const rules: RushRules = {
         atTicks: [100, 300],
         warnTicks: 30,
-        orders: 2,
+        orders: { start: 2, addEveryTicks: 200, max: 4 },
         timePct: 50,
         valuePct: 100
     }
+
+    it("rushOrdersAt starts at orders.start, adds 1 every addEveryTicks, and stops at max", () => {
+        expect(rushOrdersAt(0, rules)).toBe(2)
+        expect(rushOrdersAt(199, rules)).toBe(2)
+        expect(rushOrdersAt(200, rules)).toBe(3)
+        expect(rushOrdersAt(399, rules)).toBe(3)
+        expect(rushOrdersAt(400, rules)).toBe(4)
+        expect(rushOrdersAt(5000, rules)).toBe(4)
+    })
+
+    it("ships rush waves that grow over the run and are capped", () => {
+        const counts = MODES.timed.rush.atTicks.map((at) => rushOrdersAt(at))
+        for (let i = 1; i < counts.length; i++) {
+            expect(counts[i]).toBeGreaterThanOrEqual(counts[i - 1])
+        }
+        expect(counts[counts.length - 1]).toBeGreaterThan(counts[0])
+        expect(Math.max(...counts)).toBeLessThanOrEqual(MODES.timed.rush.orders.max)
+        expect(counts).toEqual([2, 3, 4])
+    })
 
     it("rushWaveAt gives the wave's index on its start tick only", () => {
         expect(rushWaveAt(100, rules)).toBe(0)

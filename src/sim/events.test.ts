@@ -7,6 +7,7 @@ import {
     eventTargets,
     eligibleEvents,
     announceEvent,
+    goodEventChance,
     buildEvent,
     rotStorage,
     mixOrder,
@@ -17,7 +18,7 @@ import { replay } from "./verification"
 import { harvestBlocked, sellRateAt } from "./effects"
 import { createGame, applyAction, step, orderRules } from "./main"
 import { buildCropTable } from "./plot"
-import { nextValue, randomInt } from "./mulberry"
+import { nextValue, randomInt, seedRNG } from "./mulberry"
 import { TICKS_PER_SECOND } from "./game_constants"
 import { DIFFICULTY } from "./difficulty"
 import { MODES } from "./modes"
@@ -105,6 +106,8 @@ function rawConfig(): Record<string, unknown> {
     return {
         firstEventSeconds: 2,
         timedGapSeconds: 3,
+        // No ramp by default, so the kind-split tests don't depend on ordersCompleted.
+        badRamp: { everyOrders: 5, pctStep: 10, maxPct: 0 },
         events: [
             {
                 id: "rain",
@@ -190,6 +193,10 @@ describe("validateEvents", () => {
         ["firstEventSeconds 0", (r) => (r.firstEventSeconds = 0)],
         ["a fractional timedGapSeconds", (r) => (r.timedGapSeconds = 1.5)],
         ["no events", (r) => (r.events = [])],
+        ["no badRamp", (r) => delete r.badRamp],
+        ["badRamp.everyOrders 0", (r) => ((r.badRamp as Record<string, number>).everyOrders = 0)],
+        ["badRamp.pctStep negative", (r) => ((r.badRamp as Record<string, number>).pctStep = -1)],
+        ["badRamp.maxPct above 100", (r) => ((r.badRamp as Record<string, number>).maxPct = 101)],
         ["an empty id", (r) => (r.events[0].id = "")],
         ["a repeated id", (r) => (r.events[1].id = "rain")],
         ["a power-up id", (r) => (r.events[0].id = "orderFreeze")],
@@ -234,9 +241,10 @@ describe("validateEvents", () => {
 describe("gapTicks", () => {
     it("follows the Survival level, uses the Timed constant, and Calm skies stretches both", () => {
         const level0 = DIFFICULTY.levels[0].eventGapSeconds * TICKS_PER_SECOND
-        const last = DIFFICULTY.levels[DIFFICULTY.levels.length - 1].eventGapSeconds
+        // Endless levels keep cutting the gap down to endless.minEventGapSeconds.
+        const floor = DIFFICULTY.endless.minEventGapSeconds
         expect(gapTicks(game())).toBe(level0)
-        expect(gapTicks(game({ ordersCompleted: 1000 }))).toBe(last * TICKS_PER_SECOND)
+        expect(gapTicks(game({ ordersCompleted: 1000 }))).toBe(floor * TICKS_PER_SECOND)
         expect(gapTicks(game({ ordersCompleted: 1000 }))).toBeLessThan(level0)
         const timed = createGame(1, timedOn)
         expect(gapTicks(timed)).toBe(EVENTS.timedGapTicks)
@@ -348,6 +356,56 @@ describe("announceEvent", () => {
         expect(good / n).toBeGreaterThan(pct - 0.05)
         expect(good / n).toBeLessThan(pct + 0.05)
         expect(frost).toBe(n - good) // moles has no target with every plot empty
+    })
+})
+
+describe("goodEventChance: bad events grow likelier as orders are filled", () => {
+    const ramped: EventConfig = { ...config, badRamp: { everyOrders: 5, pctStep: 10, maxPct: 25 } }
+    const base = UPGRADES.stats.goodEventPct.base
+    const at = (ordersCompleted: number, upgrades: OwnedUpgrade[] = []) =>
+        goodEventChance({ ...createGame(1, on), ordersCompleted, upgrades }, ramped)
+
+    it("is goodEventPct with no orders filled, and drops pctStep every everyOrders", () => {
+        expect(at(0)).toBe(base)
+        expect(at(4)).toBe(base)
+        expect(at(5)).toBe(base - 10)
+        expect(at(14)).toBe(base - 20)
+    })
+
+    it("drops by at most maxPct, and never below 0", () => {
+        expect(at(15)).toBe(base - 25)
+        expect(at(1000)).toBe(base - 25)
+        const steep: EventConfig = {
+            ...config,
+            badRamp: { everyOrders: 1, pctStep: 50, maxPct: 100 }
+        }
+        expect(goodEventChance({ ...createGame(1, on), ordersCompleted: 9 }, steep)).toBe(0)
+    })
+
+    it("Good fortune still adds to the chance under the ramp", () => {
+        const lucky = [own("goodFortune", "legendary")]
+        const plain = modifiersFor([]).goodEventPct
+        const boosted = modifiersFor(lucky).goodEventPct
+        expect(at(1000, lucky) - at(1000)).toBe(boosted - plain)
+    })
+
+    it("makes late announcements bad more often", () => {
+        let earlyGood = 0
+        let lateGood = 0
+        for (let seed = 0; seed < 2000; seed++) {
+            const early = { ...createGame(seed, on), ordersCompleted: 0 }
+            const late = { ...createGame(seed, on), ordersCompleted: 100 }
+            if (announceEvent(early, ramped)[0]!.id === "rain") earlyGood++
+            if (announceEvent(late, ramped)[0]!.id === "rain") lateGood++
+        }
+        expect(lateGood).toBeLessThan(earlyGood)
+        expect(lateGood / 2000).toBeLessThan((base - 25 + 5) / 100)
+    })
+
+    it("ships a ramp that is on and capped", () => {
+        expect(EVENTS.badRamp.pctStep).toBeGreaterThan(0)
+        expect(EVENTS.badRamp.maxPct).toBeGreaterThan(0)
+        expect(EVENTS.badRamp.maxPct).toBeLessThanOrEqual(base)
     })
 })
 
@@ -814,6 +872,18 @@ describe("new events in step", () => {
         expect(longer.orders[longer.orders.length - 1].timeLimit).toBe(scalePct(full, 75))
     })
 
+    it("Emergency order asks for one crop and draws twice, even with a mix chance", () => {
+        for (let seed = 1; seed <= 20; seed++) {
+            const s = builtNext(step(game({}, timedOn), crops), "emergencyOrder")
+            const rolled = { ...s, rng: { ...s.rng, events: seedRNG(seed) } }
+            expect(orderRules(rolled).mixChancePct).toBeGreaterThan(0)
+            const next = step(rolled, crops)
+            const extra = next.orders.find((o) => o.id === rolled.nextOrderId)!
+            expect(Object.keys(extra.required)).toHaveLength(1)
+            expect(next.rng.events).toBe(advance(rolled.rng.events, 2))
+        }
+    })
+
     it("Emergency order adds nothing, and draws nothing, while a Giant order is open", () => {
         const s = step(game(), crops)
         const giant = { ...s.orders[0], giant: { orders: s.orders.length, coinsPct: 150 } }
@@ -1150,6 +1220,10 @@ describe("new events in step", () => {
                     }
                     if (s.upgradeOffer !== null) break
                     s = step(s, crops)
+                    if (s.orders.some((o) => o.mixed)) {
+                        found = true
+                        break
+                    }
                 }
                 if (!found) continue
                 const result = replay(seed, on, log, s.tick, crops)

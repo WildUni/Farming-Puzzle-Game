@@ -5,6 +5,9 @@
 // the last quarter and blue while order timers are frozen; Fog hides the bar. With Sneak peek, a
 // dimmed ticket after the others shows the next order. While an order power-up is being aimed,
 // the tickets it can fill get a yellow ring and the rest are dimmed.
+// Regular orders arrive one at a time, so the board often holds fewer than its most: while one
+// is on its way, the next free spot says when (nextArrivalText), and the Sneak peek ticket adds
+// the wait under its order. Mixed orders list one row per crop, like a Giant order.
 // Up to 3 orders sit in one row of wide tickets. Past that (a rush wave), tickets narrow to 4 a
 // row and list their crops side by side, and the rows stack down. A ticket grows when it lists
 // more crops (a Giant order); the row takes the height of its tallest ticket.
@@ -16,6 +19,7 @@ import { canFulfill } from "../../sim/orders"
 import {
     isFogged,
     nextOrderText,
+    nextArrivalText,
     orderCropRows,
     orderFooterText,
     orderTimeFraction,
@@ -116,12 +120,18 @@ export class OrdersView {
     private bottomY: number = PLAY.ordersTop
     private peek: Slice
     private peekLabel: GameObjects.Text
+    private arrivalLabel: GameObjects.Text
 
     constructor(scene: Scene, onClick: (orderId: number) => void) {
         this.scene = scene
         this.onClick = onClick
         this.peek = new Slice(scene, "ui-order-ticket", 0, 0, 200, 120).setAlpha(0.55)
         this.peekLabel = scene.add.text(0, 0, "", body(15, { align: "center" })).setOrigin(0.5, 0)
+        this.arrivalLabel = scene.add
+            .text(0, 0, "", ink(16, { align: "center" }))
+            .setOrigin(0.5)
+            .setAlpha(0.8)
+            .setDepth(4)
     }
 
     // Bottom of the lowest ticket (the event banner keeps clear of it).
@@ -198,24 +208,35 @@ export class OrdersView {
         })
 
         const peeking = preview !== null
+        const arrival = nextArrivalText(state)
         this.peek.setVisible(peeking)
         this.peekLabel.setVisible(peeking)
+        this.arrivalLabel.setVisible(!peeking && arrival !== null)
         let bottom = stackBottom(heights)
+        // The free spot after the tickets: in the last row's free place, or under the tickets
+        // when that row is full.
+        const cols = colsFor(count)
+        const free =
+            count === 0
+                ? { x: SIDE, y: PLAY.ordersTop }
+                : count % cols !== 0
+                  ? { x: SIDE + (count % cols) * (w + GAP), y: slot(count - 1, heights).y }
+                  : { x: SIDE, y: bottom + GAP }
         if (peeking) {
-            this.peekLabel.setText(nextOrderText(preview))
+            const wait = arrival === null ? "" : `\n${arrival.replace("Next order ", "")}`
+            this.peekLabel.setText(nextOrderText(preview) + wait)
             const ph = PEG + this.peekLabel.height + PAD
             const pw = Math.min(w, 220)
-            // In the last row's free spot, or under the tickets when that row is full.
-            const cols = colsFor(count)
-            const at =
-                count === 0
-                    ? { x: SIDE, y: PLAY.ordersTop }
-                    : count % cols !== 0
-                      ? { x: SIDE + (count % cols) * (w + GAP), y: slot(count - 1, heights).y }
-                      : { x: SIDE, y: bottom + GAP }
-            this.peek.resize(pw, ph).setPosition(at.x + pw / 2, at.y + ph / 2)
-            this.peekLabel.setPosition(at.x + pw / 2, at.y + PEG)
-            bottom = Math.max(bottom, at.y + ph)
+            this.peek.resize(pw, ph).setPosition(free.x + pw / 2, free.y + ph / 2)
+            this.peekLabel.setPosition(free.x + pw / 2, free.y + PEG)
+            bottom = Math.max(bottom, free.y + ph)
+        } else if (arrival !== null) {
+            // Centred where the next ticket will go, at the height of the row's first ticket.
+            const rowH = count % cols !== 0 ? heights[count - 1] : 60
+            this.arrivalLabel
+                .setText(arrival.replace(" in ", "\nin "))
+                .setPosition(free.x + w / 2, free.y + rowH / 2)
+            if (count % cols === 0) bottom = Math.max(bottom, free.y + rowH)
         }
         this.bottomY = bottom
     }

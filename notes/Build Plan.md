@@ -476,7 +476,7 @@ Add the last bad events, then tune the whole game with everything turned on.
 
 - [ ] Play 3 runs per mode with all systems on, and note run length and score
 - [ ] Tune event frequency, storage cap, shop prices and tier odds in the JSON files only
-- [ ] Keep a typical Survival run at 5–10 minutes, as on Day 3
+- [ ] Keep a typical Survival run at 5–10 minutes, as on Day 3 (re-check after the Dec 8 order changes: a slower ramp, orders arriving one at a time, mixed orders, rush waves that grow)
 - [ ] Check that no single upgrade or power-up wins every run
 
 **Gate:** every event, upgrade and all power-ups appear across a few runs, a typical Survival run still lasts 5–10 minutes, and every run replays exactly.

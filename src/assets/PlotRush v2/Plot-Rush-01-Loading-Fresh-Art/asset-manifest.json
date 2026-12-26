@@ -1,0 +1,50 @@
+{
+  "section": "01-Loading",
+  "reference": "Plot Rush - Asset List (7)",
+  "art": "New smooth cartoon artwork, 4× base size",
+  "dependencies": {
+    "shared": [
+      "ui-bar-track",
+      "ui-bar-fill",
+      "ui-card-parchment"
+    ],
+    "tile": "bg-farm repeats horizontally"
+  },
+  "sprites": [
+    {
+      "file": "anim-sprout-1.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "file": "anim-sprout-2.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "file": "anim-sprout-3.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "file": "anim-sprout-4.png",
+      "width": 240,
+      "height": 240
+    },
+    {
+      "file": "bg-farm.png",
+      "width": 1080,
+      "height": 1920
+    },
+    {
+      "file": "logo-emblem.png",
+      "width": 720,
+      "height": 300
+    },
+    {
+      "file": "logo-title.png",
+      "width": 720,
+      "height": 300
+    }
+  ]
+}

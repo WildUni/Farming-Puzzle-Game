@@ -8,7 +8,7 @@ import { MODES } from "../sim/modes"
 const LOW_TIME_SECONDS = 10
 
 type Cue =
-    | { kind: "harvest"; plot: number }
+    | { kind: "harvest"; plot: number; cropId: string }
     | { kind: "score"; points: number; orderId: number | null }
     | { kind: "lifeLost" }
 
@@ -34,7 +34,7 @@ function cues(prev: GameState, next: GameState): Cue[] {
     const out: Cue[] = []
     prev.plots.forEach((plot, i) => {
         if (plot.state === "ready" && next.plots[i]?.state === "empty") {
-            out.push({ kind: "harvest", plot: i })
+            out.push({ kind: "harvest", plot: i, cropId: plot.cropId })
         }
     })
     const points = next.score - prev.score

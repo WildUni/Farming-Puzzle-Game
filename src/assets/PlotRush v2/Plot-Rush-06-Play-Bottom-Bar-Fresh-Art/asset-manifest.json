@@ -1,0 +1,71 @@
+{
+  "section": "06-Play-Bottom-Bar",
+  "reference": "Plot Rush - Asset List (7)",
+  "art": "New smooth cartoon artwork, 4× base size",
+  "dependencies": {
+    "shared": [
+      "ui-button-yellow"
+    ],
+    "drawInGame": [
+      "Storage",
+      "storage count",
+      "Drawer",
+      "Shop"
+    ]
+  },
+  "sprites": [
+    {
+      "file": "ui-bottombar-divider.png",
+      "width": 12,
+      "height": 96
+    },
+    {
+      "file": "ui-bottombar-frame.png",
+      "width": 1080,
+      "height": 140,
+      "nineSlice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "file": "ui-button-blue.png",
+      "width": 160,
+      "height": 64,
+      "nineSlice": {
+        "left": 32,
+        "top": 0,
+        "right": 32,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-icon-drawer.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "ui-icon-shop-stall.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "ui-icon-storage-crate.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "ui-pill-parchment.png",
+      "width": 160,
+      "height": 64,
+      "nineSlice": {
+        "left": 32,
+        "top": 0,
+        "right": 32,
+        "bottom": 0
+      }
+    }
+  ]
+}

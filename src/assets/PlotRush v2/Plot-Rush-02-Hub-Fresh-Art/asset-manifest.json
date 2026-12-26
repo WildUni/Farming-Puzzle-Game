@@ -1,0 +1,72 @@
+{
+  "section": "02-Hub",
+  "reference": "Plot Rush - Asset List (7)",
+  "art": "New smooth cartoon artwork, 4× base size",
+  "dependencies": {
+    "shared": [
+      "ui-sheet-top",
+      "ui-switch-track",
+      "ui-button-yellow",
+      "ui-button-primary",
+      "ui-slot-empty",
+      "ui-icon-lock",
+      "ui-avatar-frame",
+      "ui-icon-trophy"
+    ],
+    "section4": [
+      "crop-*-bar",
+      "event-*",
+      "powerup-*"
+    ],
+    "section7": [
+      "bg-hub-page",
+      "ui-board-frame"
+    ],
+    "superseded": [
+      "hub-banner-bg",
+      "mode-icon-daily"
+    ]
+  },
+  "sprites": [
+    {
+      "file": "mode-icon-puzzle.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "mode-icon-survival.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "mode-icon-timed.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "rank-badge-bronze.png",
+      "width": 80,
+      "height": 64
+    },
+    {
+      "file": "rank-badge-gold.png",
+      "width": 80,
+      "height": 64
+    },
+    {
+      "file": "rank-badge-plain.png",
+      "width": 80,
+      "height": 64
+    },
+    {
+      "file": "rank-badge-silver.png",
+      "width": 80,
+      "height": 64
+    },
+    {
+      "file": "ui-badge-locked.png",
+      "width": 160,
+      "height": 64
+    }
+  ]
+}

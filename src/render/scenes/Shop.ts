@@ -32,6 +32,7 @@ import {
     sellButtonText,
     sellRefundText,
     shopItemText,
+    upgradeStatLines,
     shopPriceText,
     storageFill,
     storageText,
@@ -88,6 +89,7 @@ const TARGETS_BOTTOM = LIST_BOTTOM - 84 // above the targets' Back button
 // Ribbon colour on a stock card: the tier for an upgrade, purple for a power-up, red for a life.
 const POWER_UP_BAND = ART.purple
 const LIFE_BAND = ART.red
+const STAT_COLOR = "#2f6b1f" // an upgrade's before → after line: dark green on parchment
 
 export class Shop extends Scene {
     private data_!: ShopData
@@ -286,17 +288,51 @@ export class Shop extends Scene {
         const ribbon = new Slice(this, "ui-card-band", x, top + 22, CARD_W - 20, 28)
             .setTint(band)
             .setAlpha(faded)
-        const icon = addIcon(this, picture, x, top + 72, 66).setAlpha(faded)
+        // The ribbon carries the item's name (its colour already tells the tier); the rest of the
+        // text goes under the picture, an upgrade's before → after line in green.
+        const [name, ...rest] = shopItemText(state, slot).split("\n")
+        const statLines =
+            item.kind === "upgrade"
+                ? upgradeStatLines(UPGRADES.upgrades[item.id], item.tier, state.upgrades)
+                : []
+        const title = this.add
+            .text(x, top + 22, name, light(16, "#3b2410"))
+            .setOrigin(0.5)
+            .setAlpha(faded)
+        title.setScale(Math.min(1, (CARD_W - 40) / Math.max(1, title.width)))
+        const icon = addIcon(this, picture, x, top + 68, 58).setAlpha(faded)
+        // Description first, then the stat line, then the rest (copy count, FAKE, Power-up).
+        const style = body(14, {
+            align: "center",
+            lineSpacing: 1,
+            wordWrap: { width: CARD_W - 20 }
+        })
         const label = this.add
+            .text(x, top + 102, rest[0] ?? "", style)
+            .setOrigin(0.5, 0)
+            .setAlpha(faded)
+        const stats = this.add
             .text(
                 x,
-                top + 110,
-                shopItemText(state, slot),
-                body(15, { align: "center", lineSpacing: 1, wordWrap: { width: CARD_W - 20 } })
+                label.y + label.height + 2,
+                statLines.join("\n"),
+                ink(14, { align: "center", color: STAT_COLOR, wordWrap: { width: CARD_W - 16 } })
             )
             .setOrigin(0.5, 0)
             .setAlpha(faded)
-        this.parts.push(card, ribbon, icon, label)
+        const tail = this.add
+            .text(
+                x,
+                stats.y + (statLines.length > 0 ? stats.height + 2 : 0),
+                rest
+                    .slice(1)
+                    .filter((l) => !statLines.includes(l))
+                    .join("\n"),
+                style
+            )
+            .setOrigin(0.5, 0)
+            .setAlpha(faded)
+        this.parts.push(card, ribbon, title, icon, label, stats, tail)
         const buyY = y + h / 2 - BUY_H / 2 - 10
         const price = shopPriceText(state, slot, this.data_.crops)
         if (item.sold || maxed) {

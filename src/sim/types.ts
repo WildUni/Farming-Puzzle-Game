@@ -56,10 +56,12 @@ type Order = {
 
 // How step creates orders at the current difficulty.
 type OrderRules = {
-    maxOpenOrders: number
+    maxOpenOrders: number // most regular orders open at once (rush and event orders don't count)
     orderTicks: number
     minAmount: number
     maxAmount: number
+    intervalTicks: number // ticks between one regular order arriving and the next
+    mixChancePct: number // % chance a new order asks for two crops instead of one
 }
 
 type GameState = {
@@ -71,6 +73,7 @@ type GameState = {
     inventory: Inventory
     orders: Order[]
     nextOrderId: number
+    nextOrderAt: number // first tick the next regular order may arrive (an empty board never waits)
     score: number
     ordersCompleted: number
     ordersFailed: number
@@ -349,6 +352,9 @@ type EventDef = {
 type EventConfig = {
     firstEventTicks: number
     timedGapTicks: number
+    // Bad events grow likelier as orders are filled: the good-event chance drops by pctStep
+    // every everyOrders filled orders, by at most maxPct.
+    badRamp: { everyOrders: number; pctStep: number; maxPct: number }
     events: Record<string, EventDef> // id -> definition
 }
 

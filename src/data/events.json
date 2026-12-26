@@ -1,6 +1,7 @@
 {
     "firstEventSeconds": 30,
     "timedGapSeconds": 40,
+    "badRamp": { "everyOrders": 10, "pctStep": 5, "maxPct": 30 },
     "events": [
         {
             "id": "rainShower",

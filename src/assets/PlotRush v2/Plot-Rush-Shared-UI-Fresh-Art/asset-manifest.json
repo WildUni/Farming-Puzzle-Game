@@ -1,0 +1,252 @@
+{
+  "section": "Shared-UI",
+  "reference": "Plot Rush - Asset List (7)",
+  "art": "New smooth cartoon artwork, 4× base size",
+  "dependencies": {
+    "drawInGame": [
+      "ui-overlay-dim"
+    ]
+  },
+  "sprites": [
+    {
+      "file": "ui-avatar-1.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ui-avatar-2.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ui-avatar-3.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ui-avatar-4.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ui-avatar-5.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ui-avatar-6.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ui-avatar-frame.png",
+      "width": 128,
+      "height": 128
+    },
+    {
+      "file": "ui-bar-fill.png",
+      "width": 128,
+      "height": 24,
+      "nineSlice": {
+        "left": 12,
+        "top": 0,
+        "right": 12,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-bar-track.png",
+      "width": 128,
+      "height": 24,
+      "nineSlice": {
+        "left": 12,
+        "top": 0,
+        "right": 12,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-button-neutral.png",
+      "width": 160,
+      "height": 64,
+      "nineSlice": {
+        "left": 32,
+        "top": 0,
+        "right": 32,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-button-primary.png",
+      "width": 160,
+      "height": 64,
+      "nineSlice": {
+        "left": 32,
+        "top": 0,
+        "right": 32,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-button-yellow.png",
+      "width": 160,
+      "height": 64,
+      "nineSlice": {
+        "left": 32,
+        "top": 0,
+        "right": 32,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-card-band.png",
+      "width": 96,
+      "height": 32,
+      "nineSlice": {
+        "left": 12,
+        "top": 0,
+        "right": 12,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-card-parchment.png",
+      "width": 96,
+      "height": 96,
+      "nineSlice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "file": "ui-frame-wood.png",
+      "width": 128,
+      "height": 128,
+      "nineSlice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "file": "ui-icon-back.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-check.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-close.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-coin.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-gem.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-heart-empty.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-heart.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-help.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-lock.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-meta.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-pause.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-plus.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-settings.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-trophy.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-sheet-top.png",
+      "width": 128,
+      "height": 96,
+      "nineSlice": {
+        "left": 48,
+        "top": 48,
+        "right": 48,
+        "bottom": 12
+      }
+    },
+    {
+      "file": "ui-slot-empty.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "ui-switch-track.png",
+      "width": 256,
+      "height": 64,
+      "nineSlice": {
+        "left": 32,
+        "top": 0,
+        "right": 32,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-tab-hub.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "ui-tab-inventory.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "ui-tab-profile.png",
+      "width": 96,
+      "height": 96
+    },
+    {
+      "file": "ui-tab-store.png",
+      "width": 96,
+      "height": 96
+    }
+  ]
+}

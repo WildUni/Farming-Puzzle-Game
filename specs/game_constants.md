@@ -4,20 +4,21 @@ Tuning numbers that are the same for every run. Changing one should never requir
 
 ## Exports
 
-| Constant              | Value        | Meaning                                                                                                                                               |
-| --------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `TICKS_PER_SECOND`    | `10`         | Simulation rate. One tick is 100 ms of real time                                                                                                      |
-| `START_PLOTS`         | `6`          | Number of plots a run starts with (2 rows). Only the Extra plot upgrade adds more (`plotCountFor` in [main.md](main.md))                              |
-| `MAX_PLOTS`           | `15`         | The most plots a farm can have, with every Extra plot copy (5 rows of `PLOT_COLUMNS`)                                                                 |
-| `PLOT_COLUMNS`        | `3`          | Plots per row on the play screen                                                                                                                      |
-| `ORDER_TICKS`         | `600`        | Time limit for a new order (`TICKS_PER_SECOND × 60 s`)                                                                                                |
-| `ORDER_MIN_AMOUNT`    | `2`          | Smallest amount an order asks for                                                                                                                     |
-| `ORDER_MAX_AMOUNT`    | `6`          | Largest amount an order asks for                                                                                                                      |
-| `MAX_OPEN_ORDERS`     | `2`          | Puzzle keeps this many orders open (Timed uses `MODES.timed.openOrders`, Survival its level row)                                                      |
-| `ORDERS_PER_UPGRADE`  | `5`          | Survival and Timed offer an upgrade after every this many filled orders (see [upgrades.md](upgrades.md))                                              |
-| `UPGRADE_CHOICES`     | `3`          | Upgrades shown on one offer                                                                                                                           |
-| `TIERS`               | list         | Upgrade tiers in order: `common`, `uncommon`, `rare`, `epic`, `legendary`                                                                             |
-| `DEFAULT_ORDER_RULES` | `OrderRules` | The four order constants above as one object. Puzzle uses it as is and Timed with `maxOpenOrders` from `modes.json`; Survival reads `difficulty.json` |
+| Constant               | Value        | Meaning                                                                                                                                                                                                                          |
+| ---------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TICKS_PER_SECOND`     | `10`         | Simulation rate. One tick is 100 ms of real time                                                                                                                                                                                 |
+| `START_PLOTS`          | `6`          | Number of plots a run starts with (2 rows). Only the Extra plot upgrade adds more (`plotCountFor` in [main.md](main.md))                                                                                                         |
+| `MAX_PLOTS`            | `15`         | The most plots a farm can have, with every Extra plot copy (5 rows of `PLOT_COLUMNS`)                                                                                                                                            |
+| `PLOT_COLUMNS`         | `3`          | Plots per row on the play screen                                                                                                                                                                                                 |
+| `ORDER_TICKS`          | `600`        | Time limit for a new order (`TICKS_PER_SECOND × 60 s`)                                                                                                                                                                           |
+| `ORDER_MIN_AMOUNT`     | `2`          | Smallest amount an order asks for                                                                                                                                                                                                |
+| `ORDER_MAX_AMOUNT`     | `6`          | Largest amount an order asks for                                                                                                                                                                                                 |
+| `MAX_OPEN_ORDERS`      | `2`          | Most regular orders Puzzle holds at once (Timed uses `MODES.timed.openOrders`, Survival its level row)                                                                                                                           |
+| `ORDER_INTERVAL_TICKS` | `100`        | Ticks between one regular order arriving and the next in Puzzle (10 s; Timed and Survival read theirs from JSON)                                                                                                                 |
+| `ORDERS_PER_UPGRADE`   | `5`          | Survival and Timed offer an upgrade after every this many filled orders (see [upgrades.md](upgrades.md))                                                                                                                         |
+| `UPGRADE_CHOICES`      | `3`          | Upgrades shown on one offer                                                                                                                                                                                                      |
+| `TIERS`                | list         | Upgrade tiers in order: `common`, `uncommon`, `rare`, `epic`, `legendary`                                                                                                                                                        |
+| `DEFAULT_ORDER_RULES`  | `OrderRules` | The order constants above as one object, with `mixChancePct` 0 (one crop per order). Puzzle uses it as is and Timed with `maxOpenOrders`, `intervalTicks` and `mixChancePct` from `modes.json`; Survival reads `difficulty.json` |
 
 `ORDER_TIMELIMIT` (60 seconds) is used to calculate the tick values but are not exported.
 

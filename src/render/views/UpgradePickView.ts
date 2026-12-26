@@ -1,6 +1,7 @@
 // Upgrade pick screen: a shade over the board, a wooden title and one parchment card per offered
-// card: a ribbon in its tier's colour with the tier name, the upgrade's picture, its name, what
-// it does at that tier and the copy count after picking.
+// card: a ribbon in its tier's colour with the upgrade's name (the colour alone tells the tier),
+// the upgrade's picture, what it does at that tier, what picking it changes ("Growth time
+// 95% → 90%", in green) and the copy count after picking.
 // Shown while state.upgradeOffer is set; the shade swallows clicks so the board can't be used.
 // A targeted card opens a second step with one button per valid target and a Back button.
 // Under the cards, a Reroll button pays coins to redraw them; its price rises with each reroll
@@ -9,7 +10,14 @@ import { GameObjects, Scene } from "phaser"
 import type { CropTable, GameState, OfferCard, UpgradeTarget } from "../../sim/types"
 import { UPGRADES, validTargets } from "../../sim/upgrades"
 import { canReroll } from "../../sim/main"
-import { rerollText, targetText, targetTitle, upgradeCardText } from "../format"
+import {
+    rerollText,
+    targetText,
+    targetTitle,
+    upgradeCardText,
+    upgradeDescription,
+    upgradeStatLines
+} from "../format"
 import { ART, COLORS, body, ink, light } from "../theme"
 import { Slice, addIcon, upgradeIcon } from "../art"
 import { Button } from "./Button"
@@ -21,6 +29,12 @@ const BUTTON_W = 180
 const BUTTON_H = 70
 const BUTTON_GAP = 14
 const DEPTH = 150 // above the board, below the pause shade and game over
+const STAT_COLOR = "#2f6b1f" // the before → after line: dark green, readable on parchment
+
+// Shrinks a text to fit `width` (a long upgrade name on the ribbon), never grows it.
+function fitWidth(text: GameObjects.Text, width: number): GameObjects.Text {
+    return text.setScale(Math.min(1, width / Math.max(1, text.width)))
+}
 
 type OnPick = (upgradeId: string, target: UpgradeTarget) => void
 type Part = { destroy(): void }
@@ -93,10 +107,19 @@ export class UpgradePickView {
             const def = UPGRADES.upgrades[card.id]
             const x = x0 + i * step
             const lines = upgradeCardText(def, card.tier, state.upgrades).split("\n")
-            const [name, tier] = lines
+            const name = lines[0]
             const copies = lines[lines.length - 1]
-            const text = lines.slice(2, -1).join("\n")
+            const stats = upgradeStatLines(def, card.tier, state.upgrades).join("\n")
             const d = DEPTH + 2
+            const description = this.scene.add
+                .text(
+                    x,
+                    top + 176,
+                    upgradeDescription(def, card.tier),
+                    body(17, { align: "center", wordWrap: { width: CARD_W - 28 } })
+                )
+                .setOrigin(0.5, 0)
+                .setDepth(d + 1) // made before the parchment, so it needs to sit above it
             const ring = this.scene.add
                 .graphics()
                 .lineStyle(6, ART.yellow, 1)
@@ -108,29 +131,28 @@ export class UpgradePickView {
                 new Slice(this.scene, "ui-card-band", x, top + 30, CARD_W - 20, 40)
                     .setTint(COLORS.tier[card.tier])
                     .setDepth(d),
-                this.scene.add
-                    .text(x, top + 30, tier, light(18, "#3b2410"))
-                    .setOrigin(0.5)
-                    .setDepth(d + 1),
+                fitWidth(
+                    this.scene.add
+                        .text(x, top + 30, name, light(19, "#3b2410"))
+                        .setOrigin(0.5)
+                        .setDepth(d + 1),
+                    CARD_W - 40
+                ),
                 addIcon(this.scene, upgradeIcon(card.id), x, top + 112, 100).setDepth(d),
+                description,
                 this.scene.add
                     .text(
                         x,
-                        top + 176,
-                        name,
-                        ink(22, { align: "center", wordWrap: { width: CARD_W - 24 } })
+                        description.y + description.height + 10,
+                        stats,
+                        ink(15, {
+                            align: "center",
+                            color: STAT_COLOR,
+                            wordWrap: { width: CARD_W - 16 }
+                        })
                     )
                     .setOrigin(0.5, 0)
-                    .setDepth(d),
-                this.scene.add
-                    .text(
-                        x,
-                        top + 232,
-                        text,
-                        body(17, { align: "center", wordWrap: { width: CARD_W - 28 } })
-                    )
-                    .setOrigin(0.5, 0)
-                    .setDepth(d),
+                    .setDepth(d + 1),
                 this.scene.add
                     .text(x, top + CARD_H - 26, copies, ink(18))
                     .setOrigin(0.5)

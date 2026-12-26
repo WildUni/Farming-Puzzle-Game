@@ -1,0 +1,183 @@
+{
+  "section": "07-Hub-Layout",
+  "reference": "Plot Rush - Asset List (7)",
+  "art": "New smooth cartoon artwork, 4× base size",
+  "dependencies": {
+    "shared": [
+      "ui-tab-hub",
+      "ui-tab-inventory",
+      "ui-tab-store",
+      "ui-tab-profile",
+      "ui-avatar-frame",
+      "ui-icon-meta",
+      "ui-icon-close",
+      "ui-overlay-dim"
+    ],
+    "section3": [
+      "skin-*-icon"
+    ],
+    "section6": [
+      "ui-bottombar-frame",
+      "ui-pill-parchment"
+    ],
+    "currentTab": "ui-button-tab-blue",
+    "currentNav": "ui-nav-tile-selected",
+    "drawInGame": [
+      "Lasting",
+      "Instant",
+      "all board labels"
+    ]
+  },
+  "sprites": [
+    {
+      "file": "bg-hub-page.png",
+      "width": 1080,
+      "height": 1920
+    },
+    {
+      "file": "fx-sparkle.png",
+      "width": 32,
+      "height": 32
+    },
+    {
+      "file": "plot-bed-raised.png",
+      "width": 256,
+      "height": 224
+    },
+    {
+      "file": "ui-board-frame.png",
+      "width": 256,
+      "height": 256,
+      "nineSlice": {
+        "left": 64,
+        "top": 64,
+        "right": 64,
+        "bottom": 64
+      }
+    },
+    {
+      "file": "ui-board-vines.png",
+      "width": 160,
+      "height": 96
+    },
+    {
+      "file": "ui-button-green.png",
+      "width": 160,
+      "height": 64,
+      "nineSlice": {
+        "left": 32,
+        "top": 0,
+        "right": 32,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-button-tab-blue.png",
+      "width": 160,
+      "height": 64,
+      "nineSlice": {
+        "left": 32,
+        "top": 0,
+        "right": 32,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-icon-crops.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-icon-yield.png",
+      "width": 64,
+      "height": 64
+    },
+    {
+      "file": "ui-nav-tile-selected.png",
+      "width": 240,
+      "height": 128,
+      "nineSlice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "file": "ui-nav-tile.png",
+      "width": 240,
+      "height": 128,
+      "nineSlice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "file": "ui-picture-inset.png",
+      "width": 160,
+      "height": 160,
+      "nineSlice": {
+        "left": 24,
+        "top": 24,
+        "right": 24,
+        "bottom": 24
+      }
+    },
+    {
+      "file": "ui-ribbon.png",
+      "width": 320,
+      "height": 64,
+      "nineSlice": {
+        "left": 48,
+        "top": 0,
+        "right": 48,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-segment-track.png",
+      "width": 256,
+      "height": 96,
+      "nineSlice": {
+        "left": 32,
+        "top": 0,
+        "right": 32,
+        "bottom": 0
+      }
+    },
+    {
+      "file": "ui-skin-slot-locked.png",
+      "width": 80,
+      "height": 80,
+      "nineSlice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "file": "ui-skin-slot-ring.png",
+      "width": 80,
+      "height": 80
+    },
+    {
+      "file": "ui-skin-slot.png",
+      "width": 80,
+      "height": 80,
+      "nineSlice": {
+        "left": 16,
+        "top": 16,
+        "right": 16,
+        "bottom": 16
+      }
+    },
+    {
+      "file": "ui-wheat-sprig.png",
+      "width": 64,
+      "height": 112
+    }
+  ]
+}

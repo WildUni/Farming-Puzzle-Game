@@ -68,12 +68,12 @@ type Order = {
 }
 ```
 
-- `mixed`: `true` once a Mix-up has changed the order's crops (see [events.md](events.md)); the card shows `MIXED`.
+- `mixed`: `true` once a Mix-up has changed the order's crops (see [events.md](events.md)); the card shows `MIXED`. An order `createOrder` made with two crops is not marked: asking for several crops is normal.
 
 - `giant`: set on a Giant order: how many orders it merged and the % of their pay it gives when filled. `null` on every other order (see [powerups.md](powerups.md)).
 
 - `id`: unique within a run, taken from `GameState.nextOrderId`. Actions name orders by id, not by position in the list.
-- `required`: crop id → amount needed.
+- `required`: crop id → amount needed. One crop, or two for a mixed order (more for a Giant order).
 - `value`: score awarded when the order is filled.
 - `expiresAt`: the last tick the order can be filled. It fails on tick `expiresAt + 1`.
 - `small`: `true` when Small order halved its amounts (see [upgrades.md](upgrades.md)), so the order card can say so. `false` for every other order.
@@ -88,10 +88,12 @@ type OrderRules = {
     orderTicks: number
     minAmount: number
     maxAmount: number
+    intervalTicks: number
+    mixChancePct: number
 }
 ```
 
-How `step` creates orders at the current difficulty: how many it keeps open, each new order's time limit, and the range for its amount. Timed uses the fixed `DEFAULT_ORDER_RULES` with `MODES.timed.openOrders` open; Survival reads them from the current level (see [difficulty.md](difficulty.md)).
+How `step` creates orders at the current difficulty: the most regular orders open at once (rush and event orders don't count), each new order's time limit, the range for its amount, the ticks between one regular order arriving and the next, and the % chance a new order asks for two crops. Timed uses `DEFAULT_ORDER_RULES` with `openOrders`, `orderIntervalTicks` and `mixChancePct` from `MODES.timed`; Survival reads them from the current level (see [difficulty.md](difficulty.md)).
 
 ### `GameState`
 
@@ -107,6 +109,7 @@ Everything that changes during a run. If `step` or `replay` would give a differe
 | `inventory`                       | Crop id → amount held. Missing ids mean 0                                                  |
 | `orders`                          | Open orders                                                                                |
 | `nextOrderId`                     | Id for the next order created                                                              |
+| `nextOrderAt`                     | First tick the next regular order may arrive (an empty board never waits; see `step`)      |
 | `score`                           | Points so far                                                                              |
 | `ordersCompleted`, `ordersFailed` | Run counters                                                                               |
 | `lives`                           | Lives left (Survival). The run ends at 0. Always 0 in other modes                          |

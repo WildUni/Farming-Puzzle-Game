@@ -82,4 +82,10 @@
 
 
 
-## 12/
+## 12/7
+* known issues: player struck when merged order goes past player capacity
+* update the pick crop page
+* game long powers instead of the same as ingame ones?
+* design the game scene 
+* scrollable lists.
+
