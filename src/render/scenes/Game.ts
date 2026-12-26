@@ -2,11 +2,21 @@ import { Scene, GameObjects } from "phaser"
 import type { Action, CropTable, GameMode, GameState, LogEntry } from "../../sim/types"
 import { createGame, applyAction, step, nextOrderPreview, miracleTargets } from "../../sim/main"
 import { TICKS_PER_SECOND } from "../../sim/game_constants"
-import { bestScoreText, debugText, MAX_SEED, xpGainText } from "../format"
+import {
+    bestScoreText,
+    CHECKING_RUN_TEXT,
+    debugText,
+    OFFLINE_RUN_TEXT,
+    runOutcomeText,
+    xpGainText
+} from "../format"
 import { awardXp, boardFor, cropLevels, recordScore } from "../../app/saves"
 import { runXp } from "../../sim/crop_levels"
 import { finalScore } from "../../sim/scoring"
 import { getSave, putSave } from "../saves"
+import { beginRun, online, watchScene } from "../online"
+import type { GameData } from "../online"
+import type { RunTicket } from "../../app/online"
 import { MARGIN, TEXT, light } from "../theme"
 import { addCover } from "../art"
 import { PLAY } from "../views/layout"
@@ -36,17 +46,6 @@ const GAP = 12
 const SHAKE_MS = 280
 const SHAKE_STRENGTH = 0.012
 
-// `crops`: the crop ids picked on the pre-run sheet (orders only ask for these); all when absent.
-// `standard`: a Standard run (no power-ups, no crop level bonuses).
-// `powerUps`: the power-ups pre-loaded on the pre-run sheet (GameConfig.startPowerUps).
-type GameData = {
-    seed: number
-    mode: GameMode
-    standard: boolean
-    crops: string[] | null
-    powerUps: string[]
-}
-
 // Owns one run: holds the GameState, advances it on a fixed tick, turns clicks into
 // actions, and hands each new state to the views.
 export class Game extends Scene {
@@ -56,6 +55,8 @@ export class Game extends Scene {
     private standard: boolean
     private picked: string[] | null // the crops brought, or null for every crop
     private preloaded: string[] = [] // the power-ups brought
+    private ticket: RunTicket | null // set when the server started this run and will check it
+    private restarting = false // waiting for the server to start the next run
     private state: GameState
     private shown: GameState | null // the state last drawn, for working out the juice cues
     private log: LogEntry[]
@@ -94,6 +95,8 @@ export class Game extends Scene {
         this.standard = data.standard ?? false
         this.picked = data.crops ?? null
         this.preloaded = data.powerUps ?? []
+        this.ticket = data.ticket ?? null
+        this.restarting = false
     }
 
     create() {
@@ -102,19 +105,25 @@ export class Game extends Scene {
         // Only the crops brought on the pre-run sheet: the crop bar shows them and orders ask
         // for them alone.
         const all = this.registry.get("crops") as CropTable
-        const ids = (this.picked ?? Object.keys(all)).filter((id) => id in all)
+        const ids = (this.ticket?.crops ?? this.picked ?? Object.keys(all)).filter(
+            (id) => id in all
+        )
         this.crops = Object.fromEntries(
             (ids.length > 0 ? ids : Object.keys(all)).map((id) => [id, all[id]])
         )
-        // The saved crop levels come along; a Standard run ignores them.
-        this.state = createGame(this.seed, {
-            mode: this.mode,
-            allowPowerUps: true,
-            allowEvents: true,
-            standard: this.standard,
-            cropLevels: cropLevels(getSave(this)),
-            startPowerUps: this.preloaded
-        })
+        // The saved crop levels come along; a Standard run ignores them. A run the server
+        // started uses exactly the config the server will replay it with.
+        this.state = createGame(
+            this.seed,
+            this.ticket?.config ?? {
+                mode: this.mode,
+                allowPowerUps: true,
+                allowEvents: true,
+                standard: this.standard,
+                cropLevels: cropLevels(getSave(this)),
+                startPowerUps: this.preloaded
+            }
+        )
         this.shown = null
         this.log = []
         this.elapsed = 0
@@ -304,11 +313,34 @@ export class Game extends Scene {
         const result = recordScore(getSave(this), board, score)
         this.bestLine = bestScoreText(result.best, result.newBest, this.debugged)
         if (this.debugged) return
+        // An online player's XP is the server's to give: a run it didn't start earns none.
+        if (online !== null && online.linked && this.ticket === null) {
+            putSave(this, result.save)
+            this.bestLine += `\n${OFFLINE_RUN_TEXT}`
+            return
+        }
         const { save, gains } = awardXp(result.save, runXp(this.state, score))
         putSave(this, save)
         const all = this.registry.get("crops") as CropTable
         const lines = gains.map((gain) => xpGainText(gain, all))
         if (lines.length > 0) this.bestLine = [this.bestLine, ...lines].join("\n")
+        if (online !== null && this.ticket !== null) void this.sendRun(this.ticket, score)
+    }
+
+    // Sends the finished run to be checked, and says how it went under the summary.
+    private async sendRun(ticket: RunTicket, score: number): Promise<void> {
+        const line = this.bestLine
+        this.bestLine = `${line}\n${CHECKING_RUN_TEXT}`
+        const shown = watchScene(this)
+        const outcome = await online!.submitRun({
+            runId: ticket.runId,
+            log: this.log,
+            finalTick: this.state.tick,
+            score
+        })
+        if (!shown()) return
+        this.bestLine = `${line}\n${runOutcomeText(outcome, online!.profile)}`
+        this.gameOver.update(this.state, this.bestLine)
     }
 
     // The scene data for another run of this kind on `seed`.
@@ -318,7 +350,8 @@ export class Game extends Scene {
             mode: this.mode,
             standard: this.standard,
             crops: this.picked,
-            powerUps: this.preloaded
+            powerUps: this.preloaded,
+            ticket: null
         }
     }
 
@@ -340,8 +373,13 @@ export class Game extends Scene {
 
     // Restart on the game-over panel and the pause menu: a fresh run on a new random seed.
     private restartNewSeed(): void {
-        const seed = Math.floor(Math.random() * (MAX_SEED + 1))
-        this.scene.restart(this.runData(seed))
+        if (this.restarting) return
+        this.restarting = true
+        const { mode, standard, preloaded: powerUps } = this
+        const crops = this.picked ?? Object.keys(this.crops)
+        void beginRun(this, { mode, standard, seed: null, crops, powerUps }, (data) =>
+            this.scene.restart(data)
+        )
     }
 
     private togglePause(): void {

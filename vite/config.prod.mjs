@@ -1,4 +1,5 @@
 import { defineConfig } from "vite"
+import { rulesVersion } from "../scripts/rules_version.mjs"
 
 const phasermsg = () => {
     return {
@@ -18,6 +19,7 @@ const phasermsg = () => {
 
 export default defineConfig({
     base: "./",
+    define: { __RULES_VERSION__: JSON.stringify(rulesVersion()) },
     logLevel: "warning",
     build: {
         rollupOptions: {

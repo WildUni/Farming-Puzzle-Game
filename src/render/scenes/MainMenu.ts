@@ -13,15 +13,18 @@ import {
     hubBestText,
     LOCKED_HUB_ROWS,
     COMING_SOON_TEXT,
-    LEADERBOARD_SOON_TEXT
+    LEADERBOARD_SOON_TEXT,
+    STARTING_RUN_TEXT
 } from "../format"
 import { getSave } from "../saves"
+import { beginRun, online } from "../online"
 import { boardFor } from "../../app/saves"
 import { Slice, addIcon } from "../art"
 import { ART, body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { PreRunSheet } from "../views/PreRunSheet"
+import { LeaderboardView } from "../views/LeaderboardView"
 
 const CARD_X = CONTENT.left
 const CARD_W = CONTENT.width
@@ -89,19 +92,23 @@ export class MainMenu extends Scene {
         this.sheet = new PreRunSheet(
             this,
             this.registry.get("crops") as CropTable,
-            (mode, standard, seed, crops, powerUps) =>
-                this.scene.start("Game", { seed, mode, standard, crops, powerUps }),
+            (mode, standard, seed, crops, powerUps) => {
+                if (online !== null) this.showToast(STARTING_RUN_TEXT)
+                void beginRun(this, { mode, standard, seed, crops, powerUps }, (data) =>
+                    this.scene.start("Game", data)
+                )
+            },
             { crops: this.crops, powerUps: this.powerUps }
         )
     }
 
-    // The trophy button (leaderboards) beside the logo. Leaderboards need the server; until
-    // then it says so.
+    // The trophy button (leaderboards) beside the logo. Without a server set up it says so.
     private addTrophy(): void {
         const trophy = addIcon(this, "ui-icon-trophy", 92, 150, 76)
-        trophy
-            .setInteractive({ useHandCursor: true })
-            .on("pointerdown", () => this.showToast(LEADERBOARD_SOON_TEXT))
+        trophy.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
+            if (online === null) this.showToast(LEADERBOARD_SOON_TEXT)
+            else if (!this.sheet.opened) new LeaderboardView(this, online, this.mode)
+        })
         this.addPress(trophy)
     }
 

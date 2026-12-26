@@ -9,6 +9,7 @@ import { Slice, addCover, addIcon } from "../art"
 import { ink } from "../theme"
 import { PLAYER, formatCount } from "../placeholders"
 import { getSave } from "../saves"
+import { onlineName, watchOnline } from "../online"
 import { SettingsView } from "./SettingsView"
 
 type HubTab = "hub" | "inventory" | "store" | "profile"
@@ -138,7 +139,12 @@ function addCorners(scene: Scene, data: () => object): SettingsView {
     new Slice(scene, "ui-pill-parchment", 158, y, 280, 60)
     addIcon(scene, PLAYER.avatar, 50, y, 50)
     addIcon(scene, "ui-avatar-frame", 50, y, 58)
-    scene.add.text(88, y, PLAYER.name, ink(26)).setOrigin(0, 0.5)
+    const name = scene.add.text(88, y, "", ink(26)).setOrigin(0, 0.5)
+    const setName = () => {
+        name.setText(onlineName() ?? PLAYER.name).setScale(1)
+        if (name.width > 196) name.setScale(196 / name.width)
+    }
+    setName()
     if (scene.scene.key !== "Profile") {
         scene.add
             .zone(158, y, 280, 60)
@@ -148,7 +154,11 @@ function addCorners(scene: Scene, data: () => object): SettingsView {
 
     new Slice(scene, "ui-button-yellow", 532, y, 170, 56)
     addIcon(scene, "ui-icon-meta", 472, y, 40)
-    scene.add.text(546, y, formatCount(getSave(scene).meta), ink(26)).setOrigin(0.5)
+    const meta = scene.add.text(546, y, formatCount(getSave(scene).meta), ink(26)).setOrigin(0.5)
+    watchOnline(scene, () => {
+        setName()
+        meta.setText(formatCount(getSave(scene).meta))
+    })
 
     const settings = new SettingsView(scene, () => scene.scene.restart(data()))
     const gear = addIcon(scene, "ui-icon-settings", 672, y, 60)

@@ -19,6 +19,7 @@ export class Popup {
     private buttons: Button[] = []
     private lists: ScrollList[] = []
     private onKey: () => void
+    private open = true
 
     // A pop-up w x h, centred at y.
     constructor(
@@ -47,6 +48,12 @@ export class Popup {
         this.parts.push(shade, board, blocker, close)
         this.onKey = () => this.close()
         scene.input.keyboard?.once("keydown-ESC", this.onKey)
+        scene.events.once("shutdown", () => (this.open = false))
+    }
+
+    // False once closed or its page is gone: check it before touching the pop-up after a wait.
+    get isOpen(): boolean {
+        return this.open
     }
 
     // Adds objects drawn on the pop-up.
@@ -74,6 +81,7 @@ export class Popup {
     }
 
     close(): void {
+        this.open = false
         this.scene.input.keyboard?.off("keydown-ESC", this.onKey)
         for (const p of this.parts) p.destroy()
         for (const b of this.buttons) b.destroy()

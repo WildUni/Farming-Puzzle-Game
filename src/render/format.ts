@@ -1,4 +1,6 @@
 // Text shown on screen, built from plain state. No Phaser imports so it can be unit tested.
+import type { NameResult, OnlineProfile, RunOutcome } from "../app/online"
+import type { RankBoard } from "../sim/submission"
 import type {
     GameMode,
     GameState,
@@ -374,7 +376,7 @@ const RESET_DONE_TEXT = "Save data cleared"
 const TAP_TO_START_TEXT = "Tap to start"
 const LOAD_FAILED_TEXT = "Couldn't load the farm"
 
-// The toast for the hub's trophy button until leaderboards (which need the server) exist.
+// The toast for the hub's trophy button when no server is set up.
 const LEADERBOARD_SOON_TEXT = "Leaderboards coming soon"
 
 // The hub's bottom tabs, in order. Only Hub has a page so far.
@@ -1070,3 +1072,47 @@ const GROWTH_RING_FRAMES = 8
 function growthRingFrame(p: number): number {
     return Math.min(GROWTH_RING_FRAMES, Math.max(1, Math.ceil(p * GROWTH_RING_FRAMES)))
 }
+
+// ---------------------------------------------------------------------------------------------
+// Online: accounts, checked runs and leaderboards
+
+const STARTING_RUN_TEXT = "Starting..."
+const OFFLINE_TEXT = "Can't reach the server"
+const CHECKING_RUN_TEXT = "Checking your run..."
+const OFFLINE_RUN_TEXT = "Played offline: no XP or ranking"
+
+const BOARD_NAMES: Record<RankBoard, string> = { standard: "Standard", boosted: "Boosted" }
+
+// The last summary line once the server answered (null: the run waits on the device).
+function runOutcomeText(outcome: RunOutcome | null, profile: OnlineProfile | null): string {
+    if (outcome === null) return "Saved. Will be checked when online"
+    if (outcome.status === "rejected") {
+        return outcome.reason === "outdated"
+            ? "Not ranked: the game was updated"
+            : "Not ranked: the run couldn't be checked"
+    }
+    if (outcome.board === null) return "Checked. Typed seeds don't rank"
+    if (profile === null || profile.guest) return "Checked. Add an account to be ranked"
+    if (profile.name === null) return "Checked. Pick a name to be ranked"
+    return `On the ${BOARD_NAMES[outcome.board]} leaderboard`
+}
+
+function nameResultText(result: NameResult): string {
+    switch (result) {
+        case "ok":
+            return "Name saved"
+        case "taken":
+            return "That name is taken"
+        case "blocked":
+            return "That name isn't allowed"
+        case "invalid":
+            return "Use 3 to 16 letters, numbers or spaces"
+        case "guest":
+            return "Add an account first"
+        case "offline":
+            return OFFLINE_TEXT
+    }
+}
+
+export { STARTING_RUN_TEXT, OFFLINE_TEXT, CHECKING_RUN_TEXT, OFFLINE_RUN_TEXT, BOARD_NAMES }
+export { runOutcomeText, nameResultText }

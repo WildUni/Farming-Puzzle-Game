@@ -83,7 +83,7 @@ Buys the crop's next level with `buyLevel`; `null` at the max level or when `met
 
 - **Boot** loads the save once (`initSave`), keeps it in the Phaser registry under `save`, and sets `sound.mute` from `soundOn`.
 - `putSave` replaces the registry copy, writes it to storage and applies `soundOn`. If the write fails, the registry copy still holds for the rest of the session.
-- **Game** starts each run with `cropLevels(save)`. When the run's status becomes `ended` it records the final score once on the run's board (`boardFor`), adds each crop's XP (`awardXp(runXp(state, finalScore))`) and writes the save. A run changed by the debug menu records neither.
+- **Game** starts each run with `cropLevels(save)`. When the run's status becomes `ended` it records the final score once on the run's board (`boardFor`), adds each crop's XP (`awardXp(runXp(state, finalScore))`) and writes the save. A run changed by the debug menu records neither. With a server set up, crop XP, levels and `meta` come from the server instead ([online.md](online.md)).
 - **Inventory**'s Level up buttons spend meta currency with `levelUpCrop`. The top bar shows `meta`.
 - **MainMenu** shows each mode's best under its button and has the Sound toggle. See [ui.md](ui.md).
 

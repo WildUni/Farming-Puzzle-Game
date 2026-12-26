@@ -24,3 +24,8 @@ dist-ssr
 *.sw?
 
 .claude/
+
+# Built by npm run build-functions
+supabase/functions/_shared/game.js
+supabase/.temp
+supabase/.branches

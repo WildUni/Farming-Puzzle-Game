@@ -23,6 +23,8 @@ import {
 } from "../placeholders"
 import { Slice, addIcon, cropIcon, upgradeIcon } from "../art"
 import { getSave } from "../saves"
+import { online, onlineName } from "../online"
+import { AccountView } from "../views/AccountView"
 import { body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { BoardTabs } from "../views/BoardTabs"
@@ -69,7 +71,10 @@ export class Profile extends Scene {
     create() {
         addPageFrame(this, "profile", () => this.menuData)
         const showToast = addToast(this)
-        this.addHeader(() => showToast(NAME_SOON_TEXT))
+        this.addHeader(() => {
+            if (online === null) showToast(NAME_SOON_TEXT)
+            else new AccountView(this, online, () => this.scene.restart(this.menuData))
+        })
 
         this.tabs = new BoardTabs(this, PROFILE_SECTIONS, CX, TABS_Y, CW, (s) => this.show(s), 22)
         this.sections = {
@@ -96,9 +101,16 @@ export class Profile extends Scene {
         addIcon(this, PLAYER.avatar, LEFT + 82, cy, 104)
         addIcon(this, "ui-avatar-frame", LEFT + 82, cy, 118)
         const x = LEFT + 162
-        const name = this.add.text(x, cy - 40, PLAYER.name, ink(36)).setOrigin(0, 0.5)
+        const name = this.add
+            .text(x, cy - 40, onlineName() ?? PLAYER.name, ink(36))
+            .setOrigin(0, 0.5)
         this.add
-            .text(x + name.width + 12, cy - 38, "(tap to edit)", body(17, { color: "#9a8268" }))
+            .text(
+                x + name.width + 12,
+                cy - 38,
+                online === null ? "(tap to edit)" : "(account)",
+                body(17, { color: "#9a8268" })
+            )
             .setOrigin(0, 0.5)
         profileSummary(PLAYER).forEach((line, i) => {
             this.add.text(x, cy + 10 + i * 30, line, body(21)).setOrigin(0, 0.5)

@@ -99,8 +99,8 @@ Rules:
 
 ## Open items
 
-- [ ] `verifyRun(seed, config, log, finalTick, crops, claimedScore)` for the server: replay, then compare the score.
-- [ ] Limits checked before replaying: maximum `finalTick` and maximum log length, so a huge log can't tie up the server.
-- [ ] Check the shape of each logged action (field types, extra fields) when parsing JSON from the client, before it reaches `applyAction`.
-- [ ] A rules version in the log, so the server rejects runs played with old crop data or constants.
+- [x] `verifyRun(seed, config, log, finalTick, crops, claimedScore)` for the server: replay, then compare the score.
+- [x] Limits checked before replaying: maximum `finalTick` and maximum log length, so a huge log can't tie up the server.
+- [x] Check the shape of each logged action (field types, extra fields) when parsing JSON from the client, before it reaches `applyAction`.
+- [x] A rules version with each run, so the server rejects runs played with old crop data or constants. These four are in `submission.ts`; see [online.md](online.md).
 - [ ] Record helper for the client game loop, so the scene can't log differently from how `replay` reads the log.

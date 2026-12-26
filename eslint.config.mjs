@@ -3,13 +3,21 @@ import js from "@eslint/js"
 import tseslint from "typescript-eslint"
 
 export default tseslint.config(
-    { ignores: ["dist/", "node_modules/", "public/", "log.js"] },
+    {
+        ignores: [
+            "dist/",
+            "node_modules/",
+            "public/",
+            "log.js",
+            "supabase/functions/_shared/game.js"
+        ]
+    },
     js.configs.recommended,
     tseslint.configs.recommended,
     {
-        // Vite configs run in Node.
-        files: ["vite/**/*.mjs"],
-        languageOptions: { globals: { process: "readonly" } }
+        // Vite configs and build scripts run in Node.
+        files: ["vite/**/*.mjs", "scripts/**/*.mjs"],
+        languageOptions: { globals: { process: "readonly", console: "readonly", URL: "readonly" } }
     },
     {
         // Only src/render may use Phaser. src/sim must run in plain Node, and

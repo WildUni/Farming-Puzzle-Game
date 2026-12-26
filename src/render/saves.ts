@@ -6,6 +6,9 @@ import type { SaveData } from "../app/saves"
 
 const REGISTRY_KEY = "save"
 
+// What the save needs from a scene; the Phaser game itself has both too.
+type SaveHost = Pick<Scene, "registry"> & { sound: { mute: boolean } }
+
 // Reads the stored save into the registry and applies the sound setting. Called by Boot.
 function initSave(scene: Scene): void {
     const save = loadSave(browserStore())
@@ -13,15 +16,16 @@ function initSave(scene: Scene): void {
     scene.sound.mute = !save.soundOn
 }
 
-function getSave(scene: Scene): SaveData {
+function getSave(scene: SaveHost): SaveData {
     return scene.registry.get(REGISTRY_KEY) as SaveData
 }
 
 // Keeps the new save for this session, writes it to storage, and applies the sound setting.
-function putSave(scene: Scene, save: SaveData): void {
+function putSave(scene: SaveHost, save: SaveData): void {
     scene.registry.set(REGISTRY_KEY, save)
     writeSave(browserStore(), save)
     scene.sound.mute = !save.soundOn
 }
 
 export { initSave, getSave, putSave }
+export type { SaveHost }

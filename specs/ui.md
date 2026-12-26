@@ -47,7 +47,7 @@ The hub reference layout (Dec 2026), shared by the Hub, Inventory, Store and Pro
 
 UI plan, section 2, in the hub page frame. Top to bottom:
 
-- A **trophy** button beside the logo. Leaderboards need the server, so for now it shows the toast `Leaderboards coming soon` (`LEADERBOARD_SOON_TEXT`).
+- A **trophy** button beside the logo. It opens the **leaderboard pop-up** (`LeaderboardView`): Survival / Timed, Standard / Boosted, the top 50 in a scrolling list with your row highlighted, and your own row (or what you need to be ranked) under it. Without a server set up it shows the toast `Leaderboards coming soon` (`LEADERBOARD_SOON_TEXT`).
 - **Settings pop-up** (the gear, `SettingsView`): a wooden panel over a shade with the **Sound** toggle (`soundButtonText`: `Sound: on` / `Sound: off`; flips the saved setting and mutes or unmutes at once) and **Reset save data** (`RESET_SAVE_TEXT`). Reset asks first: the first tap turns the button red and reads `Tap again to reset`; the second clears the save to `defaultSave()`, shows `Save data cleared` and reopens the page so it shows the cleared save. Closing the pop-up cancels a pending reset. The × or a tap on the shade closes it. (The seed field moved to the pre-run sheet.)
 - **Mode cards** on the board, stacked in the UI plan's order:
     - **Daily Challenge**, locked: greyed out with its icon and a padlock plank reading `Coming soon` (`COMING_SOON_TEXT`). Tapping it shows `Coming soon`.
@@ -103,9 +103,9 @@ UI plan, section 5, in the hub page frame. Nothing can be bought yet: the stock 
 UI plan, section 4, in the hub page frame. Everything but each mode's best score (from the save) is hard-coded in `placeholders.ts` until runs are recorded.
 
 - The name pill in the top corner doesn't open Profile again.
-- On the board, a header card: the avatar in a wooden ring, the name with `(tap to edit)` (tapping shows `Name editing coming soon`), and `profileSummary`: `128 runs played`, `Almanac: 41 / 90 discovered`.
+- On the board, a header card: the avatar in a wooden ring, the name with `(account)`, which opens the **account pop-up** (`AccountView`, see [online.md](online.md)); without a server it reads `(tap to edit)` and shows `Name editing coming soon`, and `profileSummary`: `128 runs played`, `Almanac: 41 / 90 discovered`.
 - Three section tabs (`PROFILE_SECTIONS`, a segmented control, the open one blue): **Stats** (shown first), **Run history**, **Almanac**.
-- **Stats:** a card per playable mode with its icon and name and six stats with icons: Best score (the saved best, or `None yet`), Runs played, Orders filled / failed, Longest run (Survival) or Best combo (Timed), Most-used crop and Favorite upgrade (`MODE_STATS`). Under them: `Leaderboard rank comes once the server exists` (`LEADERBOARD_NOTE`).
+- **Stats:** a card per playable mode with its icon and name and six stats with icons: Best score (the saved best, or `None yet`), Runs played, Orders filled / failed, Longest run (Survival) or Best combo (Timed), Most-used crop and Favorite upgrade (`MODE_STATS`). Under them, `LEADERBOARD_NOTE`: ranks are on the hub's trophy.
 - **Run history:** a mode filter (`HISTORY_FILTERS`: **All**, **Survival**, **Timed**; All first), then a scrolling list (back to the top when the filter changes) with a row per run, newest first (`filterRuns(RUN_HISTORY, filter)`): the mode's icon, the score, the length and orders filled (`runDetailText`: `4:12 · 31 orders`), when, and a yellow `New best` tag on a run that set one. Run detail and Play this seed come later.
 - **Almanac:** a card per group (`ALMANAC`: Power-ups, Events, Upgrades) with its count (`5 / 7`) and every entry's icon; unseen entries are dark silhouettes.
 - The nav bar with Profile selected.
@@ -487,7 +487,7 @@ Three sections, top to bottom:
 
 - [x] Garlic uses its own art everywhere: growth stages on the plots, and an icon and crop-bar picture made from its harvested picture in orders, storage, the crop bar and the Inventory. The round menu portrait is no longer used.
 - [ ] A use for garlic's growth-and-harvest strip.
-- [ ] Not built from the UI plan yet: the leaderboard pop-up (the trophy shows a toast; needs the server), the Daily Challenge (locked until its fixed modifiers and shared seed are decided), Boosted runs (a Classic run with pre-loaded power-ups is still a Classic run on the Classic board), the crop detail sheet, equipping skins (the farm banner doesn't show equipped skins yet), the run detail and Play this seed, the first-launch how-to-play prompt, the music toggle (the game has no music yet), the store's buying flow, rotating loading tips and the sprout animation, the new-best glow on the hub, and the angled front view for plot art.
+- [ ] Not built from the UI plan yet: the Daily Challenge (locked until its fixed modifiers and shared seed are decided), Boosted runs in local high scores (a Classic run with pre-loaded power-ups still counts for the Classic best; the online boards do split them), the crop detail sheet, equipping skins (the farm banner doesn't show equipped skins yet), the run detail and Play this seed, the first-launch how-to-play prompt, the music toggle (the game has no music yet), the store's buying flow, rotating loading tips and the sprout animation, the new-best glow on the hub, and the angled front view for plot art.
 - [ ] Mode cards show the best score only: the longest run (Survival) and best combo (Timed) need saves to record them.
 - [x] UI plan, section 6: one-row header, news ticker under it, up to 15 plots in rows of 3, bottom bar with Storage, Drawer and Shop, and a two-tab shop page with storage under the stock.
 - [x] Pre-run sheet with Classic / Standard, crop picks, power-up slots and the seed field; Settings has Reset save data.

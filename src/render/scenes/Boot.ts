@@ -2,6 +2,7 @@ import { Scene } from "phaser"
 import { buildCropTable } from "../../sim/plot"
 import cropList from "../../data/crops.json"
 import { initSave } from "../saves"
+import { initOnline } from "../online"
 import loadingBg from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background.png"
 import loadingTitle from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-title.png"
 import loadingPlot from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-plot.png"
@@ -31,6 +32,7 @@ export class Boot extends Scene {
 
         this.registry.set("crops", buildCropTable(cropList))
         initSave(this)
+        initOnline(this)
         this.scene.start("Preloader")
     }
 }

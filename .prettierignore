@@ -3,3 +3,4 @@ node_modules
 public
 package-lock.json
 notes
+supabase/functions/_shared/game.js

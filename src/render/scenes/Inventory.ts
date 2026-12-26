@@ -15,6 +15,7 @@ import {
     COMING_SOON_TEXT,
     INVENTORY_SECTIONS,
     LEVEL_UP_SHORT_TEXT,
+    OFFLINE_TEXT,
     NO_POWER_UPS_TEXT,
     cropLevelText,
     cropName,
@@ -27,6 +28,8 @@ import {
     skinRow
 } from "../format"
 import { cropProgress, levelUpCrop } from "../../app/saves"
+import type { Online } from "../../app/online"
+import { online, watchScene } from "../online"
 import { xpToNext } from "../../sim/crop_levels"
 import { getSave, putSave } from "../saves"
 import { CROP_TRADEOFFS, LOCKED_CROPS, OWNED_POWER_UPS, SKINS } from "../placeholders"
@@ -72,6 +75,7 @@ type InventoryData = MenuData & { cropPopup?: string }
 
 export class Inventory extends Scene {
     private menuData: MenuData
+    private levelling = false // waiting for the server to level a crop up
     private reopen: string | undefined // a crop pop-up to open again after a level up
     private sections: Record<Section, ScrollList>
     private tabs: BoardTabs<Section>
@@ -481,6 +485,10 @@ export class Inventory extends Scene {
     private levelUp(cropId: string): void {
         const save = getSave(this)
         if (xpToNext(cropProgress(save, cropId).level) === null) return
+        if (online !== null && online.linked) {
+            void this.levelUpOnline(online, cropId)
+            return
+        }
         const next = levelUpCrop(save, cropId)
         if (next === null) {
             this.showToast(LEVEL_UP_SHORT_TEXT)
@@ -488,6 +496,18 @@ export class Inventory extends Scene {
         }
         putSave(this, next)
         this.scene.restart({ ...this.menuData, cropPopup: cropId })
+    }
+
+    // The same for an online player, whose levels and currency the server keeps.
+    private async levelUpOnline(server: Online, cropId: string): Promise<void> {
+        if (this.levelling) return
+        this.levelling = true
+        const shown = watchScene(this)
+        const result = await server.levelUp(cropId)
+        this.levelling = false
+        if (!shown()) return
+        if (result === "ok") this.scene.restart({ ...this.menuData, cropPopup: cropId })
+        else this.showToast(result === "short" ? LEVEL_UP_SHORT_TEXT : OFFLINE_TEXT)
     }
 
     // ------------------------------------------------------------------------------------------

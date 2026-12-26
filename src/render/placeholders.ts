@@ -305,7 +305,7 @@ const STORE_SOON_TEXT = "Purchases coming soon"
 const PROFILE_SECTIONS = ["Stats", "Run history", "Almanac"] as const
 
 // Shown under the Profile page's tabs.
-const LEADERBOARD_NOTE = "Leaderboard rank comes once the server exists"
+const LEADERBOARD_NOTE = "Tap the trophy on the hub to see the leaderboards"
 
 // Whole numbers with thousands separators: 1250 -> "1,250".
 function formatCount(n: number): string {

@@ -33,7 +33,7 @@ The game has three modes built on the same loop, plus shared systems for events,
 - **Daily Challenge:** fixed modifiers (starting upgrades, boosts, selected crops), no power-ups, and a shared random seed so every player gets the same run. Has its own leaderboard.
 - **Standard modes:** Standard Survival and Standard Timed play like Survival and Timed, but power-ups never drop, can't be pre-loaded, and crop level bonuses don't apply. They are the pure-skill modes, picked with the Classic | Standard switch on the pre-run sheet, and keep their own high scores.
 - **Crop levels:** each crop has a level from 1 to 9, kept between runs. Each level above 1 cuts the crop's growth time (4% a level for now), and every 3 levels add one crop per harvest. Crops earn XP from runs: for each crop, 10 XP per filled order it was delivered in, plus 1 XP per 100 points of the run's final score if it was delivered at least once (Standard runs earn XP too). Levels can also be bought with meta currency on the Inventory page. Level bonuses apply only in Classic runs. Crop skins will give bonuses as well (later).
-- **Leaderboards:** high scores per mode, split into Standard and Boosted boards. Standard boards hold the Standard modes; a Classic run is Boosted when the player brings pre-loaded power-ups. The Daily Challenge has its own board. All boards open from the leaderboard pop-up on the hub.
+- **Leaderboards:** high scores per mode, split into Standard and Boosted boards. Standard boards hold the Standard modes; a Classic run counts there too when it brings no pre-loaded power-ups and no levelled crops, and is Boosted otherwise. The Daily Challenge has its own board. All boards open from the leaderboard pop-up on the hub.
 - **Collectibles:** mystery boxes after a finished mode grant cosmetic skins or small boosts.
 - **Scoring:** calculated on the player's device for now.
 
@@ -252,13 +252,13 @@ Paid coins, bought with real money, carry over between runs and are separate fro
 
 ## Backend (draft)
 
-Vercel serves the game as a static site, and Supabase holds everything else: player identity, submitted runs, leaderboards, the daily seed and, later, the coin balance. No game logic runs on Vercel. Nothing here is built yet; it lands after the 14-day build.
+Vercel serves the game as a static site, and Supabase holds everything else: player identity, submitted runs, leaderboards, the daily seed and, later, the coin balance. No game logic runs on Vercel. Accounts, checked runs and leaderboards are built (Dec 2026, `specs/online.md`) but not deployed; the Daily Challenge and purchases are not built.
 
 | Piece | Runs on | What it does |
 | --- | --- | --- |
 | Web build | Vercel, static `dist/` from `npm run build-nolog` | Serves the game, with a preview link for each pull request |
-| Player identity | Supabase Auth: anonymous, email, Google, Apple | Gives every player a user id on first launch with no sign-up. Creating an account links a login to that same id |
-| Run check | Supabase Edge Function `submit-run` | Replays the seed and action log with the same `src/sim` code and stores a summary of the run |
+| Player identity | Supabase Auth: anonymous and emailed codes; Google and Apple later | Gives every player a user id on first launch with no sign-up. Creating an account links a login to that same id |
+| Run check | Supabase Edge Functions `start-run` and `submit-run` | Replays the seed and action log with the same `src/sim` code and stores a summary of the run |
 | Data | Supabase Postgres | Profiles, runs, leaderboard views and daily challenges; later the wallet and purchases |
 | Daily seed | One Postgres row per date, written by a scheduled job | Gives everyone the same seed and modifiers that day |
 | Purchases (later) | RevenueCat webhook to an Edge Function | Grants paid coins, as in Payments |
@@ -268,9 +268,9 @@ Vercel serves the game as a static site, and Supabase holds everything else: pla
 Everyone plays first and signs up later. Each player starts as an anonymous Supabase user on first launch, so nothing stands between opening the game and playing.
 
 - **Anonymous players are checked like everyone else.** Their runs go through the same replay and are kept on the server, so their progress is never just the device's word.
-- **Create an account from Profile** with email and password, Google, or Apple. Supabase links the new login to the same user id, so runs, stats and coins carry over with nothing uploaded.
+- **Create an account from Profile** with an emailed one-time code, no password (Google and Apple later). Supabase links the new login to the same user id, so runs, stats and coins carry over with nothing uploaded.
 - **Sign in on another device** and the cloud runs and stats come with you.
-- **Signing in to an existing account on a device with anonymous progress:** if the account has no progress yet, the server moves the anonymous player's checked runs and progress to it. One server function does this: it needs both the anonymous player's token and the account's, checks the account is empty in the same transaction as the move, then deletes the anonymous player. Otherwise the anonymous progress is wiped and replaced by the account's.
+- **Signing in to an existing account on a device with anonymous progress:** the account's progress replaces the anonymous player's, and the pop-up says so first. Moving anonymous progress into an empty account could come later.
 - **Anonymous runs never go on a leaderboard.** Only players with an account appear on the boards.
 - **Buying paid coins needs an account,** so a purchase can't be lost with an anonymous one.
 - **Anonymous sign-up has a CAPTCHA,** so scripts can't make players in bulk, and a scheduled job deletes anonymous players who stay inactive too long.
@@ -324,16 +324,16 @@ The device sends the run id from start-run and the action log with the player's 
 
 ### Backend open questions
 
-- [ ] Does replaying a long Survival run fit within the Edge Function's CPU limit? Measure it before committing; a small Node service is the fallback.
-- [ ] Can the Edge Function (Deno) import `src/sim` and the data JSON as they are, or does it need a bundling step?
-- [ ] What is the rules version: a hash of the data JSON plus a sim version number, or the git commit?
-- [ ] Do players pick a display name for the boards, and how is it moderated?
+- [x] Replaying a long Survival run took at most 75 ms in local Node (about 14 minutes of play); the limit is 2 s. Not measured on Supabase yet.
+- [x] The Edge Functions need a bundling step: `npm run build-functions`.
+- [x] The rules version is a hash of `src/sim` and `src/data`.
+- [x] Accounts pick a unique name, checked against a list of blocked words; a player can be banned from the boards.
 - [ ] Is the daily seed random and stored, or derived from the date and a server secret?
-- [ ] Keep the action log for the top runs on each board, so they can be rechecked, looked into for cheating, or watched back?
+- [x] No action logs are kept, not even for top runs, for now.
 - [ ] How long can an anonymous player stay inactive before the cleanup job deletes them (90 days)?
 - [ ] Which checks for impossible play to run, such as a cap on actions per second?
-- [ ] Refuse a run that arrives sooner after its `start-run` than its own length (`finalTick` divided by 10, in seconds)?
-- [ ] Must a leaderboard run have ended, or can it be submitted at any tick?
+- [x] A run that arrives sooner after its `start-run` than its own length is rejected.
+- [x] A leaderboard run must have ended.
 
 ## Open questions
 

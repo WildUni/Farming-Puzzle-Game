@@ -1,0 +1,16 @@
+# Supabase CLI settings. The functions check the player's token themselves (_shared/serve.ts),
+# which works with both the old and the new kind of signing key.
+project_id = "plot-rush"
+
+[auth]
+enable_anonymous_sign_ins = true
+enable_manual_linking = true
+
+[functions.start-run]
+verify_jwt = false
+
+[functions.submit-run]
+verify_jwt = false
+
+[functions.level-up]
+verify_jwt = false

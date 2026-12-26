@@ -56,7 +56,7 @@ const SLOT = 72
 type StartRun = (
     mode: GameMode,
     standard: boolean,
-    seed: number,
+    seed: number | null, // null when none was typed
     crops: string[],
     powerUps: string[]
 ) => void
@@ -371,10 +371,9 @@ export class PreRunSheet {
             this.error.setText(`Seed must be a whole number from 0 to ${MAX_SEED}`)
             return
         }
-        const seed = parsed ?? Math.floor(Math.random() * (MAX_SEED + 1))
         const powerUps = this.standard ? [] : this.slotIds.filter((id): id is string => id !== null)
         this.show(false)
-        this.onStart(this.mode, this.standard, seed, [...this.picked], powerUps)
+        this.onStart(this.mode, this.standard, parsed ?? null, [...this.picked], powerUps)
     }
 
     private show(visible: boolean): void {

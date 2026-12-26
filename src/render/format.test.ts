@@ -21,6 +21,7 @@ import {
     levelBonusText,
     levelUpText,
     xpGainText,
+    runOutcomeText,
     TICKER_IDLE_TEXT,
     RESET_SAVE_TEXT,
     RESET_CONFIRM_TEXT,
@@ -1406,5 +1407,21 @@ describe("crop level text", () => {
         expect(xpGainText({ ...gain, after: { level: 3, xp: 4 } }, crops)).toBe(
             "Carrot +54 XP · Level 3!"
         )
+    })
+})
+
+describe("runOutcomeText", () => {
+    const run = { status: "accepted", score: 5, board: "boosted", reason: null } as const
+    const player = { name: "Jo", guest: false, meta: 0, crops: {} }
+
+    it("says where the run ranks, or what is missing", () => {
+        expect(runOutcomeText(run, player)).toBe("On the Boosted leaderboard")
+        expect(runOutcomeText(run, { ...player, guest: true })).toContain("Add an account")
+        expect(runOutcomeText(run, { ...player, name: null })).toContain("Pick a name")
+        expect(runOutcomeText({ ...run, board: null }, player)).toContain("Typed seeds")
+        expect(runOutcomeText(null, player)).toContain("when online")
+        const rejected = { ...run, status: "rejected", score: null } as const
+        expect(runOutcomeText({ ...rejected, reason: "outdated" }, player)).toContain("updated")
+        expect(runOutcomeText({ ...rejected, reason: "refused" }, player)).toContain("Not ranked")
     })
 })

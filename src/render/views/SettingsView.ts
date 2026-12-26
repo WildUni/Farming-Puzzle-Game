@@ -7,6 +7,7 @@ import { GameObjects, Scene } from "phaser"
 import { defaultSave, setSoundOn } from "../../app/saves"
 import { RESET_CONFIRM_TEXT, RESET_DONE_TEXT, RESET_SAVE_TEXT, soundButtonText } from "../format"
 import { getSave, putSave } from "../saves"
+import { applyOnlineProgress } from "../online"
 import { COLORS, body, ink, light } from "../theme"
 import { Slice, addIcon } from "../art"
 import { Button } from "./Button"
@@ -100,6 +101,7 @@ export class SettingsView {
                     return
                 }
                 putSave(scene, defaultSave())
+                applyOnlineProgress(scene) // the server's levels and currency stay
                 this.confirming = false
                 this.refreshReset()
                 this.sound.setText(soundButtonText(getSave(scene).soundOn))
