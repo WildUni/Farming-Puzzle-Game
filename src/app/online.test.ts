@@ -24,6 +24,7 @@ function setup(stored: Record<string, string> = {}) {
         updates: [] as object[],
         otpTypes: [] as string[],
         google: [] as string[],
+        onHistory: async () => {},
         emit: (() => {}) as (event: string) => void,
         calls: [] as [string, Record<string, unknown>][],
         replies: {} as Record<string, { status: number; body: unknown } | null>
@@ -80,6 +81,10 @@ function setup(stored: Record<string, string> = {}) {
         },
         rpc: async (name: string) => {
             if (!server.up) return down
+            if (name === "my_history") {
+                await server.onHistory()
+                return { data: { stats: {}, runs: [] }, error: null }
+            }
             if (name !== "my_profile") return { data: null, error: null }
             const profile = { name: null, guest: server.guest, meta: 1250, crops: {} }
             return { data: server.gone ? null : profile, error: null }
@@ -384,5 +389,21 @@ describe("logins", () => {
         await online.logIn("a@b.co", "password1")
         await new Promise((r) => setTimeout(r, 10))
         expect(pending()).toEqual([])
+    })
+})
+
+describe("run history", () => {
+    it("loads the player's stats and runs, or null without a connection", async () => {
+        const { online, server } = setup(GUEST)
+        expect(await online.history()).toEqual({ stats: {}, runs: [] })
+        server.up = false
+        expect(await online.history()).toBeNull()
+    })
+
+    it("drops an answer for a player who logged out meanwhile", async () => {
+        const { online, server } = setup(GUEST)
+        await online.connect()
+        server.onHistory = () => online.logOut()
+        expect(await online.history()).toBeNull()
     })
 })

@@ -4,7 +4,7 @@ What the player sees for each mode, after the UI plan (`notes/UI Plan.md`). Phas
 
 ## Art
 
-Every screen except the loading screen is drawn from the Plot Rush art, laid out after the Figma wireframes and the asset list. `render/art.ts` loads it in Preloader (texture key = file name without `.png`) and holds the helpers. Most of it is **Plot Rush v2** in `src/assets/PlotRush v2/` (each folder with an `asset-manifest.json`). v2 renamed four files, so `V2_ALIASES` in `art.ts` points the old keys at them: `ui-frame` → `ui-board-frame`, `ui-icon-shop` → `ui-icon-shop-stall`, `ui-icon-storage` → `ui-icon-storage-crate`, and the hub background `bg-farm-portrait` → `bg-board` (v2's plain farm; its `bg-hub-page` has the title sign painted in for v2's new hub layout, and would clash with the logo and board drawn today). From the cartoon redraw in `src/assets/PlotRush-CartoonArt/` come the power-up and upgrade icons (`powerup-*`, `upgrade-*`) and what v2 doesn't have: the play screen's background (`bg-run-farm`), the plot tiles (`plot-tile-left`, `-middle`, `-right`) and `mode-icon-daily`. The original pack in `src/assets/PlotRush/` only supplies the loading screen. Files the game doesn't use stay in the repo as source art but aren't matched by `art.ts`, so they aren't shipped; new art goes in the v2 folder. v2 art not used yet: `bg-hub-page`, `plot-bed-raised`, `fx-sparkle`, and the new hub layout's pieces (`ui-nav-tile`, `ui-nav-tile-selected`, `ui-button-tab-blue`, `ui-button-primary`, `ui-ribbon`, `ui-segment-track`, `ui-board-vines`, `ui-picture-inset`, `ui-skin-slot`, `-locked`, `-ring`, `ui-icon-crops`, `ui-icon-yield`, `ui-wheat-sprig`).
+Every screen except the loading screen is drawn from the Plot Rush art, laid out after the Figma wireframes and the asset list. `render/art.ts` loads it in Preloader (texture key = file name without `.png`) and holds the helpers. Most of it is **Plot Rush v2** in `src/assets/PlotRush v2/` (each folder with an `asset-manifest.json`). v2 renamed four files, so `V2_ALIASES` in `art.ts` points the old keys at them: `ui-frame` → `ui-board-frame`, `ui-icon-shop` → `ui-icon-shop-stall`, `ui-icon-storage` → `ui-icon-storage-crate`, and the hub background `bg-farm-portrait` → `bg-board` (v2's plain farm; its `bg-hub-page` has the title sign painted in for v2's new hub layout, and would clash with the logo and board drawn today). From the cartoon redraw in `src/assets/PlotRush-CartoonArt/` come the power-up and upgrade icons (`powerup-*`, `upgrade-*`) and what v2 doesn't have: the play screen's background (`bg-run-farm`), the plot tiles (`plot-tile-left`, `-middle`, `-right`) and `mode-icon-daily`. The original pack in `src/assets/PlotRush/` only supplies the loading screen. Files the game doesn't use stay in the repo as source art but aren't matched by `art.ts`, so they aren't shipped; new art goes in the v2 folder. v2 art not used yet: `bg-hub-page`, `plot-bed-raised`, `fx-sparkle`, and the new hub layout's pieces (`ui-nav-tile`, `ui-nav-tile-selected`, `ui-button-tab-blue`, `ui-button-primary`, `ui-ribbon`, `ui-segment-track`, `ui-board-vines`, `ui-picture-inset`, `ui-skin-slot`, `-locked`, `-ring`, `ui-icon-yield`, `ui-wheat-sprig`).
 
 - `Slice`: a frame cut in nine so it stretches with sharp corners (wood frames, parchment cards, tickets, tiles, bars). Unlike Phaser's NineSlice it can be tinted, which tier ribbons, bars and disabled buttons need. Pill-shaped pieces (buttons, bars, ribbons) scale to their height so their caps stay round.
 - `Bar`: the cream bar track with a fill tinted green, red or blue.
@@ -105,19 +105,19 @@ UI plan, section 5, in the hub page frame. Nothing can be bought yet: the stock 
 
 ## Profile (Profile scene)
 
-UI plan, section 4, in the hub page frame. Everything but each mode's best score (from the save) is hard-coded in `placeholders.ts` until runs are recorded.
+UI plan, section 4, in the hub page frame. The stats and runs come from the server (`Online.history`, see [online.md](online.md)), loaded each time the page opens and again when the profile changes, such as when a waiting run has been checked. The avatar and the almanac are still hard-coded in `placeholders.ts`.
 
 - The name pill in the top corner doesn't open Profile again.
-- On the board, a header card: the avatar in a wooden ring, the name with `(account)`, which opens the **account pop-up** (`AccountView`, see [online.md](online.md)); without a server it reads `(tap to edit)` and shows `Name editing coming soon`, and `profileSummary`: `128 runs played`, `Almanac: 41 / 90 discovered`.
+- On the board, a header card: the avatar in a wooden ring, the name with `(account)`, which opens the **account pop-up** (`AccountView`, see [online.md](online.md)); without a server it reads `(tap to edit)` and shows `Name editing coming soon`, and `profileSummary`: `Runs played: 128` (`-` until loaded), `Almanac: 41 / 90 discovered`.
 - Three section tabs (`PROFILE_SECTIONS`, a segmented control, the open one blue): **Stats** (shown first), **Run history**, **Almanac**.
-- **Stats:** a card per playable mode with its icon and name and six stats with icons: Best score (the saved best, or `None yet`), Runs played, Orders filled / failed, Longest run (Survival) or Best combo (Timed), Most-used crop and Favorite upgrade (`MODE_STATS`). Under them, `LEADERBOARD_NOTE`: ranks are on the hub's trophy.
-- **Run history:** a mode filter (`HISTORY_FILTERS`: **All**, **Survival**, **Timed**; All first), then a scrolling list (back to the top when the filter changes) with a row per run, newest first (`filterRuns(RUN_HISTORY, filter)`): the mode's icon, the score, the length and orders filled (`runDetailText`: `4:12 · 31 orders`), when, and a yellow `New best` tag on a run that set one. Run detail and Play this seed come later.
+- **Stats:** a card per playable mode with its icon and name and six stats with icons: Best score (or `None yet`), Runs played, Orders filled / failed, Longest run (Survival) or Best combo (Timed), Most-used crop and Favorite upgrade. Until the numbers load, or offline, they read `-` and Best score is the one saved on this device. Under them, `LEADERBOARD_NOTE`: ranks are on the hub's trophy.
+- **Run history:** a mode filter (`HISTORY_FILTERS`: **All**, **Survival**, **Timed**; All first), then a scrolling list (back to the top when the filter changes) with a row per run, newest first (`filterRuns`): the mode's icon, the score, the length and orders filled (`runDetailText`: `4:12 · 31 orders`, with `Standard · ` in front for a Standard run), when (`runWhenText`), and a yellow `New best` tag on a run that set one. With no rows it says why: `Loading your runs...`, `Can't reach the server`, `Run history needs an online connection` (no server set up) or `noRunsText`. Run detail and Play this seed come later.
 - **Almanac:** a card per group (`ALMANAC`: Power-ups, Events, Upgrades) with its count (`5 / 7`) and every entry's icon; unseen entries are dark silhouettes.
 - The nav bar with Profile selected.
 
-### `formatCount(n)`, `profileSummary(player)` (`placeholders.ts`)
+### `formatCount(n)`, `profileSummary(player, runs)` (`placeholders.ts`)
 
-`1250` → `1,250`; `["128 runs played", "Almanac: 41 / 90 discovered"]`.
+`1250` → `1,250`; `["Runs played: 128", "Almanac: 41 / 90 discovered"]`.
 
 ### `cropName(crop): string`, `cropStatsText(crop): string[]`
 
@@ -135,9 +135,9 @@ The second line of `modeButtonText(mode)`: `Last as long as you can`, `Best scor
 
 Two lines for the pre-run sheet. Survival: filling orders before their timers run out, and a failed order costing a life. Timed: scoring in the run's length (`formatClock(MODES.timed.runTicks)`) and building a combo. Puzzle: planning first.
 
-### `CROP_TRADEOFFS`, `LOCKED_CROPS`, `SKINS`, `OWNED_POWER_UPS`, `HISTORY_FILTERS`, `filterRuns`, `runDetailText` (`placeholders.ts`)
+### `CROP_TRADEOFFS`, `LOCKED_CROPS`, `SKINS`, `OWNED_POWER_UPS` (`placeholders.ts`)
 
-Inventory and Profile stand-ins (see above). `filterRuns(runs, "All")` is the whole list; any other filter keeps that mode's runs, in order.
+Inventory and Profile stand-ins (see above).
 
 ### `modeBestText(best): string`
 
@@ -166,12 +166,33 @@ Name on the first line, description on the second:
 
 The Timed length comes from `MODES.timed.runTicks` (`modes.json`), so it stays right if the config changes.
 
+## Tutorial (`views/TutorialView.ts`)
+
+A tour of the main tabs, drawn over the real pages. `TUTORIAL_STEPS` (`format.ts`) lists the steps, each `{ page, spot, title, body }`:
+
+| Step | Page      | Lit up                       | About                                      |
+| ---- | --------- | ---------------------------- | ------------------------------------------ |
+| 1    | Hub       | Nothing (the page is dimmed) | Welcome, with **Skip** and **Show me**     |
+| 2    | Hub       | The Survival and Timed cards | Picking a mode                             |
+| 3    | Hub       | The trophy                   | Leaderboards                               |
+| 4    | Inventory | The first crop row           | Crop XP and levels                         |
+| 5    | Inventory | The tabs                     | Power-ups to bring                         |
+| 6    | Store     | The tabs                     | What will be sold                          |
+| 7    | Profile   | The tabs                     | Stats, run history, almanac and account    |
+| 8    | Hub       | The **?** button             | Where help is: **How to play** or **Done** |
+
+- It starts by itself the first time a player reaches the hub on a device (`tutorialSeen` in the save is off), after any username pop-up. **Show me around** on the How to play screen starts it again.
+- Everything is dark but the spot and the page's nav tile, both ringed in yellow. The page takes no taps meanwhile. The card sits under or over the spot, whichever has more room, with the step count and two buttons (`tutorialButtons`): **Back** and **Next** on the steps between.
+- Next and Back open the step's page. The hub's selected mode survives the trip.
+- Skip, Done, How to play, the × or Esc ends it and sets `tutorialSeen`. Left and Right arrows also page. A tour cut short by a log out or a reload starts over; Reset save data brings it back.
+
 ## How to play (HowTo scene)
 
 Four panels, one at a time, from `HOW_TO_PANELS` (`{ title, body }[]`, in `format.ts`): **Orders**, **Storage**, **Upgrades and the shop**, **Events**.
 
 - Over the farm background (`bg-farm`): a wooden title plank, then each panel's title, its body on a parchment card in a wooden frame, and the page count (`howToPageText(i)`: `1 / 4`).
 - **Back** goes to the previous panel and is disabled on the first. **Next** goes to the next; on the last panel it reads **Done** and returns to the title screen.
+- **Show me around** (`SHOW_AROUND_TEXT`), under them, starts the tutorial.
 - **Close** (the round × in the top-right corner) returns to the title screen from any panel.
 - Keys: Left and Right arrows page, Esc closes.
 - It receives `{ mode }` from the title screen and hands it back, so the selected mode stays selected.
@@ -477,6 +498,8 @@ Three sections, top to bottom:
 - `skinRow` shows every skin that fits, else one fewer and a `+N` for the rest.
 - `growthRingFrame` counts the eighths begun: 1 at 0 and at exactly 1/8, 2 just past it, 8 from just past 7/8 and at 1 or more.
 - Crop level text: `cropLevelText`, `cropXpText`, `levelBonusText`, `levelUpText`, `xpGainText`.
+- `filterRuns`, `runDetailText` (Standard, one order), `runWhenText` (calendar days, a clock that runs ahead, the year) and `noRunsText`.
+- `TUTORIAL_STEPS` visits Hub, Inventory, Store and Profile in order and ends on the hub; `tutorialButtons`.
 - `HOW_TO_PANELS` has the four panels in order, each with a title and body; `howToPageText` counts from 1.
 - `cropStatsText` lists grow time, yield, order value and the fertilizer rate; `INVENTORY_SECTIONS` is Crops, Power-ups; `LOCKED_HUB_ROWS` is Daily Challenge then Puzzle.
 - `modeRulesText` gives two lines for each mode, Timed with its run length; `sellAllText` pays for everything held; `compostText` gives the rate, or that the upgrade is needed; the ticker's idle line and the reset button's two steps.
@@ -505,7 +528,7 @@ Three sections, top to bottom:
 - [x] Hub reference layout (Dec 2026): the hub page frame on every hub page (farm background and logo, name / currency / gear in the top corners, one board, yellow and cream nav tiles), blue in-board tabs, and the Inventory's Crops and Power-ups tabs with crop rows, skin slots, the crop pop-up and power-up cards.
 - [ ] Hub reference layout, still to do: the new parts in the Asset List (board vines and nails, nav tile art, the blue tab segment, skin slot art, the Run History ribbon, wheat sprigs) are drawn in code or reuse pack pieces until their art exists; the hub has no Start Run button (each card's Play opens the sheet).
 - [ ] Power-ups may become upgradeable; the power-up pop-up would then get a level and an upgrade button.
-- [ ] The Store and Profile pages show hard-coded data (`placeholders.ts`): the player's name, avatar and seed currency, lifetime stats, run history, the almanac and the store stock. Replace them once runs are recorded and accounts exist; purchases and name editing are not built.
+- [ ] The Store and Profile pages show hard-coded data (`placeholders.ts`): the avatar, the almanac and the store stock. Purchases are not built.
 
 - [x] A Giant order that merged several crops overflowed its fixed 100 px card. Cards now grow to fit their text.
 - [ ] Layout choices made as defaults, to confirm: the first crop starts selected in the crop bar; the drawer starts closed and opens over the crop bar with Fertilize and Miracle grow; lives are bought only from the shop's life slot (the play screen's Buy life tab is gone); Timed's combo sits on a chip at the right of the ticker row.

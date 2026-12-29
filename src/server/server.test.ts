@@ -412,6 +412,141 @@ describe("names and leaderboards", () => {
     })
 })
 
+describe("run history", () => {
+    type History = {
+        stats: Record<string, Record<string, unknown>>
+        runs: Record<string, unknown>[]
+    }
+    const history = async (id: string) =>
+        (await asPlayer<{ r: History }>(id, "select public.my_history() as r"))[0].r
+
+    // An accepted run that started `ago` minutes ago.
+    const insert = (
+        id: string,
+        ago: number,
+        score: number,
+        more: { mode?: string; standard?: boolean; ticks?: number; summary?: object } = {}
+    ) =>
+        pg.query(
+            `insert into public.runs (user_id, mode, status, seed, config, crops, rules_version,
+                score, ticks, summary, started_at, submitted_at)
+             values ($1, $2, 'accepted', 1, $3, '{}', 'x', $4, $5, $6,
+                now() - make_interval(mins => $7), now())`,
+            [
+                id,
+                more.mode ?? "survival",
+                JSON.stringify({ standard: more.standard ?? false }),
+                score,
+                more.ticks ?? 100,
+                JSON.stringify(more.summary ?? {}),
+                ago
+            ]
+        )
+
+    it("is empty for a new player and leaves out unfinished and rejected runs", async () => {
+        const id = await addPlayer()
+        await started(id)
+        await finish(id, await started(id), { score: 999_999 })
+        expect(await history(id)).toEqual({ stats: {}, runs: [] })
+    })
+
+    it("shows a real run as it was played", async () => {
+        const id = await addPlayer(true)
+        const run = await started(id)
+        await finish(id, run)
+        const { log, finalTick, score, state } = playOut(run.seed, run.config, run.crops)
+        const { stats, runs } = await history(id)
+        expect(runs).toEqual([
+            {
+                mode: "timed",
+                standard: false,
+                score,
+                ticks: finalTick,
+                filled: state.ordersCompleted,
+                playedAt: expect.any(String),
+                newBest: true
+            }
+        ])
+        expect(Number.isNaN(Date.parse(runs[0].playedAt as string))).toBe(false)
+        const planted = log.flatMap(({ action }) => (action.type === "plant" ? action.cropId : []))
+        expect(planted).toContain(stats.timed.crop)
+        expect(state.upgrades.map((u) => u.id)).toContain(stats.timed.upgrade)
+        expect(stats).toEqual({
+            timed: {
+                runs: 1,
+                best: score,
+                filled: state.ordersCompleted,
+                failed: state.ordersFailed,
+                longestTicks: finalTick,
+                bestCombo: state.bestCombo,
+                crop: stats.timed.crop,
+                upgrade: stats.timed.upgrade
+            }
+        })
+    })
+
+    it("adds up each mode, and only the caller's runs", async () => {
+        const id = await addPlayer()
+        const summary = (planted: object, upgrades: string[], bestCombo: number) => ({
+            ordersFilled: 3,
+            ordersFailed: 1,
+            bestCombo,
+            cropsPlanted: planted,
+            upgrades: upgrades.map((u) => ({ id: u }))
+        })
+        await insert(id, 30, 10, {
+            ticks: 500,
+            summary: summary({ carrot: 5, garlic: 4 }, ["a", "b"], 2)
+        })
+        await insert(id, 20, 40, { ticks: 300, summary: summary({ garlic: 4 }, ["b"], 6) })
+        await insert(id, 10, 7, { mode: "timed" })
+        await insert(await addPlayer(), 5, 9999)
+        const { stats, runs } = await history(id)
+        expect(stats.survival).toEqual({
+            runs: 2,
+            best: 40,
+            filled: 6,
+            failed: 2,
+            longestTicks: 500,
+            bestCombo: 6,
+            crop: "garlic",
+            upgrade: "b"
+        })
+        expect(stats.timed).toMatchObject({ runs: 1, best: 7, crop: null, upgrade: null })
+        expect(runs.map((r) => r.score)).toEqual([7, 40, 10])
+    })
+
+    it("marks each new best of a mode and kind; a tie or 0 isn't one", async () => {
+        const id = await addPlayer()
+        await insert(id, 60, 0)
+        await insert(id, 50, 10)
+        await insert(id, 40, 10)
+        await insert(id, 30, 5, { standard: true })
+        await insert(id, 20, 8, { mode: "timed" })
+        await insert(id, 10, 12)
+        const { runs } = await history(id)
+        expect(runs.map((r) => [r.score, r.newBest])).toEqual([
+            [12, true],
+            [8, true],
+            [5, true],
+            [10, false],
+            [10, true],
+            [0, false]
+        ])
+    })
+
+    it("lists the latest 50 of each mode, and counts them all", async () => {
+        const id = await addPlayer()
+        for (let i = 0; i < 52; i++) await insert(id, i, 100 + i)
+        await insert(id, 500, 1, { mode: "timed" })
+        const { stats, runs } = await history(id)
+        expect(stats.survival.runs).toBe(52)
+        expect(runs).toHaveLength(51)
+        expect(runs[0].score).toBe(100)
+        expect(runs[50]).toMatchObject({ mode: "timed" })
+    })
+})
+
 describe("access", () => {
     it("keeps players out of the tables and the server's functions", async () => {
         const id = await addPlayer()
@@ -435,7 +570,9 @@ describe("access", () => {
                 )
             }
         }
-        await expect(asPlayer(null, "select public.my_profile()")).rejects.toThrow(/permission/)
+        for (const own of ["my_profile", "my_history"]) {
+            await expect(asPlayer(null, `select public.${own}()`)).rejects.toThrow(/permission/)
+        }
     })
 
     it("deletes an account with everything about it", async () => {

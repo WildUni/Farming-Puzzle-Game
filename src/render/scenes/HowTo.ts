@@ -2,10 +2,11 @@
 // It gets the title screen's selected mode and hands it back. See specs/ui.md.
 import { GameObjects, Scene } from "phaser"
 import type { GameMode } from "../../sim/types"
-import { HOW_TO_PANELS, howToPageText } from "../format"
+import { HOW_TO_PANELS, SHOW_AROUND_TEXT, howToPageText } from "../format"
 import { MARGIN, body, ink, light } from "../theme"
 import { Slice, addCover, addIcon } from "../art"
 import { Button } from "../views/Button"
+import { startTutorial } from "../views/TutorialView"
 
 const CARD_W = 600
 const CARD_H = 640
@@ -79,6 +80,16 @@ export class HowTo extends Scene {
             "Next",
             () => this.turn(1),
             { fontSize: 32, style: "green" }
+        )
+        new Button(
+            this,
+            centerX,
+            buttonY + BUTTON_H + 12,
+            320,
+            64,
+            SHOW_AROUND_TEXT,
+            () => startTutorial(this, { mode: this.mode }),
+            { fontSize: 24, style: "yellow" }
         )
         const close = addIcon(
             this,

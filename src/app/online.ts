@@ -35,6 +35,30 @@ type RunOutcome = {
     board: RankBoard | null
     reason: string | null
 }
+// One checked run, for the Profile page's list.
+type PlayedRun = {
+    mode: "survival" | "timed"
+    standard: boolean
+    score: number
+    ticks: number
+    filled: number // orders
+    playedAt: string // ISO time it started
+    newBest: boolean // beat every earlier run of its mode and kind
+}
+// Totals over all of a mode's checked runs. The crop planted and the upgrade held most often
+// are null when there were none.
+type ModeStats = {
+    runs: number
+    best: number
+    filled: number
+    failed: number
+    longestTicks: number
+    bestCombo: number
+    crop: string | null
+    upgrade: string | null
+}
+// A mode never played has no stats. `runs` is the latest 50 of each mode, newest first.
+type RunHistory = { stats: Partial<Record<PlayedRun["mode"], ModeStats>>; runs: PlayedRun[] }
 type LeaderboardRow = { place: number; name: string; score: number; isMe: boolean }
 // What an emailed code is for: a new account's address, adding one to a guest, or a forgotten
 // password.
@@ -332,6 +356,16 @@ class Online {
         )
     }
 
+    // The player's stats and past runs, or null when they can't be loaded.
+    async history(): Promise<RunHistory | null> {
+        if (!(await this.connect())) return null
+        const playerId = this.playerId
+        const { data, error } = await this.client!.rpc("my_history")
+        // Another player may have logged in meanwhile.
+        if (error || this.playerId !== playerId) return null
+        return data as RunHistory
+    }
+
     // Plays without an account. Offline, the guest is made on the next connection.
     async playAsGuest(): Promise<boolean> {
         this.write(GUEST_KEY, "1")
@@ -484,4 +518,5 @@ class Online {
 
 export { Online, PENDING_KEY, LINKED_KEY, LOGIN_MS }
 export type { OnlineProfile, RunRequest, RunTicket, FinishedRun, RunOutcome, LeaderboardRow }
+export type { PlayedRun, ModeStats, RunHistory }
 export type { CodeKind, NameResult, AuthResult, OnlineStatus }

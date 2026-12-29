@@ -1,5 +1,5 @@
 // Text shown on screen, built from plain state. No Phaser imports so it can be unit tested.
-import type { AuthResult, NameResult, OnlineProfile, RunOutcome } from "../app/online"
+import type { AuthResult, NameResult, OnlineProfile, PlayedRun, RunOutcome } from "../app/online"
 import type { RankBoard } from "../sim/submission"
 import type {
     GameMode,
@@ -650,6 +650,116 @@ export { cropPickText, powerUpsLeft, powerUpOwnedText, skinRow }
 export { GROWTH_RING_FRAMES, growthRingFrame }
 export { RESET_SAVE_TEXT, RESET_CONFIRM_TEXT, RESET_DONE_TEXT, TAP_TO_PLAY_TEXT, LOAD_FAILED_TEXT }
 export { CONNECTING_TEXT, GOOGLE_FAILED_TEXT }
+
+// The Run history tab's mode filter, in order.
+const HISTORY_FILTERS = ["All", "Survival", "Timed"] as const
+type HistoryFilter = (typeof HISTORY_FILTERS)[number]
+
+// The runs a filter shows, in the order given (the server sends them newest first).
+function filterRuns(runs: PlayedRun[], filter: HistoryFilter): PlayedRun[] {
+    return filter === "All" ? runs : runs.filter((r) => r.mode === filter.toLowerCase())
+}
+
+// A run history row's detail line: "4:12 · 31 orders", with "Standard" in front for one.
+function runDetailText(run: PlayedRun): string {
+    const orders = `${run.filled} ${run.filled === 1 ? "order" : "orders"}`
+    return `${run.standard ? "Standard · " : ""}${formatClock(run.ticks)} · ${orders}`
+}
+
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")
+
+// When a run was played, by the player's own calendar days: "Today", "Yesterday",
+// "3 days ago" up to 6, then "Dec 9", with the year when it isn't this one.
+function runWhenText(playedAt: string, now: Date): string {
+    const at = new Date(playedAt)
+    const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000
+    const ago = day(now) - day(at)
+    if (ago <= 0) return "Today"
+    if (ago === 1) return "Yesterday"
+    if (ago < 7) return `${ago} days ago`
+    const date = `${MONTHS[at.getMonth()]} ${at.getDate()}`
+    return at.getFullYear() === now.getFullYear() ? date : `${date}, ${at.getFullYear()}`
+}
+
+// Shown in place of the rows when a filter has no runs.
+function noRunsText(filter: HistoryFilter): string {
+    const kind = filter === "All" ? "" : `${filter} `
+    return `No ${kind}runs yet.\nFinish one and it shows up here.`
+}
+
+const LOADING_RUNS_TEXT = "Loading your runs..."
+const NO_SERVER_HISTORY_TEXT = "Run history needs an online connection"
+
+export { HISTORY_FILTERS, filterRuns, runDetailText, runWhenText, noRunsText }
+export { LOADING_RUNS_TEXT, NO_SERVER_HISTORY_TEXT }
+
+// The tutorial: a tour of the hub pages. Each step sits on one page and lights up one spot of
+// it (null: the whole page is dimmed). See views/TutorialView.ts.
+type TutorialPage = "hub" | "inventory" | "store" | "profile"
+type TutorialStep = { page: TutorialPage; spot: string | null; title: string; body: string }
+
+const TUTORIAL_STEPS: TutorialStep[] = [
+    {
+        page: "hub",
+        spot: null,
+        title: "Welcome to Plot Rush!",
+        body: "Grow crops, fill orders and beat your best score. Take a quick look around the farm first?"
+    },
+    {
+        page: "hub",
+        spot: "modes",
+        title: "Hub: pick a mode",
+        body: `Survival lasts as long as your lives do. Timed is a race for points in ${formatClock(MODES.timed.runTicks)}. Tap Play to choose your crops and start.`
+    },
+    {
+        page: "hub",
+        spot: "trophy",
+        title: "Hub: leaderboards",
+        body: "Tap the trophy to see the best farmers. Sign up and pick a username to be ranked."
+    },
+    {
+        page: "inventory",
+        spot: "crop",
+        title: "Inventory: your crops",
+        body: "Crops earn XP when you deliver them in a run. Tap a crop's picture to see its stats and level it up."
+    },
+    {
+        page: "inventory",
+        spot: "tabs",
+        title: "Inventory: power-ups",
+        body: `The Power-ups tab shows what you own. Bring up to ${MAX_START_POWER_UPS} into a Classic run.`
+    },
+    {
+        page: "store",
+        spot: "tabs",
+        title: "Store",
+        body: "Browse skins, crops, power-ups and coins here. Nothing is on sale yet, so just look around."
+    },
+    {
+        page: "profile",
+        spot: "tabs",
+        title: "Profile: your record",
+        body: "See your stats, every recent run and the almanac. Tap the card at the top for your account."
+    },
+    {
+        page: "hub",
+        spot: "help",
+        title: "Ready to farm!",
+        body: "The ? button explains how a run works, and can show you around again."
+    }
+]
+
+// The labels of a tutorial step's two buttons, left and right.
+function tutorialButtons(index: number): [string, string] {
+    if (index === 0) return ["Skip", "Show me"]
+    if (index === TUTORIAL_STEPS.length - 1) return ["How to play", "Done"]
+    return ["Back", "Next"]
+}
+
+const SHOW_AROUND_TEXT = "Show me around"
+
+export { TUTORIAL_STEPS, tutorialButtons, SHOW_AROUND_TEXT }
+export type { TutorialPage, TutorialStep, HistoryFilter }
 
 type HowToPanel = { title: string; body: string }
 

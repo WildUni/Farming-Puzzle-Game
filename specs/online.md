@@ -47,6 +47,19 @@ Refuses a `finalTick` past `MAX_FINAL_TICK` (72,000, two hours) before replaying
 
 A hash of `src/sim` and `src/data` without tests (`scripts/rules_version.mjs`), carried by the web build and the functions. **Deploy both together:** with different versions every run is played offline.
 
+## Run history
+
+`my_history()` gives the caller's own record, guests included, from their **accepted** runs. Unfinished, rejected and offline runs aren't in it.
+
+| Part    | Holds                                                                                                                                                              |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `stats` | Per mode played, over every run: `runs`, `best`, `filled`, `failed`, `longestTicks`, `bestCombo`, `crop` (planted most) and `upgrade` (held at the end most often) |
+| `runs`  | The latest 50 of each mode, newest first: `mode`, `standard`, `score`, `ticks`, `filled`, `playedAt` (when it started), `newBest`                                  |
+
+- `best` counts Classic and Standard runs together. `newBest` compares a run with the earlier ones of its mode and kind, as the end-of-run summary does; a tie or a score of 0 isn't one.
+- `crop` and `upgrade` are `null` when there were none; a tie goes to the first by id.
+- `online.history()` returns it, or `null` when it can't be loaded or the player changed meanwhile.
+
 ## Accounts
 
 - **Signed out:** with no stored login the landing page shows Continue with Google, Sign up, Log in and Play as guest under the crop plot (see [ui.md](ui.md)). The hub pages can't be reached without choosing. A guest is only made once the player picks that; the choice is remembered (`GUEST_KEY`), so one made offline takes effect on the next connection.
@@ -72,7 +85,7 @@ A hash of `src/sim` and `src/data` without tests (`scripts/rules_version.mjs`), 
 
 ## Access
 
-Row-level security is on and players have no rights on any table. They can only call `my_profile`, `set_display_name`, `delete_my_account` and `leaderboard` (the last also while signed out). Everything that writes runs or progress is for the Edge Functions only.
+Row-level security is on and players have no rights on any table. They can only call `my_profile`, `my_history`, `set_display_name`, `delete_my_account` and `leaderboard` (the last also while signed out). Everything that writes runs or progress is for the Edge Functions only.
 
 ## Client
 
@@ -86,14 +99,14 @@ Row-level security is on and players have no rights on any table. They can only 
 ## Tests
 
 - `src/sim/submission.test.ts`: action shapes, boards, and `verifyRun`'s refusals.
-- `src/server/server.test.ts`: the real migration on in-process Postgres (PGlite): handlers, tampering, retries, limits, names, boards, table access, deletion.
-- `src/app/online.test.ts`: connecting, timeouts, waiting runs, sign-up, log in, passwords, Google, how long logins last and log out, against a fake client.
+- `src/server/server.test.ts`: the real migration on in-process Postgres (PGlite): handlers, tampering, retries, limits, names, boards, run history, table access, deletion.
+- `src/app/online.test.ts`: connecting, timeouts, waiting runs, sign-up, log in, passwords, Google, how long logins last, log out and run history, against a fake client.
 - The Edge Function wrapper (`_shared/serve.ts`) has no test; check it on the first deploy.
 
 ## Open items
 
 - [ ] Power-ups a run brings aren't checked against what the player owns; the server doesn't track them yet.
-- [ ] Profile stats and run history still show placeholder data; the run summaries for them are stored.
+- [ ] Run detail (upgrades with tiers, score breakdown, seed) and Play this seed; the summaries for them are stored.
 - [ ] Daily Challenge, payments, skins and the almanac.
 - [ ] Apple sign-in.
 - [ ] Changing the email address, and changing the password while logged in (Forgot password works).

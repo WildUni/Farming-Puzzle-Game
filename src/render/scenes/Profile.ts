@@ -1,35 +1,45 @@
-// The Profile page, a hub tab in the shared hub page frame: on the board, a header card (avatar, name, runs played and
-// almanac progress), and three sections: Stats (a card per mode), Run history (recent runs) and
-// Almanac (what has been seen, unseen entries as dark silhouettes). Everything but each mode's
-// best score (from the save) is hard-coded in placeholders.ts until runs are recorded.
-// See specs/ui.md.
+// The Profile page, a hub tab in the shared hub page frame: on the board, a header card (avatar,
+// name, runs played and almanac progress), and three sections: Stats (a card per mode), Run
+// history (recent runs) and Almanac (what has been seen, unseen entries as dark silhouettes).
+// The stats and runs come from the server (Online.history); the almanac is still hard-coded in
+// placeholders.ts. See specs/ui.md.
 import { Scene, TintModes } from "phaser"
 import type { GameObjects } from "phaser"
 import type { GameMode } from "../../sim/types"
 import { UPGRADES } from "../../sim/upgrades"
-import { PLAYABLE_MODES, modeName } from "../format"
+import type { RunHistory } from "../../app/online"
+import {
+    HISTORY_FILTERS,
+    LOADING_RUNS_TEXT,
+    NO_SERVER_HISTORY_TEXT,
+    OFFLINE_TEXT,
+    PLAYABLE_MODES,
+    filterRuns,
+    formatClock,
+    modeName,
+    noRunsText,
+    runDetailText,
+    runWhenText
+} from "../format"
+import type { HistoryFilter } from "../format"
 import {
     ALMANAC,
     LEADERBOARD_NOTE,
-    MODE_STATS,
     PLAYER,
     PROFILE_SECTIONS,
-    RUN_HISTORY,
-    HISTORY_FILTERS,
-    filterRuns,
     formatCount,
-    profileSummary,
-    runDetailText
+    profileSummary
 } from "../placeholders"
 import { Slice, addIcon, cropIcon, upgradeIcon } from "../art"
 import { getSave } from "../saves"
-import { online, onlineName } from "../online"
+import { online, onlineName, watchOnline, watchScene } from "../online"
 import { openAccount } from "../views/AccountView"
 import { body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { BoardTabs } from "../views/BoardTabs"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { ScrollList } from "../views/ScrollList"
+import { addTutorial } from "../views/TutorialView"
 
 type Section = (typeof PROFILE_SECTIONS)[number]
 
@@ -57,7 +67,12 @@ export class Profile extends Scene {
     private tabs: BoardTabs<Section>
     private filters: Button[] = [] // the Run history tab's mode filter
     private history: ScrollList // the Run history tab's rows
-    private filter: (typeof HISTORY_FILTERS)[number] = "All"
+    private filter: HistoryFilter = "All"
+    private summary: GameObjects.Text[] = [] // the header's lines under the name
+    private message: GameObjects.Text // stands in for the runs when there are none to show
+    private runs: RunHistory | null = null // null until loaded, or when it can't be
+    private failed = false
+    private asked = 0 // counts loads, so a slow answer can't replace a newer one
 
     constructor() {
         super("Profile")
@@ -77,12 +92,46 @@ export class Profile extends Scene {
         })
 
         this.tabs = new BoardTabs(this, PROFILE_SECTIONS, CX, TABS_Y, CW, (s) => this.show(s), 22)
+        this.runs = null
+        this.failed = false
         this.sections = {
-            Stats: this.addStats(),
+            Stats: this.add.container(0, 0),
             "Run history": this.addHistory(),
             Almanac: this.addAlmanac()
         }
         this.show("Stats")
+        this.refresh()
+        void this.loadRuns()
+        // Also when a run that was waiting has been checked, or another player logs in.
+        watchOnline(this, () => void this.loadRuns())
+
+        const { left, width } = CONTENT
+        addTutorial(
+            this,
+            "profile",
+            { tabs: { left: left - 4, top: TABS_Y - 38, w: width + 8, h: 76 } },
+            () => this.menuData
+        )
+    }
+
+    private async loadRuns(): Promise<void> {
+        if (online === null) return
+        const asked = ++this.asked
+        const shown = watchScene(this)
+        const history = await online.history()
+        if (!shown() || asked !== this.asked) return
+        this.runs = history
+        this.failed = history === null
+        this.refresh()
+    }
+
+    // Redraws everything that shows runs.
+    private refresh(): void {
+        const stats = this.runs === null ? null : Object.values(this.runs.stats)
+        const runs = stats === null ? null : stats.reduce((sum, s) => sum + s.runs, 0)
+        profileSummary(PLAYER, runs).forEach((line, i) => this.summary[i].setText(line))
+        this.fillStats()
+        this.fillHistory()
     }
 
     private show(section: Section): void {
@@ -112,51 +161,64 @@ export class Profile extends Scene {
                 body(17, { color: "#9a8268" })
             )
             .setOrigin(0, 0.5)
-        profileSummary(PLAYER).forEach((line, i) => {
+        this.summary = profileSummary(PLAYER, null).map((line, i) =>
             this.add.text(x, cy + 10 + i * 30, line, body(21)).setOrigin(0, 0.5)
-        })
+        )
         this.add
             .zone(CX, cy, CW, HEADER_H)
             .setInteractive({ useHandCursor: true })
             .on("pointerdown", onTapName)
     }
 
-    // A card per playable mode: its icon and name, then six stats in two columns.
-    private addStats(): GameObjects.Container {
-        const container = this.add.container(0, 0)
+    // A card per playable mode: its icon and name, then six stats in two columns. Without the
+    // server's numbers only the best score saved on this device shows.
+    private fillStats(): void {
+        const container = this.sections.Stats
+        container.removeAll(true)
         const cardH = 284
-        const highScores = getSave(this).highScores
+        const { highScores } = getSave(this)
         PLAYABLE_MODES.forEach((mode, i) => {
-            const stats = MODE_STATS[mode]
-            if (stats === undefined) return
+            if (mode === "puzzle") return
             const top = CONTENT_TOP + i * (cardH + 16)
-            const best = highScores[mode]
+            const loaded = this.runs !== null
+            const stats = this.runs?.stats[mode]
+            const count = (n: number | undefined) => (loaded ? formatCount(n ?? 0) : "-")
+            const best = loaded ? stats?.best : highScores[mode]
+            const none = loaded ? "None yet" : "-"
+            const crop = stats?.crop ?? null
+            const upgrade = stats?.upgrade ?? null
             const cells: [string, string, string][] = [
                 [
                     "stat-icon-score",
                     "Best score",
                     best === undefined ? "None yet" : formatCount(best)
                 ],
-                ["stat-icon-runs", "Runs played", formatCount(stats.runsPlayed)],
+                ["stat-icon-runs", "Runs played", count(stats?.runs)],
                 [
                     "stat-icon-orders",
                     "Orders filled / failed",
-                    `${formatCount(stats.ordersFilled)} / ${formatCount(stats.ordersFailed)}`
+                    loaded ? `${count(stats?.filled)} / ${count(stats?.failed)}` : "-"
                 ],
+                mode === "timed"
+                    ? [
+                          "stat-icon-combo",
+                          "Best combo",
+                          stats === undefined ? none : `x${stats.bestCombo}`
+                      ]
+                    : [
+                          "stat-icon-time",
+                          "Longest run",
+                          stats === undefined ? none : formatClock(stats.longestTicks)
+                      ],
                 [
-                    mode === "timed" ? "stat-icon-combo" : "stat-icon-time",
-                    stats.longest.label,
-                    stats.longest.value
-                ],
-                [
-                    cropIcon(stats.favoriteCrop),
+                    crop === null ? "ui-icon-crops" : cropIcon(crop),
                     "Most-used crop",
-                    stats.favoriteCrop.charAt(0).toUpperCase() + stats.favoriteCrop.slice(1)
+                    crop === null ? none : crop.charAt(0).toUpperCase() + crop.slice(1)
                 ],
                 [
-                    upgradeIcon(stats.favoriteUpgrade),
+                    upgrade === null ? "ui-icon-mystery-box" : upgradeIcon(upgrade),
                     "Favorite upgrade",
-                    UPGRADES.upgrades[stats.favoriteUpgrade]?.name ?? stats.favoriteUpgrade
+                    upgrade === null ? none : (UPGRADES.upgrades[upgrade]?.name ?? upgrade)
                 ]
             ]
             const parts: GameObjects.GameObject[] = [
@@ -182,7 +244,6 @@ export class Profile extends Scene {
                 .text(CX, CONTENT_TOP + 2 * (cardH + 16) + 6, LEADERBOARD_NOTE, body(17))
                 .setOrigin(0.5, 0)
         )
-        return container
     }
 
     // Past runs, newest first, under a mode filter (All, Survival, Timed), in a list that
@@ -217,8 +278,10 @@ export class Profile extends Scene {
             width: CW,
             height: CONTENT.bottom - top
         })
-        this.fillHistory()
-        return container
+        this.message = this.add
+            .text(CX, top + 180, "", body(22, { align: "center", lineSpacing: 6 }))
+            .setOrigin(0.5)
+        return container.add(this.message)
     }
 
     private fillHistory(): void {
@@ -228,7 +291,9 @@ export class Profile extends Scene {
         const gap = 8
         const w = CW - 14 // room for the scroll bar
         const right = LEFT + w
-        const runs = filterRuns(RUN_HISTORY, this.filter)
+        const runs = filterRuns(this.runs?.runs ?? [], this.filter)
+        this.message.setText(runs.length > 0 ? "" : this.emptyText())
+        const now = new Date()
         runs.forEach((run, i) => {
             const cy = rowH / 2 + i * (rowH + gap)
             rows.add(
@@ -239,7 +304,9 @@ export class Profile extends Scene {
                     .text(LEFT + 122, cy - 14, formatCount(run.score), ink(24))
                     .setOrigin(0, 0.5),
                 this.add.text(LEFT + 88, cy + 17, runDetailText(run), body(17)).setOrigin(0, 0.5),
-                this.add.text(right - 22, cy + 17, run.when, body(16)).setOrigin(1, 0.5)
+                this.add
+                    .text(right - 22, cy + 17, runWhenText(run.playedAt, now), body(16))
+                    .setOrigin(1, 0.5)
             )
             if (run.newBest) {
                 rows.add(
@@ -248,7 +315,13 @@ export class Profile extends Scene {
                 )
             }
         })
-        rows.setContentHeight(runs.length * (rowH + gap) - gap)
+        rows.setContentHeight(Math.max(0, runs.length * (rowH + gap) - gap))
+    }
+
+    private emptyText(): string {
+        if (online === null) return NO_SERVER_HISTORY_TEXT
+        if (this.runs !== null) return noRunsText(this.filter)
+        return this.failed ? OFFLINE_TEXT : LOADING_RUNS_TEXT
     }
 
     // One card per almanac group: its title and count, then every entry, unseen ones as dark

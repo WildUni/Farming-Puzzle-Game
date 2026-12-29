@@ -7,6 +7,7 @@ import {
     writeSave,
     recordScore,
     setSoundOn,
+    setTutorialSeen,
     boardFor,
     cropProgress,
     cropLevels,
@@ -56,6 +57,7 @@ describe("loadSave", () => {
         expect(defaultSave()).toEqual({
             highScores: {},
             soundOn: true,
+            tutorialSeen: false,
             meta: START_META,
             crops: {}
         })
@@ -82,6 +84,7 @@ describe("loadSave", () => {
         expect(loadSave(memoryStore({ [SAVE_KEY]: text }))).toEqual({
             highScores: { survival: 120, standardTimed: 7 },
             soundOn: true,
+            tutorialSeen: false,
             meta: START_META,
             crops: { carrot: { level: 3, xp: 40 }, wheat: { level: CROP_LEVELS.maxLevel, xp: 0 } }
         })
@@ -194,5 +197,16 @@ describe("crop progress", () => {
         expect(levelUpCrop(saveWith({ meta: cost - 1 }), "carrot")).toBeNull()
         const maxed = saveWith({ crops: { carrot: { level: CROP_LEVELS.maxLevel, xp: 0 } } })
         expect(levelUpCrop(maxed, "carrot")).toBeNull()
+    })
+})
+
+describe("setTutorialSeen", () => {
+    it("is remembered, without changing the input", () => {
+        const save = defaultSave()
+        const seen = setTutorialSeen(save)
+        expect([save.tutorialSeen, seen.tutorialSeen]).toEqual([false, true])
+        const store = memoryStore()
+        writeSave(store, seen)
+        expect(loadSave(store)).toEqual(seen)
     })
 })

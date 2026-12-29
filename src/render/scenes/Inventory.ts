@@ -41,6 +41,7 @@ import { BoardTabs } from "../views/BoardTabs"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { Popup } from "../views/Popup"
 import { ScrollList } from "../views/ScrollList"
+import { addTutorial } from "../views/TutorialView"
 
 type Section = (typeof INVENTORY_SECTIONS)[number]
 
@@ -126,6 +127,17 @@ export class Inventory extends Scene {
 
         const again = this.reopen === undefined ? undefined : this.crops[this.reopen]
         if (again !== undefined) this.openCropPopup(again)
+
+        const { left, width } = CONTENT
+        addTutorial(
+            this,
+            "inventory",
+            {
+                crop: { left: left - 4, top: LIST_TOP - 4, w: LIST_W + 8, h: ROW_H + 8 },
+                tabs: { left: left - 4, top: TABS_Y - 38, w: width + 8, h: 76 }
+            },
+            () => this.menuData
+        )
     }
 
     private show(section: Section): void {

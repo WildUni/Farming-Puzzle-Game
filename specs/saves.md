@@ -13,18 +13,20 @@ One key, `farming-puzzle-game/save`, holding JSON:
     "version": 1,
     "highScores": { "survival": 465, "timed": 120, "standardSurvival": 300 },
     "soundOn": true,
+    "tutorialSeen": true,
     "meta": 1150,
     "crops": { "carrot": { "level": 2, "xp": 40 } }
 }
 ```
 
-| Field        | Meaning                                                                                           |
-| ------------ | ------------------------------------------------------------------------------------------------- |
-| `version`    | `SAVE_VERSION` (1). A save with any other version is ignored                                      |
-| `highScores` | Best `finalScore` per board (see [scoring.md](scoring.md)); a board with no score is left out     |
-| `meta`       | Meta currency held. A new save starts with `START_META` (1,250), a placeholder until runs pay it  |
-| `crops`      | cropId -> `{ level, xp }` (see [crop_levels.md](crop_levels.md)); a missing crop is level 1, 0 XP |
-| `soundOn`    | The sound setting. Defaults to `true`                                                             |
+| Field          | Meaning                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `version`      | `SAVE_VERSION` (1). A save with any other version is ignored                                      |
+| `highScores`   | Best `finalScore` per board (see [scoring.md](scoring.md)); a board with no score is left out     |
+| `meta`         | Meta currency held. A new save starts with `START_META` (1,250), a placeholder until runs pay it  |
+| `crops`        | cropId -> `{ level, xp }` (see [crop_levels.md](crop_levels.md)); a missing crop is level 1, 0 XP |
+| `soundOn`      | The sound setting. Defaults to `true`                                                             |
+| `tutorialSeen` | The player finished or skipped the tutorial (see [ui.md](ui.md)). Defaults to `false`             |
 
 ## Exports
 
@@ -34,7 +36,7 @@ One key, `farming-puzzle-game/save`, holding JSON:
 
 ### `type SaveData`
 
-`{ highScores: Partial<Record<ScoreBoard, number>>, soundOn: boolean, meta: number, crops: Record<string, CropProgress> }` (the stored data without `version`).
+`{ highScores: Partial<Record<ScoreBoard, number>>, soundOn: boolean, tutorialSeen: boolean, meta: number, crops: Record<string, CropProgress> }` (the stored data without `version`).
 
 ### `type ScoreBoard`, `boardFor(mode, standard): ScoreBoard`
 
@@ -42,7 +44,7 @@ The boards are each mode plus `standardSurvival` and `standardTimed`. `boardFor`
 
 ### `defaultSave(): SaveData`
 
-`{ highScores: {}, soundOn: true, meta: START_META, crops: {} }`.
+`{ highScores: {}, soundOn: true, tutorialSeen: false, meta: START_META, crops: {} }`.
 
 ### `browserStore(): KeyValueStore | null`
 
@@ -51,7 +53,7 @@ The boards are each mode plus `standardSurvival` and `standardTimed`. `boardFor`
 ### `loadSave(store): SaveData`
 
 - `null` store, no key, a read that throws, bad JSON, a non-object or a wrong `version`: the defaults.
-- Otherwise each field is checked on its own: `soundOn` must be a boolean, and each board's high score and `meta` a whole number `>= 0`, and each crop's `level` a whole number `>= 1` and `xp` `>= 0` (a level past the max is clamped, and XP past what the level holds levels it up through `addXp`). A bad field falls back to its default; unknown keys are dropped.
+- Otherwise each field is checked on its own: `soundOn` and `tutorialSeen` must be booleans, and each board's high score and `meta` a whole number `>= 0`, and each crop's `level` a whole number `>= 1` and `xp` `>= 0` (a level past the max is clamped, and XP past what the level holds levels it up through `addXp`). A bad field falls back to its default; unknown keys are dropped.
 
 ### `writeSave(store, save): boolean`
 
@@ -66,6 +68,10 @@ Writes `{ version, ...save }`. Returns `false` for a `null` store or a write tha
 ### `setSoundOn(save, soundOn): SaveData`
 
 A new save with the setting changed.
+
+### `setTutorialSeen(save): SaveData`
+
+A new save with `tutorialSeen` on.
 
 ### `cropProgress(save, cropId)`, `cropLevels(save)`
 
@@ -95,7 +101,7 @@ Buys the crop's next level with `buyLevel`; `null` at the max level or when `met
 - Bad fields are dropped and good ones kept (a negative score, a string score, an unknown mode, a non-boolean `soundOn`).
 - `writeSave` then `loadSave` round-trips; `writeSave` returns `false` for a `null` store and one that throws.
 - `recordScore`: a higher score is a new best and leaves other modes alone, without changing the input; a tie or a lower score is not; with no saved best, 0 is not a new best and 1 is.
-- `setSoundOn` returns a new save with the setting changed.
+- `setSoundOn` returns a new save with the setting changed; `setTutorialSeen` is remembered.
 - Bad `meta` and crop entries are dropped; a level past the max is clamped and too much XP levels up.
 - `boardFor` and a Standard score leaving the mode's Classic board alone.
 - `cropProgress`, `cropLevels`, `awardXp` (gains, levelling, input unchanged) and `levelUpCrop` (paid, short, maxed).

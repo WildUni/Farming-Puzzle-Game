@@ -30,6 +30,13 @@ import {
     compostText,
     HOW_TO_PANELS,
     howToPageText,
+    HISTORY_FILTERS,
+    filterRuns,
+    runDetailText,
+    runWhenText,
+    noRunsText,
+    TUTORIAL_STEPS,
+    tutorialButtons,
     formatClock,
     powerUpButtonText,
     activeEffectText,
@@ -1174,6 +1181,65 @@ describe("shop text", () => {
         expect(shopButtonText(shopState())).toBe("Shop")
         expect(shopButtonText(bank(2))).toBe("Shop\n2 free")
         expect(promotionTargetText(own("fastGrowth", "rare"))).toBe("Fast growth\nRare → Epic")
+    })
+})
+
+describe("run history", () => {
+    const run = (mode: "survival" | "timed", more = {}) => ({
+        mode,
+        standard: false,
+        score: 5,
+        ticks: 252 * TICKS_PER_SECOND,
+        filled: 31,
+        playedAt: "2026-12-29T10:00:00Z",
+        newBest: false,
+        ...more
+    })
+
+    it("filters by mode, keeping the order", () => {
+        const runs = [run("timed", { score: 1 }), run("survival"), run("timed", { score: 2 })]
+        expect(HISTORY_FILTERS).toEqual(["All", "Survival", "Timed"])
+        expect(filterRuns(runs, "All")).toEqual(runs)
+        expect(filterRuns(runs, "Timed")).toEqual([runs[0], runs[2]])
+        expect(filterRuns(runs, "Survival")).toEqual([runs[1]])
+    })
+
+    it("shows the length, the orders filled and a Standard run", () => {
+        expect(runDetailText(run("survival"))).toBe("4:12 · 31 orders")
+        expect(runDetailText(run("timed", { standard: true, filled: 1 }))).toBe(
+            "Standard · 4:12 · 1 order"
+        )
+    })
+
+    it("says when by calendar day", () => {
+        const now = new Date(2026, 11, 29, 0, 30) // half past midnight
+        const when = (...at: [number, number, number, number]) =>
+            runWhenText(new Date(...at).toISOString(), now)
+        expect(when(2026, 11, 29, 0)).toBe("Today")
+        expect(when(2026, 11, 29, 9)).toBe("Today") // the server's clock runs ahead
+        expect(when(2026, 11, 28, 23)).toBe("Yesterday")
+        expect(when(2026, 11, 23, 12)).toBe("6 days ago")
+        expect(when(2026, 11, 22, 12)).toBe("Dec 22")
+        expect(when(2025, 11, 30, 12)).toBe("Dec 30, 2025")
+    })
+
+    it("names the filter when it has no runs", () => {
+        expect(noRunsText("All")).toMatch(/^No runs yet/)
+        expect(noRunsText("Timed")).toMatch(/^No Timed runs yet/)
+    })
+})
+
+describe("tutorial", () => {
+    it("goes through every main tab in nav bar order and ends on the hub", () => {
+        const pages = TUTORIAL_STEPS.map((s) => s.page).filter((p, i, all) => p !== all[i - 1])
+        expect(pages).toEqual(["hub", "inventory", "store", "profile", "hub"])
+        for (const step of TUTORIAL_STEPS) expect(step.title && step.body).toBeTruthy()
+    })
+
+    it("offers Skip first, Back and Next between, and How to play at the end", () => {
+        expect(tutorialButtons(0)).toEqual(["Skip", "Show me"])
+        expect(tutorialButtons(1)).toEqual(["Back", "Next"])
+        expect(tutorialButtons(TUTORIAL_STEPS.length - 1)).toEqual(["How to play", "Done"])
     })
 })
 

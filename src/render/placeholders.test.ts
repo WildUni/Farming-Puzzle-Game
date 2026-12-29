@@ -2,24 +2,17 @@ import { describe, expect, it } from "vitest"
 import cropList from "../data/crops.json"
 import {
     ALMANAC,
-    MODE_STATS,
     PLAYER,
     PAID_COINS,
     PROFILE_SECTIONS,
-    RUN_HISTORY,
-    HISTORY_FILTERS,
     LOCKED_CROPS,
     SKINS,
     CROP_TRADEOFFS,
     STORE_SECTIONS,
     STORE_STOCK,
-    filterRuns,
     formatCount,
-    profileSummary,
-    runDetailText
+    profileSummary
 } from "./placeholders"
-import { PLAYABLE_MODES } from "./format"
-import { UPGRADES } from "../sim/upgrades"
 
 describe("formatCount", () => {
     it("adds thousands separators", () => {
@@ -31,21 +24,16 @@ describe("formatCount", () => {
 
 describe("profileSummary", () => {
     it("gives runs played and almanac progress", () => {
-        expect(
-            profileSummary({ ...PLAYER, runsPlayed: 1200, almanacFound: 3, almanacTotal: 9 })
-        ).toEqual(["1,200 runs played", "Almanac: 3 / 9 discovered"])
+        const player = { ...PLAYER, almanacFound: 3, almanacTotal: 9 }
+        expect(profileSummary(player, 1200)).toEqual([
+            "Runs played: 1,200",
+            "Almanac: 3 / 9 discovered"
+        ])
+        expect(profileSummary(player, null)[0]).toBe("Runs played: -")
     })
 })
 
 describe("placeholder data", () => {
-    it("has stats for every playable mode, with a real favourite upgrade", () => {
-        for (const mode of PLAYABLE_MODES) {
-            const stats = MODE_STATS[mode]
-            expect(stats).toBeDefined()
-            expect(UPGRADES.upgrades[stats!.favoriteUpgrade]).toBeDefined()
-        }
-    })
-
     it("stocks every store section (the grid scrolls past two rows)", () => {
         for (const section of STORE_SECTIONS) {
             expect(STORE_STOCK[section].length).toBeGreaterThan(0)
@@ -58,24 +46,9 @@ describe("placeholder data", () => {
         expect(PAID_COINS).toBeGreaterThanOrEqual(0)
     })
 
-    it("has three profile sections, a run history and an almanac", () => {
+    it("has three profile sections and an almanac", () => {
         expect(PROFILE_SECTIONS).toEqual(["Stats", "Run history", "Almanac"])
-        expect(RUN_HISTORY.length).toBeGreaterThan(0)
         expect(ALMANAC.map((g) => g.title)).toEqual(["Power-ups", "Events", "Upgrades"])
-    })
-})
-
-describe("run history", () => {
-    it("filters by mode, keeping the order, and shows the length and orders filled", () => {
-        expect(HISTORY_FILTERS).toEqual(["All", "Survival", "Timed"])
-        expect(filterRuns(RUN_HISTORY, "All")).toEqual(RUN_HISTORY)
-        const timed = filterRuns(RUN_HISTORY, "Timed")
-        expect(timed.length).toBeGreaterThan(0)
-        expect(timed.every((r) => r.mode === "timed")).toBe(true)
-        expect(timed).toEqual(RUN_HISTORY.filter((r) => r.mode === "timed"))
-        expect(runDetailText(RUN_HISTORY[0])).toBe(
-            `${RUN_HISTORY[0].length} · ${RUN_HISTORY[0].filled} orders`
-        )
     })
 })
 

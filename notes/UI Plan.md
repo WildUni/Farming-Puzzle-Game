@@ -40,7 +40,7 @@ Layout, top to bottom:
 | Ready, logged in | Bar swaps for a pulsing "Tap to play" | Tap anywhere goes to the hub |
 | Ready, not logged in | Bar and tip swap for the login choices under the crop plot | Google, Sign up, Log in, or Play as guest |
 | Load failed | "Couldn't load the farm" and a Retry button | Retry reloads the assets |
-| First launch | Same as Ready, then the hub opens with a short how-to-play prompt | Play or skip the tutorial |
+| First launch | Same as Ready, then the hub opens with a tour of the main tabs | Take or skip the tutorial |
 
 While it loads, the screen also reads saved data from localStorage (high scores, sound setting, run history). If the save is unreadable, start fresh rather than block the game.
 
@@ -178,7 +178,7 @@ Once the server exists, each card links to that mode's tab in the leaderboard po
 
 ### Run history tab
 
-A scrolling list of past runs, newest first, with a mode filter (All, Survival, Timed). Keep the last 50 runs locally.
+A scrolling list of past runs, newest first, with a mode filter (All, Survival, Timed). The server keeps every checked run; the page shows the last 50 of each mode.
 
 - Each row: mode icon, score, run length, orders filled, date, and a "New best" tag where it applies
 - Tapping a row opens the run detail: upgrades taken (with tiers), power-ups used, events that hit, the cause of the end (last life lost or timer out) and the seed

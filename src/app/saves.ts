@@ -19,6 +19,7 @@ type ScoreBoard = GameMode | "standardSurvival" | "standardTimed"
 type SaveData = {
     highScores: Partial<Record<ScoreBoard, number>>
     soundOn: boolean
+    tutorialSeen: boolean // finished or skipped the tour of the hub pages
     meta: number // meta currency held
     crops: Record<string, CropProgress> // cropId -> level and XP; missing means level 1, 0 XP
 }
@@ -39,7 +40,7 @@ const BOARDS: readonly ScoreBoard[] = [
 const START_META = 1250
 
 function defaultSave(): SaveData {
-    return { highScores: {}, soundOn: true, meta: START_META, crops: {} }
+    return { highScores: {}, soundOn: true, tutorialSeen: false, meta: START_META, crops: {} }
 }
 
 // The board a run's score goes on: the mode, or its Standard version.
@@ -80,6 +81,7 @@ function loadSave(store: KeyValueStore | null): SaveData {
     if (data.version !== SAVE_VERSION) return save
 
     if (typeof data.soundOn === "boolean") save.soundOn = data.soundOn
+    if (typeof data.tutorialSeen === "boolean") save.tutorialSeen = data.tutorialSeen
     const scores = data.highScores
     if (typeof scores === "object" && scores !== null) {
         for (const board of BOARDS) {
@@ -132,6 +134,10 @@ function setSoundOn(save: SaveData, soundOn: boolean): SaveData {
     return { ...save, soundOn }
 }
 
+function setTutorialSeen(save: SaveData): SaveData {
+    return { ...save, tutorialSeen: true }
+}
+
 function cropProgress(save: SaveData, cropId: string): CropProgress {
     return save.crops[cropId] ?? START_PROGRESS
 }
@@ -172,4 +178,13 @@ function levelUpCrop(save: SaveData, cropId: string): SaveData | null {
 
 export type { KeyValueStore, SaveData, ScoreBoard, CropGain }
 export { SAVE_KEY, SAVE_VERSION, START_META, defaultSave, browserStore, loadSave, writeSave }
-export { recordScore, setSoundOn, boardFor, cropProgress, cropLevels, awardXp, levelUpCrop }
+export {
+    recordScore,
+    setSoundOn,
+    setTutorialSeen,
+    boardFor,
+    cropProgress,
+    cropLevels,
+    awardXp,
+    levelUpCrop
+}

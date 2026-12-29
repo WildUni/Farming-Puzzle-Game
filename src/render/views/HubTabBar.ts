@@ -5,6 +5,7 @@
 // from page to page. Also a short toast message. See specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
 import { HUB_TABS } from "../format"
+import type { TutorialPage } from "../format"
 import { Slice, addCover, addIcon } from "../art"
 import { ink } from "../theme"
 import { PLAYER, formatCount } from "../placeholders"
@@ -13,7 +14,8 @@ import { onlineName, watchOnline } from "../online"
 import { addAccountGate } from "./AccountView"
 import { SettingsView } from "./SettingsView"
 
-type HubTab = "hub" | "inventory" | "store" | "profile"
+type HubTab = TutorialPage
+type Rect = { left: number; top: number; w: number; h: number }
 
 const W = 720
 const CORNER_Y = 46 // the name pill, currency pill and gear
@@ -60,6 +62,13 @@ const TAB_SCENES: Record<HubTab, string> = {
     inventory: "Inventory",
     store: "Store",
     profile: "Profile"
+}
+
+// Where a page's tile sits on the nav bar.
+function navTile(tab: HubTab): Rect {
+    const gap = (W - 4 * TILE_W) / 5
+    const left = gap + TAB_KEYS.indexOf(tab) * (TILE_W + gap)
+    return { left, top: NAV_Y - TILE_H / 2, w: TILE_W, h: TILE_H }
 }
 
 // Draws the whole frame for `selected`'s page and returns the Settings pop-up (so a page can
@@ -111,13 +120,11 @@ function addNavBar(scene: Scene, selected: HubTab, data: () => object): void {
         W + 20,
         1280 - NAV_TOP + 16
     )
-    const gap = (W - 4 * TILE_W) / 5
     TAB_KEYS.forEach((key, i) => {
-        const x = gap + TILE_W / 2 + i * (TILE_W + gap)
+        const { left, top } = navTile(key)
+        const x = left + TILE_W / 2
         const on = key === selected
         const g = scene.add.graphics()
-        const left = x - TILE_W / 2
-        const top = NAV_Y - TILE_H / 2
         g.fillStyle(on ? NAV.currentEdge : NAV.otherEdge, 1)
         g.fillRoundedRect(left, top, TILE_W, TILE_H, 16)
         g.fillStyle(on ? NAV.current : NAV.other, 1)
@@ -194,5 +201,5 @@ function addToast(scene: Scene): (text: string) => void {
     }
 }
 
-export { addPageFrame, addToast, CONTENT, NAV_TOP }
-export type { HubTab }
+export { addPageFrame, addToast, navTile, CONTENT, NAV_TOP, TAB_SCENES }
+export type { HubTab, Rect }

@@ -20,6 +20,7 @@ import { BoardTabs } from "../views/BoardTabs"
 import { Button } from "../views/Button"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { ScrollList } from "../views/ScrollList"
+import { addTutorial } from "../views/TutorialView"
 
 const BALANCE_H = 60
 const BALANCE_Y = CONTENT.top + BALANCE_H / 2
@@ -80,6 +81,13 @@ export class Store extends Scene {
         this.addMysteryStrip()
         this.showToast = addToast(this)
         this.show(this.section)
+        const { left, width } = CONTENT
+        addTutorial(
+            this,
+            "store",
+            { tabs: { left: left - 4, top: TABS_Y - 38, w: width + 8, h: 76 } },
+            () => this.menuData
+        )
     }
 
     private show(section: StoreSection): void {

@@ -25,6 +25,7 @@ import { Button } from "../views/Button"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { PreRunSheet } from "../views/PreRunSheet"
 import { LeaderboardView } from "../views/LeaderboardView"
+import { addTutorial } from "../views/TutorialView"
 
 const CARD_X = CONTENT.left
 const CARD_W = CONTENT.width
@@ -99,6 +100,23 @@ export class MainMenu extends Scene {
                 )
             },
             { crops: this.crops, powerUps: this.powerUps }
+        )
+
+        const cardsBottom = CARD_TOP[1] + CARD_H
+        addTutorial(
+            this,
+            "hub",
+            {
+                modes: {
+                    left: CARD_X - 6,
+                    top: CARD_TOP[0] - 8,
+                    w: CARD_W + 12,
+                    h: cardsBottom - CARD_TOP[0] + 16
+                },
+                trophy: { left: 44, top: 102, w: 96, h: 96 },
+                help: { left: CONTENT.right - 98, top: PUZZLE_TOP - 10, w: 104, h: LOCKED_H + 20 }
+            },
+            () => this.menuData()
         )
     }
 
