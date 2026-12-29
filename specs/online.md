@@ -49,11 +49,26 @@ A hash of `src/sim` and `src/data` without tests (`scripts/rules_version.mjs`), 
 
 ## Accounts
 
-- Everyone starts as a guest (anonymous sign-in). A guest's runs are checked but never ranked.
-- Accounts use an emailed one-time code; there is no password. Adding an email to a guest keeps the same player id and progress. An email that already has an account signs in to it and leaves the guest's progress behind; the pop-up says so.
+- **Signed out:** with no stored login the hub opens the account pop-up: Continue with Google, Sign up with email, Log in, or Play as guest. It can't be closed without choosing. A guest is only made once the player picks that; the choice is remembered (`GUEST_KEY`), so one made offline takes effect on the next connection.
+- **Guests** are anonymous sign-ins. Their runs are checked but never ranked.
+- **Sign up:** email and password (8 characters to 72 bytes), then the emailed code, then the username. A guest who signs up keeps their player id and progress: the address is added to the guest, and the password is set once the code is accepted, as Supabase requires.
+- **Log in:** email and password. An address that was never verified gets a new code. **Forgot password** emails a code and then asks for a new password; it doesn't reveal whether the address has an account.
+- **Google:** the button shows only when the provider is on in Supabase. A guest's Google account is added to the guest. If it already has a Plot Rush account, the pop-up asks before logging in to that one. The page leaves for Google and comes back; `render/online.ts` reads an error from the address.
+- Logging in to another account leaves a guest's progress behind; the pop-up says so.
+- **Username:** an account without one gets a pop-up that only takes a name or a log out. A guest has none.
+- **How long a login lasts** (`LOGIN_MS`): an hour after the game was last open. `touch()` runs every minute and whenever the page is shown or hidden; it renews the time, or logs out when more than an hour went by. The device enforces this, not the server. Guests are exempt, since they can't log back in.
+- **Log out** ends the login on the server and removes its token from the device, even offline. The local currency and crop levels go back to a new player's, and the account pop-up opens. A log out in one tab counts in all of them.
 - Names: 3 to 16 letters, numbers, spaces, `_` or `-`; unique whatever the case; checked against `blocked_words`.
-- Signing out carries on as a new guest. Deleting an account removes its profile, progress and runs.
+- Deleting an account removes its profile, progress and runs.
 - `delete_stale_guests(days)` removes guests who stopped playing. Only the database owner can run it; schedule it with Supabase Cron.
+
+### Supabase settings
+
+| Setting             | Value                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Sign In / Providers | Anonymous sign-ins and manual linking on; Email on with Confirm email on; Google on with its client ID and secret |
+| URL Configuration   | The game's address as Site URL; every address it runs at, `http://localhost:8080` included, under Redirect URLs   |
+| Email Templates     | Confirm sign up, Magic link/OTP and Change email address show `{{ .Token }}`                                      |
 
 ## Access
 
@@ -63,6 +78,7 @@ Row-level security is on and players have no rights on any table. They can only 
 
 - `online.connect()` runs in the background from Boot. The game never waits for it, except up to 5 seconds for `start-run`.
 - Without a ticket the run is played offline: it can set a local best, but once the device has had an online player it earns no XP, because the server owns levels and currency.
+- A run belongs to the player who started it, even if their login ends before it does.
 - A finished run is kept on the device (up to 20) until the server answers, and sent on the next connection. Another player's waiting runs stay put.
 - The server's `meta` and `crops` replace the local save's on every profile change. Progress made before going online is not uploaded.
 - Restart (R) and debug: restarting the same seed plays offline, and a debugged run is never sent.
@@ -71,7 +87,7 @@ Row-level security is on and players have no rights on any table. They can only 
 
 - `src/sim/submission.test.ts`: action shapes, boards, and `verifyRun`'s refusals.
 - `src/server/server.test.ts`: the real migration on in-process Postgres (PGlite): handlers, tampering, retries, limits, names, boards, table access, deletion.
-- `src/app/online.test.ts`: connecting, timeouts, waiting runs, codes and sign-out against a fake client.
+- `src/app/online.test.ts`: connecting, timeouts, waiting runs, sign-up, log in, passwords, Google, how long logins last and log out, against a fake client.
 - The Edge Function wrapper (`_shared/serve.ts`) has no test; check it on the first deploy.
 
 ## Open items
@@ -79,5 +95,6 @@ Row-level security is on and players have no rights on any table. They can only 
 - [ ] Power-ups a run brings aren't checked against what the player owns; the server doesn't track them yet.
 - [ ] Profile stats and run history still show placeholder data; the run summaries for them are stored.
 - [ ] Daily Challenge, payments, skins and the almanac.
-- [ ] Google and Apple sign-in.
+- [ ] Apple sign-in.
+- [ ] Changing the email address, and changing the password while logged in (Forgot password works).
 - [ ] Per-IP rate limits, and checks for impossible play such as too many actions a second.

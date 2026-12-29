@@ -94,7 +94,9 @@ import {
     restockText,
     promotionTargetText,
     freeRestockText,
-    shopButtonText
+    shopButtonText,
+    emailProblem,
+    passwordProblem
 } from "./format"
 import { sellValue, storageUsed, rerollPrice } from "../sim/economy"
 import { ECONOMY } from "../sim/economy_config"
@@ -1335,5 +1337,19 @@ describe("runOutcomeText", () => {
         const rejected = { ...run, status: "rejected", score: null } as const
         expect(runOutcomeText({ ...rejected, reason: "outdated" }, player)).toContain("updated")
         expect(runOutcomeText({ ...rejected, reason: "refused" }, player)).toContain("Not ranked")
+    })
+})
+
+describe("sign-up checks", () => {
+    it("catches a mistyped email address", () => {
+        expect(emailProblem("a@b.co")).toBeNull()
+        for (const bad of ["", "a", "a@b", "a b@c.de"]) expect(emailProblem(bad)).not.toBeNull()
+    })
+
+    it("wants 8 characters, and no more than the server can use", () => {
+        expect(passwordProblem("1234567")).toContain("8")
+        expect(passwordProblem("12345678")).toBeNull()
+        expect(passwordProblem("x".repeat(72))).toBeNull()
+        expect(passwordProblem("é".repeat(37))).not.toBeNull()
     })
 })

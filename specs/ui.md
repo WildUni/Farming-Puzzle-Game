@@ -40,7 +40,8 @@ The hub reference layout (Dec 2026), shared by the Hub, Inventory, Store and Pro
 - **Board:** one framed parchment board (`ui-frame`, stretched with its corners kept) between the logo and the nav bar. Pages draw inside it (`CONTENT`: the board less its frame and padding). No board titles.
 - **Nav bar** (`HUB_TABS`): a wooden bar (`ui-bottombar-frame`) with four tiles, **Hub**, **Inventory**, **Store**, **Profile**, each its `ui-tab-*` icon above its label. The current page's tile is yellow (#F9D028), the others cream (#FBDEB3), with a brown outline; each other tile opens its page. Every hub page receives the hub's `{ mode, standard }` and hands it on, so the ring stays on the same mode and the sheet opens on the last run's kind.
 - **Tabs inside the board** (`views/BoardTabs.ts`): a segmented control on a wooden track; the open tab is blue, the others cream.
-- **Pop-ups** (`views/Popup.ts`): a smaller board in the same frame over a 45% dark shade; the ×, a tap on the shade or Esc closes it. A pop-up can hold a scrolling list (`addList`), destroyed with it.
+- **Pop-ups** (`views/Popup.ts`): a smaller board in the same frame over a 45% dark shade; the ×, a tap on the shade or Esc closes it, except on one that needs an answer (`closable` false). A pop-up can hold a scrolling list (`addList`), destroyed with it.
+- **Account gate** (`addAccountGate`): the account pop-up opens by itself on any hub page when the player is signed out or has no username yet (see [online.md](online.md)).
 - **Toast:** a short message near the bottom of the board that fades out.
 
 ## Game hub (MainMenu)

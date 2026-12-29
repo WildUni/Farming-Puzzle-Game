@@ -36,7 +36,21 @@ type RunOutcome = {
     reason: string | null
 }
 type LeaderboardRow = { place: number; name: string; score: number; isMe: boolean }
-type CodeKind = "email" | "email_change" // signing in to an account, or adding one to a guest
+// What an emailed code is for: a new account's address, adding one to a guest, or a forgotten
+// password.
+type CodeKind = "sign-up" | "link" | "reset"
+type AuthResult =
+    | "ok"
+    | "taken" // the address already has an account
+    | "wrong" // email or password
+    | "unverified" // signed up, but never typed the code
+    | "weak" // the password
+    | "invalid" // the address
+    | "limited" // too many tries or emails
+    | "offline"
+    | "failed"
+// signed-out: the player has to log in or choose to play as a guest.
+type OnlineStatus = "connecting" | "offline" | "signed-out" | "ready"
 type NameResult = "ok" | "guest" | "invalid" | "blocked" | "taken" | "offline"
 
 type Options = {
@@ -44,10 +58,16 @@ type Options = {
     store: KeyValueStore | null
     rulesVersion: string
     captcha?: () => Promise<string | undefined>
+    googleReady?: () => Promise<boolean> // is Google login switched on in the project?
+    redirectTo?: () => string // where Google sends the player back to
+    now?: () => number
 }
 
 const PENDING_KEY = "farming-puzzle-game/pending-runs"
 const LINKED_KEY = "farming-puzzle-game/linked"
+const GUEST_KEY = "farming-puzzle-game/guest" // "1" once the player chose to play as a guest
+const SEEN_KEY = "farming-puzzle-game/last-seen" // when a logged-in player last had the game open
+const LOGIN_MS = 60 * 60 * 1000 // how long a login lasts after that
 const MAX_PENDING = 20
 const START_TIMEOUT_MS = 5000
 
@@ -60,12 +80,38 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
     })
 }
 
+const OTP_TYPES = { "sign-up": "email", link: "email_change", reset: "email" } as const
+
+function authResult(error: { code?: string; status?: number; name?: string } | null): AuthResult {
+    if (error === null) return "ok"
+    switch (error.code) {
+        case "email_exists":
+        case "user_already_exists":
+            return "taken"
+        case "invalid_credentials":
+            return "wrong"
+        case "email_not_confirmed":
+            return "unverified"
+        case "weak_password":
+            return "weak"
+        case "email_address_invalid":
+        case "email_address_not_authorized":
+        case "validation_failed":
+            return "invalid"
+    }
+    if (error.status === 429) return "limited"
+    return error.name === "AuthRetryableFetchError" ? "offline" : "failed"
+}
+
 class Online {
+    status: OnlineStatus = "connecting"
     profile: OnlineProfile | null = null
+    google = false // can the Google button be shown?
     private client: SupabaseClient | null = null
     private playerId: string | null = null
     private listeners = new Set<() => void>()
     private pending: Pending[]
+    private owners = new Map<string, string>() // run id -> the player who started it
     private connecting: Promise<boolean> | null = null
     private flushing: Promise<void> | null = null
 
@@ -76,45 +122,77 @@ class Online {
     // True once this device has had an online player: from then on the server owns crop levels
     // and meta currency, so a run it didn't start earns nothing.
     get linked(): boolean {
-        if (this.profile !== null) return true
-        try {
-            return this.options.store?.getItem(LINKED_KEY) === "1"
-        } catch {
-            return false
-        }
+        return this.profile !== null || this.read(LINKED_KEY) === "1"
     }
 
-    // Calls `fn` whenever the profile changes. Returns the function that stops it.
+    // Calls `fn` whenever the profile or status changes. Returns the function that stops it.
     onChange(fn: () => void): () => void {
         this.listeners.add(fn)
         return () => this.listeners.delete(fn)
     }
 
-    // Signs in with the stored session, or as a new guest, then loads the profile and sends any
-    // waiting runs. False when the server can't be reached; calling it again retries.
+    // Picks up the stored login, or makes a guest for a player who chose that, then loads the
+    // profile and sends any waiting runs. False when signed out or when the server can't be
+    // reached (see `status`); calling it again retries.
     connect(): Promise<boolean> {
         if (this.playerId !== null && this.profile !== null) return Promise.resolve(true)
-        this.connecting ??= this.signIn()
+        this.connecting ??= this.resume()
             .catch(() => false)
+            .then((ok) => {
+                // Signed out stays so, unless the player chose a guest that couldn't be made yet.
+                const waiting = this.read(GUEST_KEY) === "1"
+                if (!ok && (waiting || this.status !== "signed-out")) this.set("offline", null)
+                return ok
+            })
             .finally(() => (this.connecting = null))
         return this.connecting
     }
 
-    private async signIn(): Promise<boolean> {
-        this.client ??= await this.options.connect()
-        const { auth } = this.client
+    private async getClient(): Promise<SupabaseClient> {
+        if (this.client !== null) return this.client
+        const client = await this.options.connect()
+        if (this.client !== null) return this.client
+        this.client = client
+        // Logged out in another tab, or the server ended the login.
+        client.auth.onAuthStateChange((event) => {
+            if (event === "SIGNED_OUT" && this.playerId !== null) this.forget()
+        })
+        return client
+    }
+
+    private async resume(): Promise<boolean> {
+        const { auth } = await this.getClient()
+        const google = withTimeout(this.options.googleReady?.() ?? Promise.resolve(false), 5000)
         const { data, error } = await auth.getSession()
-        if (error) return false
-        let user = data.session?.user ?? null
-        if (user === null) {
-            const captchaToken = await this.options.captcha?.()
-            const guest = await auth.signInAnonymously({ options: { captchaToken } })
-            if (guest.error) return false
-            user = guest.data.user
+        this.google = (await google) ?? false
+        if (this.expired()) {
+            await this.logOut()
+            return false
         }
+        if (error) return false
+        const user = data.session?.user ?? (await this.newGuest())
         if (user === null) return false
-        this.playerId = user.id
-        if (!(await this.loadProfile())) return false
+        return this.enter(user.id)
+    }
+
+    // A new guest, if the player chose to play as one.
+    private async newGuest(): Promise<{ id: string } | null> {
+        if (this.read(GUEST_KEY) !== "1") {
+            this.forget()
+            return null
+        }
+        const captchaToken = await this.options.captcha?.()
+        const { data } = await this.client!.auth.signInAnonymously({ options: { captchaToken } })
+        return data.user
+    }
+
+    private async enter(playerId: string): Promise<boolean> {
+        if (this.playerId !== playerId) this.profile = null
+        this.playerId = playerId
+        if (!(await this.loadProfile())) {
+            if (this.profile === null && this.status !== "signed-out") this.set("offline", null)
+            return false
+        }
         void this.flush()
         return true
     }
@@ -123,19 +201,40 @@ class Online {
         const { data, error } = await this.client!.rpc("my_profile")
         if (error) return false
         if (data === null) {
-            // The account is gone: drop its session, so the next connect makes a new guest.
-            this.playerId = null
-            await this.client!.auth.signOut({ scope: "local" })
+            await this.logOut() // the account is gone
             return false
         }
-        this.setProfile(data as OnlineProfile)
+        const profile = data as OnlineProfile
+        this.write(LINKED_KEY, "1")
+        // Guests can't log back in, so only accounts are timed.
+        this.write(SEEN_KEY, profile.guest ? "" : String(this.now()))
+        if (!profile.guest) this.write(GUEST_KEY, "")
+        this.set("ready", profile)
         return true
     }
 
-    private setProfile(profile: OnlineProfile | null): void {
+    private set(status: OnlineStatus, profile: OnlineProfile | null): void {
+        this.status = status
         this.profile = profile
-        if (profile !== null) this.write(LINKED_KEY, "1")
         for (const fn of [...this.listeners]) fn()
+    }
+
+    private now(): number {
+        return this.options.now?.() ?? Date.now()
+    }
+
+    // True when a logged-in player last had the game open over an hour ago.
+    private expired(): boolean {
+        const seen = Number(this.read(SEEN_KEY) ?? "")
+        return seen > 0 && this.now() - seen > LOGIN_MS
+    }
+
+    // Call it regularly while the game is open: keeps the login alive, or ends it when the
+    // device was asleep for too long.
+    touch(): void {
+        if (!this.read(SEEN_KEY)) return
+        if (this.expired()) void this.logOut()
+        else this.write(SEEN_KEY, String(this.now()))
     }
 
     // An Edge Function's reply: its status and body, or null when it couldn't be reached.
@@ -156,14 +255,19 @@ class Online {
     async startRun(request: RunRequest): Promise<RunTicket | null> {
         const body = { ...request, rulesVersion: this.options.rulesVersion }
         const reply = await withTimeout(this.call("start-run", body), START_TIMEOUT_MS)
-        return reply?.status === 200 ? (reply.body as RunTicket) : null
+        if (reply?.status !== 200) return null
+        const ticket = reply.body as RunTicket
+        if (this.playerId !== null) this.owners.set(ticket.runId, this.playerId)
+        return ticket
     }
 
     // Keeps a finished run on the device and tries to send it. The outcome, or null while it
-    // is still waiting.
+    // is still waiting. A login that ended during the run doesn't lose it: it is sent when that
+    // player logs in again.
     async submitRun(run: FinishedRun): Promise<RunOutcome | null> {
-        if (this.playerId === null) return null
-        this.pending = [...this.pending, { ...run, playerId: this.playerId }].slice(-MAX_PENDING)
+        const playerId = this.owners.get(run.runId) ?? this.playerId
+        if (playerId === null) return null
+        this.pending = [...this.pending, { ...run, playerId }].slice(-MAX_PENDING)
         this.writePending()
         const outcomes = new Map<string, RunOutcome>()
         // A flush already under way may have started before this run was added.
@@ -183,6 +287,7 @@ class Online {
     private async sendPending(outcomes: Map<string, RunOutcome>): Promise<void> {
         const playerId = this.playerId
         for (const run of this.pending.filter((r) => r.playerId === playerId)) {
+            if (this.playerId !== playerId) return
             const { runId, log, finalTick, score } = run
             const reply = await this.call("submit-run", { runId, log, finalTick, score })
             // Kept for later: no connection, signed out, or trouble on the server.
@@ -202,7 +307,7 @@ class Online {
     private applyProgress(progress: unknown): void {
         if (this.profile === null) return
         const { meta, crops } = progress as Pick<OnlineProfile, "meta" | "crops">
-        this.setProfile({ ...this.profile, meta, crops })
+        this.set("ready", { ...this.profile, meta, crops })
     }
 
     // Buys a crop's next level on the server: "ok", "short" (not enough, or maxed) or "offline".
@@ -227,34 +332,89 @@ class Online {
         )
     }
 
-    // Emails a one-time code. A guest's new address keeps their progress ("email_change"); an
-    // address that already has an account signs in to that one instead ("email").
-    async sendCode(email: string): Promise<CodeKind | null> {
-        if (!(await this.connect())) return null
-        const { auth } = this.client!
-        if (this.profile!.guest) {
-            const { error } = await auth.updateUser({ email })
-            if (!error) return "email_change"
-            if (error.code !== "email_exists") return null
-        }
+    // Plays without an account. Offline, the guest is made on the next connection.
+    async playAsGuest(): Promise<boolean> {
+        this.write(GUEST_KEY, "1")
+        return this.connect()
+    }
+
+    // Emails a code to a new account's address (then verifyCode, then setPassword). A guest
+    // keeps their player id, and with it their progress.
+    async signUp(email: string, password: string): Promise<AuthResult> {
+        const { auth } = await this.getClient()
+        if (this.profile?.guest) return authResult((await auth.updateUser({ email })).error)
+        const captchaToken = await this.options.captcha?.()
+        const { data, error } = await auth.signUp({ email, password, options: { captchaToken } })
+        // Supabase answers a taken address with a made-up user that has no identities.
+        if (!error && data.user?.identities?.length === 0) return "taken"
+        return authResult(error)
+    }
+
+    async logIn(email: string, password: string): Promise<AuthResult> {
+        const { auth } = await this.getClient()
+        const captchaToken = await this.options.captcha?.()
+        const { data, error } = await auth.signInWithPassword({
+            email,
+            password,
+            options: { captchaToken }
+        })
+        if (error) return authResult(error)
+        return (await this.enter(data.user.id)) ? "ok" : "offline"
+    }
+
+    // Emails another sign-up code to an address that was never verified.
+    async resendSignUp(email: string): Promise<AuthResult> {
+        const { auth } = await this.getClient()
+        const captchaToken = await this.options.captcha?.()
+        return authResult(
+            (await auth.resend({ type: "signup", email, options: { captchaToken } })).error
+        )
+    }
+
+    // Emails a code to a player who forgot their password (then verifyCode, then setPassword).
+    // An address without an account also gives "ok", so this can't be used to look people up.
+    async sendReset(email: string): Promise<AuthResult> {
+        const { auth } = await this.getClient()
         const captchaToken = await this.options.captcha?.()
         const { error } = await auth.signInWithOtp({
             email,
             options: { shouldCreateUser: false, captchaToken }
         })
-        return error ? null : "email"
+        return error?.code === "otp_disabled" ? "ok" : authResult(error)
     }
 
+    // Checks an emailed code; the player is then logged in.
     async verifyCode(email: string, token: string, kind: CodeKind): Promise<boolean> {
-        if (this.client === null) return false
-        const { data, error } = await this.client.auth.verifyOtp({ email, token, type: kind })
+        const { auth } = await this.getClient()
+        const { data, error } = await auth.verifyOtp({ email, token, type: OTP_TYPES[kind] })
         if (error || !data.user) return false
-        // The old token still says the player is a guest.
-        await this.client.auth.refreshSession()
-        this.playerId = data.user.id
-        await this.loadProfile()
-        void this.flush()
-        return true
+        // A guest's old token still says they are one.
+        if (kind === "link") await auth.refreshSession()
+        return this.enter(data.user.id)
+    }
+
+    async setPassword(password: string): Promise<AuthResult> {
+        const { auth } = await this.getClient()
+        const { error } = await auth.updateUser({ password })
+        return error?.code === "same_password" ? "ok" : authResult(error)
+    }
+
+    // Leaves the page for Google's login. A guest's Google account is added to the guest, which
+    // keeps their progress; `existing` logs in to the account it already has instead.
+    async goToGoogle(existing = false): Promise<AuthResult> {
+        const { auth } = await this.getClient()
+        const request = {
+            provider: "google" as const,
+            options: {
+                redirectTo: this.options.redirectTo?.(),
+                queryParams: { prompt: "select_account" }
+            }
+        }
+        const { error } =
+            this.profile?.guest && !existing
+                ? await auth.linkIdentity(request)
+                : await auth.signInWithOAuth(request)
+        return authResult(error)
     }
 
     async setName(name: string): Promise<NameResult> {
@@ -265,13 +425,17 @@ class Online {
         return data as NameResult
     }
 
-    // Signs out on this device and carries on as a new guest.
-    async signOut(): Promise<void> {
-        if (this.client === null) return
-        await this.client.auth.signOut({ scope: "local" })
+    // Removes the login from this device. The player then has to log in or play as a guest.
+    async logOut(): Promise<void> {
+        if (this.client !== null) await this.client.auth.signOut({ scope: "local" }).catch(() => {})
+        if (this.status !== "signed-out") this.forget()
+    }
+
+    private forget(): void {
         this.playerId = null
-        this.setProfile(null)
-        await this.connect()
+        this.write(SEEN_KEY, "")
+        this.write(GUEST_KEY, "")
+        this.set("signed-out", null)
     }
 
     async deleteAccount(): Promise<boolean> {
@@ -280,7 +444,7 @@ class Online {
         if (error) return false
         this.pending = this.pending.filter((r) => r.playerId !== this.playerId)
         this.writePending()
-        await this.signOut()
+        await this.logOut()
         return true
     }
 
@@ -300,6 +464,14 @@ class Online {
         this.write(PENDING_KEY, JSON.stringify(this.pending))
     }
 
+    private read(key: string): string | null {
+        try {
+            return this.options.store?.getItem(key) ?? null
+        } catch {
+            return null
+        }
+    }
+
     // Storage may be blocked or full; the values in memory still hold for this session.
     private write(key: string, value: string): void {
         try {
@@ -310,6 +482,6 @@ class Online {
     }
 }
 
-export { Online, PENDING_KEY, LINKED_KEY }
+export { Online, PENDING_KEY, LINKED_KEY, LOGIN_MS }
 export type { OnlineProfile, RunRequest, RunTicket, FinishedRun, RunOutcome, LeaderboardRow }
-export type { CodeKind, NameResult }
+export type { CodeKind, NameResult, AuthResult, OnlineStatus }

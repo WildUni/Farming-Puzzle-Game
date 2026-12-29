@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest"
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { LINKED_KEY, Online, PENDING_KEY } from "./online"
+import { LINKED_KEY, LOGIN_MS, Online, PENDING_KEY } from "./online"
 
 const RUN = { log: [], finalTick: 10, score: 5 }
 const PROGRESS = { meta: 7, crops: { carrot: { level: 2, xp: 3 } } }
+const GUEST = { "farming-puzzle-game/guest": "1" } // chose to play as a guest before
 const REQUEST = { mode: "timed" as const, standard: false, crops: [], powerUps: [] }
 
 // A stand-in for Supabase: `replies` maps a function to its status and body, null for no
@@ -17,9 +18,17 @@ function setup(stored: Record<string, string> = {}) {
         guest: true,
         emailTaken: false,
         gone: false,
+        loginError: null as object | null,
+        otpError: null as object | null,
+        updateError: null as object | null,
+        updates: [] as object[],
+        otpTypes: [] as string[],
+        google: [] as string[],
+        emit: (() => {}) as (event: string) => void,
         calls: [] as [string, Record<string, unknown>][],
         replies: {} as Record<string, { status: number; body: unknown } | null>
     }
+    const clock = { now: 1_000_000 }
     const down = { data: null, error: { message: "network" } }
     const client = {
         auth: {
@@ -28,13 +37,36 @@ function setup(stored: Record<string, string> = {}) {
                 if (!server.up) return { data: { user: null }, error: { message: "network" } }
                 server.session = { user: { id: `guest-${++server.guests}` } }
                 server.gone = false
+                server.guest = true
                 return { data: server.session, error: null }
             },
-            updateUser: async () => ({
-                error: server.emailTaken ? { code: "email_exists" } : null
+            onAuthStateChange: (fn: (event: string) => void) => void (server.emit = fn),
+            updateUser: async (update: object) => {
+                server.updates.push(update)
+                const taken = server.emailTaken ? { code: "email_exists", status: 422 } : null
+                return { error: "email" in update ? taken : server.updateError }
+            },
+            signUp: async () => ({
+                data: { user: { identities: server.emailTaken ? [] : [{}] } },
+                error: null
             }),
-            signInWithOtp: async () => ({ error: null }),
-            verifyOtp: async ({ token }: { token: string }) => {
+            signInWithPassword: async () => {
+                if (server.loginError) return { data: { user: null }, error: server.loginError }
+                server.guest = false
+                server.session = { user: { id: "account" } }
+                return { data: server.session, error: null }
+            },
+            signInWithOtp: async () => ({ error: server.otpError }),
+            signInWithOAuth: async () => {
+                server.google.push("log in")
+                return { error: null }
+            },
+            linkIdentity: async () => {
+                server.google.push("link")
+                return { error: null }
+            },
+            verifyOtp: async ({ token, type }: { token: string; type: string }) => {
+                server.otpTypes.push(type)
                 if (token !== "123456") return { data: { user: null }, error: {} }
                 server.guest = false
                 server.session = { user: { id: "account" } }
@@ -67,10 +99,11 @@ function setup(stored: Record<string, string> = {}) {
         new Online({
             connect: async () => client as unknown as SupabaseClient,
             store: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) },
-            rulesVersion: "r1"
+            rulesVersion: "r1",
+            now: () => clock.now
         })
     const pending = () => JSON.parse(data.get(PENDING_KEY) ?? "[]") as { runId: string }[]
-    return { server, data, make, pending, online: make() }
+    return { server, data, clock, make, pending, online: make() }
 }
 
 const accepted = {
@@ -82,8 +115,18 @@ const accepted = {
 }
 
 describe("connecting", () => {
+    it("waits for the player to choose before making a guest", async () => {
+        const { online, server } = setup()
+        expect(online.status).toBe("connecting")
+        expect(await online.connect()).toBe(false)
+        expect(online.status).toBe("signed-out")
+        expect(server.guests).toBe(0)
+        expect(await online.playAsGuest()).toBe(true)
+        expect(online.status).toBe("ready")
+    })
+
     it("makes one guest, however often it is asked, and links the device", async () => {
-        const { online, server, data } = setup()
+        const { online, server, data } = setup(GUEST)
         expect(online.linked).toBe(false)
         expect(await Promise.all([online.connect(), online.connect()])).toEqual([true, true])
         await online.connect()
@@ -94,24 +137,27 @@ describe("connecting", () => {
 
     it("fails soft with no connection and works on a later try", async () => {
         const { online, server } = setup()
+        await online.connect()
         server.up = false
+        expect(await online.playAsGuest()).toBe(false)
+        expect(online.status).toBe("offline")
         expect(await online.connect()).toBe(false)
         expect(await online.startRun(REQUEST)).toBeNull()
         server.up = true
         expect(await online.connect()).toBe(true)
     })
 
-    it("starts over as a guest when the stored account is gone", async () => {
+    it("signs out when the stored account is gone", async () => {
         const { online, server } = setup()
         server.session = { user: { id: "deleted" } }
         server.gone = true
         expect(await online.connect()).toBe(false)
-        expect(await online.connect()).toBe(true)
-        expect(server.guests).toBe(1)
+        expect(online.status).toBe("signed-out")
+        expect(server.session).toBeNull()
     })
 
     it("stays linked offline after a reload", async () => {
-        const { online, make } = setup()
+        const { online, make } = setup(GUEST)
         await online.connect()
         expect(make().linked).toBe(true)
     })
@@ -119,7 +165,7 @@ describe("connecting", () => {
 
 describe("runs", () => {
     it("sends the rules version, and plays offline when refused", async () => {
-        const { online, server } = setup()
+        const { online, server } = setup(GUEST)
         server.replies["start-run"] = { status: 200, body: { runId: "a" } }
         expect(await online.startRun(REQUEST)).toEqual({ runId: "a" })
         expect(server.calls[0][1]).toMatchObject({ mode: "timed", rulesVersion: "r1" })
@@ -128,7 +174,7 @@ describe("runs", () => {
     })
 
     it("submits a run, applies the progress and tells the listeners", async () => {
-        const { online, server, pending } = setup()
+        const { online, server, pending } = setup(GUEST)
         await online.connect()
         let changes = 0
         online.onChange(() => changes++)
@@ -140,7 +186,7 @@ describe("runs", () => {
     })
 
     it("keeps a run it can't send, and sends it after a reload", async () => {
-        const { online, server, make, pending } = setup()
+        const { online, server, make, pending } = setup(GUEST)
         await online.connect()
         for (const reply of [null, { status: 500, body: {} }, { status: 401, body: {} }]) {
             server.replies["submit-run"] = reply
@@ -154,7 +200,7 @@ describe("runs", () => {
     })
 
     it("drops a run the server will never take, and carries on with the next", async () => {
-        const { online, server, pending } = setup()
+        const { online, server, pending } = setup(GUEST)
         await online.connect()
         server.replies["submit-run"] = { status: 404, body: { error: "no-such-run" } }
         const outcome = await online.submitRun({ runId: "a", ...RUN })
@@ -164,7 +210,7 @@ describe("runs", () => {
 
     it("doesn't send another player's waiting runs", async () => {
         const waiting = JSON.stringify([{ runId: "a", playerId: "someone", ...RUN }])
-        const { online, server, pending } = setup({ [PENDING_KEY]: waiting })
+        const { online, server, pending } = setup({ ...GUEST, [PENDING_KEY]: waiting })
         await online.connect()
         await new Promise((r) => setTimeout(r, 10))
         expect(server.calls).toEqual([])
@@ -178,7 +224,7 @@ describe("runs", () => {
 
 describe("levelUp", () => {
     it("reports short, offline and ok", async () => {
-        const { online, server } = setup()
+        const { online, server } = setup(GUEST)
         expect(await online.levelUp("carrot")).toBe("offline")
         server.replies["level-up"] = { status: 409, body: {} }
         expect(await online.levelUp("carrot")).toBe("short")
@@ -189,22 +235,154 @@ describe("levelUp", () => {
 })
 
 describe("accounts", () => {
-    it("adds an email to a guest, or signs in when it has an account", async () => {
+    it("signs up a new player: code, then password", async () => {
         const { online, server } = setup()
-        expect(await online.sendCode("a@b.co")).toBe("email_change")
+        await online.connect()
+        expect(await online.signUp("a@b.co", "password1")).toBe("ok")
+        expect(await online.verifyCode("a@b.co", "000000", "sign-up")).toBe(false)
+        expect(online.status).toBe("signed-out")
+        expect(await online.verifyCode("a@b.co", "123456", "sign-up")).toBe(true)
+        expect(await online.setPassword("password1")).toBe("ok")
+        expect(online.profile).toMatchObject({ guest: false, name: null })
+        expect(server.guests).toBe(0)
+        expect(server.otpTypes).toEqual(["email", "email"])
+    })
+
+    it("adds the address to a guest, keeping the player", async () => {
+        const { online, server } = setup()
+        await online.playAsGuest()
+        expect(await online.signUp("a@b.co", "password1")).toBe("ok")
+        expect(server.updates).toEqual([{ email: "a@b.co" }])
+        await online.verifyCode("a@b.co", "123456", "link")
+        expect(server.otpTypes).toEqual(["email_change"])
+    })
+
+    it("says when an address is taken, for a guest and for a new player", async () => {
+        const { online, server } = setup()
+        await online.connect()
         server.emailTaken = true
-        expect(await online.sendCode("a@b.co")).toBe("email")
-        expect(await online.verifyCode("a@b.co", "000000", "email")).toBe(false)
-        expect(await online.verifyCode("a@b.co", "123456", "email")).toBe(true)
+        expect(await online.signUp("a@b.co", "password1")).toBe("taken")
+        await online.playAsGuest()
+        expect(await online.signUp("a@b.co", "password1")).toBe("taken")
+    })
+
+    it("logs in, and says why it can't", async () => {
+        const { online, server } = setup()
+        await online.playAsGuest()
+        for (const [error, result] of [
+            [{ code: "invalid_credentials", status: 400 }, "wrong"],
+            [{ code: "email_not_confirmed", status: 400 }, "unverified"],
+            [{ code: "over_request_rate_limit", status: 429 }, "limited"],
+            [{ name: "AuthRetryableFetchError", status: 0 }, "offline"],
+            [{ code: "something_new", status: 500 }, "failed"]
+        ] as const) {
+            server.loginError = error
+            expect(await online.logIn("a@b.co", "password1")).toBe(result)
+            expect(online.profile?.guest).toBe(true)
+        }
+        server.loginError = null
+        expect(await online.logIn("a@b.co", "password1")).toBe("ok")
         expect(online.profile?.guest).toBe(false)
     })
 
-    it("becomes a new guest after signing out", async () => {
+    it("doesn't tell whether a forgotten password's address has an account", async () => {
         const { online, server } = setup()
         await online.connect()
-        server.guest = true
-        await online.signOut()
-        expect(server.guests).toBe(2)
-        expect(online.profile).not.toBeNull()
+        server.otpError = { code: "otp_disabled", status: 422 }
+        expect(await online.sendReset("a@b.co")).toBe("ok")
+        server.otpError = { code: "over_email_send_rate_limit", status: 429 }
+        expect(await online.sendReset("a@b.co")).toBe("limited")
+    })
+
+    it("accepts the same password again after a reset", async () => {
+        const { online, server } = setup()
+        await online.connect()
+        server.updateError = { code: "same_password", status: 422 }
+        expect(await online.setPassword("password1")).toBe("ok")
+        server.updateError = { code: "weak_password", status: 422 }
+        expect(await online.setPassword("password1")).toBe("weak")
+    })
+
+    it("adds Google to a guest, or logs in with it", async () => {
+        const { online, server } = setup()
+        await online.connect()
+        await online.goToGoogle()
+        await online.playAsGuest()
+        await online.goToGoogle()
+        await online.goToGoogle(true)
+        expect(server.google).toEqual(["log in", "link", "log in"])
+    })
+})
+
+describe("logins", () => {
+    const loggedIn = async (stored = {}) => {
+        const game = setup(stored)
+        await game.online.logIn("a@b.co", "password1")
+        return game
+    }
+
+    it("removes the login when logging out, and makes no guest by itself", async () => {
+        const { online, server, make } = await loggedIn()
+        await online.logOut()
+        expect(server.session).toBeNull()
+        expect(online).toMatchObject({ status: "signed-out", profile: null })
+        const reloaded = make()
+        expect(await reloaded.connect()).toBe(false)
+        expect(reloaded.status).toBe("signed-out")
+        expect(server.guests).toBe(0)
+    })
+
+    it("ends an hour after the game was last open", async () => {
+        const { server, clock, make } = await loggedIn()
+        clock.now += LOGIN_MS
+        expect(await make().connect()).toBe(true)
+        clock.now += LOGIN_MS + 1
+        const late = make()
+        expect(await late.connect()).toBe(false)
+        expect(late.status).toBe("signed-out")
+        expect(server.session).toBeNull()
+    })
+
+    it("stays while the game is open, unless the device slept", async () => {
+        const { online, clock } = await loggedIn()
+        for (let i = 0; i < 5; i++) {
+            clock.now += LOGIN_MS / 2
+            online.touch()
+        }
+        expect(online.status).toBe("ready")
+        clock.now += LOGIN_MS + 1
+        online.touch()
+        await new Promise((r) => setTimeout(r, 0))
+        expect(online.status).toBe("signed-out")
+    })
+
+    it("never ends for a guest", async () => {
+        const { online, clock, make } = setup()
+        await online.playAsGuest()
+        clock.now += 100 * LOGIN_MS
+        online.touch()
+        const later = make()
+        expect(await later.connect()).toBe(true)
+        expect(later.profile?.guest).toBe(true)
+    })
+
+    it("follows a log out in another tab", async () => {
+        const { online, server } = await loggedIn()
+        server.emit("SIGNED_OUT")
+        expect(online.status).toBe("signed-out")
+    })
+
+    it("keeps a run finished after the login ended for the player who started it", async () => {
+        const { online, server, pending } = await loggedIn()
+        server.replies["start-run"] = { status: 200, body: { runId: "a" } }
+        await online.startRun(REQUEST)
+        await online.logOut()
+        expect(await online.submitRun({ runId: "a", ...RUN })).toBeNull()
+        await online.playAsGuest()
+        expect(pending()).toMatchObject([{ runId: "a", playerId: "account" }])
+        server.replies["submit-run"] = accepted
+        await online.logIn("a@b.co", "password1")
+        await new Promise((r) => setTimeout(r, 10))
+        expect(pending()).toEqual([])
     })
 })

@@ -1,6 +1,7 @@
 // A pop-up on a hub page: a smaller board (the same frame as the page's board) centred over a
 // dark shade. The ×, a tap on the shade or Esc closes it. Everything added to it (objects,
-// buttons, scrolling lists) is destroyed when it closes. See specs/ui.md.
+// buttons, scrolling lists) is destroyed when it closes. One that needs an answer can be made
+// without those ways out. See specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
 import { Slice, addIcon } from "../art"
 import { Button } from "./Button"
@@ -21,12 +22,13 @@ export class Popup {
     private onKey: () => void
     private open = true
 
-    // A pop-up w x h, centred at y.
+    // A pop-up w x h, centred at y. `closable` false: only close() closes it.
     constructor(
         private scene: Scene,
         w: number,
         h: number,
-        y = 640
+        y = 640,
+        closable = true
     ) {
         this.w = w
         this.cx = W / 2
@@ -37,17 +39,20 @@ export class Popup {
             .setOrigin(0)
             .setDepth(DEPTH)
             .setInteractive()
-            .on("pointerdown", () => this.close())
         const board = new Slice(scene, "ui-frame", this.cx, y, w, h, FRAME_SCALE).setDepth(DEPTH)
         // The board swallows taps, so only the shade closes the pop-up.
         const blocker = scene.add.zone(this.cx, y, w, h).setDepth(DEPTH).setInteractive()
-        const close = addIcon(scene, "ui-icon-close", this.left + w - 30, this.top + 30, 56)
-            .setDepth(DEPTH + 3)
-            .setInteractive({ useHandCursor: true })
-            .on("pointerdown", () => this.close())
-        this.parts.push(shade, board, blocker, close)
+        this.parts.push(shade, board, blocker)
         this.onKey = () => this.close()
-        scene.input.keyboard?.once("keydown-ESC", this.onKey)
+        if (closable) {
+            shade.on("pointerdown", () => this.close())
+            const close = addIcon(scene, "ui-icon-close", this.left + w - 30, this.top + 30, 56)
+                .setDepth(DEPTH + 3)
+                .setInteractive({ useHandCursor: true })
+                .on("pointerdown", () => this.close())
+            this.parts.push(close)
+            scene.input.keyboard?.once("keydown-ESC", this.onKey)
+        }
         scene.events.once("shutdown", () => (this.open = false))
     }
 

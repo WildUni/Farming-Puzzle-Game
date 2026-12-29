@@ -10,6 +10,7 @@ import { ink } from "../theme"
 import { PLAYER, formatCount } from "../placeholders"
 import { getSave } from "../saves"
 import { onlineName, watchOnline } from "../online"
+import { addAccountGate } from "./AccountView"
 import { SettingsView } from "./SettingsView"
 
 type HubTab = "hub" | "inventory" | "store" | "profile"
@@ -81,6 +82,7 @@ function addPageFrame(
         FRAME_SCALE
     )
     addNavBar(scene, selected, data)
+    addAccountGate(scene, () => scene.scene.restart(data()))
     return { settings: addCorners(scene, data) }
 }
 

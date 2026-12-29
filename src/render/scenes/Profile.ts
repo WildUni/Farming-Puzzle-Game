@@ -24,7 +24,7 @@ import {
 import { Slice, addIcon, cropIcon, upgradeIcon } from "../art"
 import { getSave } from "../saves"
 import { online, onlineName } from "../online"
-import { AccountView } from "../views/AccountView"
+import { openAccount } from "../views/AccountView"
 import { body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { BoardTabs } from "../views/BoardTabs"
@@ -73,7 +73,7 @@ export class Profile extends Scene {
         const showToast = addToast(this)
         this.addHeader(() => {
             if (online === null) showToast(NAME_SOON_TEXT)
-            else new AccountView(this, online, () => this.scene.restart(this.menuData))
+            else openAccount(this, online, () => this.scene.restart(this.menuData))
         })
 
         this.tabs = new BoardTabs(this, PROFILE_SECTIONS, CX, TABS_Y, CW, (s) => this.show(s), 22)

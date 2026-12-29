@@ -1,5 +1,5 @@
 // Text shown on screen, built from plain state. No Phaser imports so it can be unit tested.
-import type { NameResult, OnlineProfile, RunOutcome } from "../app/online"
+import type { AuthResult, NameResult, OnlineProfile, RunOutcome } from "../app/online"
 import type { RankBoard } from "../sim/submission"
 import type {
     GameMode,
@@ -1044,4 +1044,40 @@ function nameResultText(result: NameResult): string {
 }
 
 export { STARTING_RUN_TEXT, OFFLINE_TEXT, CHECKING_RUN_TEXT, OFFLINE_RUN_TEXT, BOARD_NAMES }
-export { runOutcomeText, nameResultText }
+const MIN_PASSWORD = 8
+
+// What's wrong with a typed email address or password, or null when both look fine.
+function emailProblem(email: string): string | null {
+    return /^\S+@\S+\.\S+$/.test(email) ? null : "Type your email address"
+}
+
+function passwordProblem(password: string): string | null {
+    if (password.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters`
+    // The server can't tell longer passwords apart.
+    return new TextEncoder().encode(password).length > 72 ? "That password is too long" : null
+}
+
+function authResultText(result: AuthResult): string {
+    switch (result) {
+        case "ok":
+            return ""
+        case "taken":
+            return "That email already has an account. Log in instead"
+        case "wrong":
+            return "Wrong email or password"
+        case "unverified":
+            return "Verify your email first"
+        case "weak":
+            return "Pick a stronger password"
+        case "invalid":
+            return "That email address can't be used"
+        case "limited":
+            return "Too many tries. Wait a few minutes"
+        case "offline":
+            return OFFLINE_TEXT
+        case "failed":
+            return "Something went wrong. Try again"
+    }
+}
+
+export { runOutcomeText, nameResultText, emailProblem, passwordProblem, authResultText }

@@ -257,7 +257,7 @@ Vercel serves the game as a static site, and Supabase holds everything else: pla
 | Piece | Runs on | What it does |
 | --- | --- | --- |
 | Web build | Vercel, static `dist/` from `npm run build` | Serves the game, with a preview link for each pull request |
-| Player identity | Supabase Auth: anonymous and emailed codes; Google and Apple later | Gives every player a user id on first launch with no sign-up. Creating an account links a login to that same id |
+| Player identity | Supabase Auth: anonymous, Google, and email with a password; Apple later | Gives every player a user id, guests included. Creating an account links a login to that same id |
 | Run check | Supabase Edge Functions `start-run` and `submit-run` | Replays the seed and action log with the same `src/sim` code and stores a summary of the run |
 | Data | Supabase Postgres | Profiles, runs, leaderboard views and daily challenges; later the wallet and purchases |
 | Daily seed | One Postgres row per date, written by a scheduled job | Gives everyone the same seed and modifiers that day |
@@ -265,12 +265,13 @@ Vercel serves the game as a static site, and Supabase holds everything else: pla
 
 ### Accounts
 
-Everyone plays first and signs up later. Each player starts as an anonymous Supabase user on first launch, so nothing stands between opening the game and playing.
+The hub first asks how to play: Google, email, or as a guest. A guest is an anonymous Supabase user, so playing takes one tap and signing up can wait.
 
 - **Anonymous players are checked like everyone else.** Their runs go through the same replay and are kept on the server, so their progress is never just the device's word.
-- **Create an account from Profile** with an emailed one-time code, no password (Google and Apple later). Supabase links the new login to the same user id, so runs, stats and coins carry over with nothing uploaded.
+- **Create an account** from that pop-up or from Profile, with Google or with an email and password (Apple later). An emailed code verifies the address, then the player picks a unique username. Supabase links the new login to the same user id, so runs, stats and coins carry over with nothing uploaded.
 - **Sign in on another device** and the cloud runs and stats come with you.
 - **Signing in to an existing account on a device with anonymous progress:** the account's progress replaces the anonymous player's, and the pop-up says so first. Moving anonymous progress into an empty account could come later.
+- **A login lasts an hour after the game was last open,** and logging out removes it from the device. Guests stay, since they can't log back in.
 - **Anonymous runs never go on a leaderboard.** Only players with an account appear on the boards.
 - **Buying paid coins needs an account,** so a purchase can't be lost with an anonymous one.
 - **Anonymous sign-up has a CAPTCHA,** so scripts can't make players in bulk, and a scheduled job deletes anonymous players who stay inactive too long.
