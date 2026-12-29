@@ -27,6 +27,8 @@ Screens are specified in [ui.md](ui.md): mode select, the stats each mode shows,
 
 Local saves (`src/app/saves.ts`: high scores, the sound setting, meta currency and crop levels) are specified in [saves.md](saves.md). `src/app/` follows the same no-Phaser rule as `src/sim/`, but may use browser APIs such as `localStorage`.
 
+The almanac (`src/app/almanac.ts`) is specified in [almanac.md](almanac.md).
+
 Accounts, checked runs and leaderboards (`src/sim/submission.ts`, `src/server/`, `supabase/`, `src/app/online.ts`) are specified in [online.md](online.md).
 
 ## Rules for every sim module

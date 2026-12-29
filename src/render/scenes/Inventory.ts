@@ -29,18 +29,19 @@ import {
 } from "../format"
 import { cropProgress, levelUpCrop } from "../../app/saves"
 import type { Online } from "../../app/online"
-import { online, watchScene } from "../online"
+import { online, watchOnline, watchScene } from "../online"
 import { xpToNext } from "../../sim/crop_levels"
 import { getSave, putSave } from "../saves"
 import { CROP_TRADEOFFS, LOCKED_CROPS, OWNED_POWER_UPS, SKINS } from "../placeholders"
 import type { LockedCrop, SkinInfo } from "../placeholders"
 import { Slice, addIcon, cropIcon, powerUpIcon } from "../art"
-import { ART, body, ink } from "../theme"
+import { ART, body, ink, light } from "../theme"
 import { Button } from "../views/Button"
 import { BoardTabs } from "../views/BoardTabs"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { Popup } from "../views/Popup"
 import { ScrollList } from "../views/ScrollList"
+import { slideIn } from "../views/slide"
 import { addTutorial } from "../views/TutorialView"
 
 type Section = (typeof INVENTORY_SECTIONS)[number]
@@ -60,6 +61,7 @@ const POPUP_SLOT = 96 // a skin in the all-skins pop-up
 const CARD_GAP = 12
 const CARD_H = 172
 const SILHOUETTE = 0x2a1a0c
+const SPARKLES = 10 // on a level up
 
 // Palette from the Art Specs (sampled from the hub reference).
 const COLORS = {
@@ -72,12 +74,14 @@ const COLORS = {
 }
 
 type MenuData = { mode?: unknown; standard?: unknown }
-type InventoryData = MenuData & { cropPopup?: string }
+type CropPopupParts = { picture: GameObjects.Image; pops: GameObjects.Text[] }
 
 export class Inventory extends Scene {
     private menuData: MenuData
-    private levelling = false // waiting for the server to level a crop up
-    private reopen: string | undefined // a crop pop-up to open again after a level up
+    private levelling = false // waiting for a connection to level a crop up
+    private cropPopup: { popup: Popup; crop: Crop; redraw: () => CropPopupParts } | null
+    private shownProgress: string // the crops' levels and XP as drawn
+    private refreshFrame: () => void
     private sections: Record<Section, ScrollList>
     private tabs: BoardTabs<Section>
     private list: ScrollList // the tab being built
@@ -90,14 +94,14 @@ export class Inventory extends Scene {
     }
 
     // Keeps what the hub handed over (its selected mode) to hand back when leaving.
-    init(data: InventoryData) {
-        const { cropPopup, ...menu } = data ?? {}
-        this.menuData = menu
-        this.reopen = cropPopup
+    init(data: MenuData) {
+        this.menuData = data ?? {}
+        this.levelling = false
+        this.cropPopup = null
     }
 
     create() {
-        addPageFrame(this, "inventory", () => this.menuData)
+        this.refreshFrame = addPageFrame(this, "inventory", () => this.menuData).refresh
         this.showToast = addToast(this)
 
         this.crops = this.registry.get("crops") as CropTable
@@ -111,7 +115,6 @@ export class Inventory extends Scene {
             Crops: new ScrollList(this, area),
             "Power-ups": new ScrollList(this, area)
         }
-        this.list = this.sections.Crops
         this.addCrops(Object.values(this.crops))
         this.list = this.sections["Power-ups"]
         this.addPowerUps()
@@ -125,8 +128,8 @@ export class Inventory extends Scene {
         )
         this.show("Crops")
 
-        const again = this.reopen === undefined ? undefined : this.crops[this.reopen]
-        if (again !== undefined) this.openCropPopup(again)
+        // Also when the server refuses a level-up, or adds a finished run's XP.
+        watchOnline(this, () => this.refreshCrops())
 
         const { left, width } = CONTENT
         addTutorial(
@@ -142,7 +145,7 @@ export class Inventory extends Scene {
 
     private show(section: Section): void {
         for (const [name, list] of Object.entries(this.sections)) list.setVisible(name === section)
-        this.tabs.select(section)
+        slideIn(this, [this.sections[section].content], this.tabs.select(section))
     }
 
     // A button in the tab being built; y is from the list's top. It clicks on release, unless
@@ -173,6 +176,9 @@ export class Inventory extends Scene {
     // Crops: one row per crop, the unlocked crops first, then the locked ones as silhouettes.
 
     private addCrops(crops: Crop[]): void {
+        this.list = this.sections.Crops
+        this.list.clear()
+        this.shownProgress = JSON.stringify(getSave(this).crops)
         const top = (i: number) => i * (ROW_H + ROW_GAP)
         crops.forEach((crop, i) => this.addRow(this.cropRow(crop, top(i))))
         LOCKED_CROPS.forEach((locked, j) => {
@@ -431,14 +437,24 @@ export class Inventory extends Scene {
     // Level up button.
 
     private openCropPopup(crop: Crop): void {
-        const progress = cropProgress(getSave(this), crop.id)
         const popup = new Popup(this, 640, 760)
+        const redraw = () => {
+            popup.clear()
+            return this.drawCropPopup(popup, crop)
+        }
+        redraw()
+        this.cropPopup = { popup, crop, redraw }
+    }
+
+    private drawCropPopup(popup: Popup, crop: Crop): CropPopupParts {
+        const progress = cropProgress(getSave(this), crop.id)
         const { cx, left, top } = popup
-        popup.add(addIcon(this, cropIcon(crop.id, true), cx, top + 100, 120))
+        const picture = popup.add(addIcon(this, cropIcon(crop.id, true), cx, top + 100, 120))
         popup.add(this.add.text(cx, top + 186, cropName(crop), ink(36)).setOrigin(0.5))
-        popup.add(
+        const level = popup.add(
             this.add.text(left + 60, top + 240, cropLevelText(progress), ink(22)).setOrigin(0, 0.5)
         )
+        const pops: GameObjects.Text[] = [level] // what a level up changes
         for (const o of this.xpBar(progress, left + 180, top + 240, 400)) popup.add(o)
 
         // The stat table: a label column, then Classic and Standard.
@@ -451,7 +467,7 @@ export class Inventory extends Scene {
         cropRunStats(crop, progress.level).forEach((stat, i) => {
             const y = tableTop + 54 + i * 42
             popup.add(this.add.text(cols[0], y, stat.label, body(20)).setOrigin(0, 0.5))
-            popup.add(this.add.text(cols[1], y, stat.classic, ink(22)).setOrigin(0.5))
+            pops.push(popup.add(this.add.text(cols[1], y, stat.classic, ink(22)).setOrigin(0.5)))
             popup.add(this.add.text(cols[2], y, stat.standard, ink(22)).setOrigin(0.5))
         })
         const line = this.add.graphics()
@@ -490,36 +506,100 @@ export class Inventory extends Scene {
                 iconSize: 40
             }
         )
+        return { picture, pops }
     }
 
-    // Buys the crop's next level with meta currency, then redraws the page (and the balance)
-    // with the crop pop-up open again.
+    // Draws the crops' levels again, and the open crop pop-up, if they changed.
+    private refreshCrops(): CropPopupParts | null {
+        if (JSON.stringify(getSave(this).crops) === this.shownProgress) return null
+        this.addCrops(Object.values(this.crops))
+        return this.cropPopup?.popup.isOpen ? this.cropPopup.redraw() : null
+    }
+
+    // Buys the crop's next level with meta currency. It shows at once: an online player's is
+    // confirmed by the server afterwards, and taken back with a message if that fails.
     private levelUp(cropId: string): void {
         const save = getSave(this)
-        if (xpToNext(cropProgress(save, cropId).level) === null) return
-        if (online !== null && online.linked) {
-            void this.levelUpOnline(online, cropId)
-            return
+        const { level } = cropProgress(save, cropId)
+        if (xpToNext(level) === null) return
+        if (online !== null && online.linked) void this.levelUpOnline(online, cropId, level)
+        else {
+            const next = levelUpCrop(save, cropId)
+            if (next === null) {
+                this.showToast(LEVEL_UP_SHORT_TEXT)
+                return
+            }
+            putSave(this, next)
+            this.refreshFrame()
+            this.refreshCrops()
+            this.celebrate(cropId, level)
         }
-        const next = levelUpCrop(save, cropId)
-        if (next === null) {
-            this.showToast(LEVEL_UP_SHORT_TEXT)
-            return
-        }
-        putSave(this, next)
-        this.scene.restart({ ...this.menuData, cropPopup: cropId })
     }
 
-    // The same for an online player, whose levels and currency the server keeps.
-    private async levelUpOnline(server: Online, cropId: string): Promise<void> {
+    private async levelUpOnline(server: Online, cropId: string, level: number): Promise<void> {
+        // Without a connection yet, one tap waits for it.
         if (this.levelling) return
-        this.levelling = true
+        this.levelling = server.profile === null
         const shown = watchScene(this)
-        const result = await server.levelUp(cropId)
-        this.levelling = false
+        const answer = server.levelUp(cropId)
+        this.celebrate(cropId, level) // the profile, and so the page, has changed already
+        const result = await answer
         if (!shown()) return
-        if (result === "ok") this.scene.restart({ ...this.menuData, cropPopup: cropId })
-        else this.showToast(result === "short" ? LEVEL_UP_SHORT_TEXT : OFFLINE_TEXT)
+        this.levelling = false
+        if (result !== "ok") {
+            this.showToast(result === "short" ? LEVEL_UP_SHORT_TEXT : OFFLINE_TEXT)
+        }
+    }
+
+    // The level-up animation on the open pop-up, if the crop is past level `before`: the crop
+    // and its new numbers pop, sparkles burst out and "Level 4!" floats up.
+    private celebrate(cropId: string, before: number): void {
+        const { level } = cropProgress(getSave(this), cropId)
+        const open = this.cropPopup
+        if (level <= before || !open?.popup.isOpen || open.crop.id !== cropId) return
+        const { popup } = open
+        const { picture, pops } = open.redraw()
+        const scale = picture.scale
+        this.tweens.add({
+            targets: picture,
+            scale: { from: scale * 1.35, to: scale },
+            duration: 420,
+            ease: "Back.easeOut"
+        })
+        this.tweens.add({
+            targets: pops,
+            scale: { from: 1.4, to: 1 },
+            duration: 320,
+            delay: this.tweens.stagger(40, {}),
+            ease: "Back.easeOut"
+        })
+        const { x, y } = picture
+        for (let i = 0; i < SPARKLES; i++) {
+            const angle = (i / SPARKLES) * Math.PI * 2
+            const far = i % 2 === 0 ? 130 : 95
+            const sparkle = popup.add(addIcon(this, "fx-sparkle", x, y, i % 2 === 0 ? 56 : 40))
+            this.tweens.add({
+                targets: sparkle,
+                x: x + Math.cos(angle) * far,
+                y: y + Math.sin(angle) * far * 0.7,
+                angle: 90,
+                alpha: { from: 1, to: 0, ease: "Cubic.easeIn" },
+                duration: 650,
+                ease: "Cubic.easeOut",
+                onComplete: () => sparkle.destroy()
+            })
+        }
+        const label = popup.add(
+            this.add.text(x, y - 6, `Level ${level}!`, light(40, "#214903")).setOrigin(0.5)
+        )
+        this.tweens.add({ targets: label, y: y - 58, duration: 900, ease: "Cubic.easeOut" })
+        this.tweens.add({
+            targets: label,
+            alpha: 0,
+            delay: 600,
+            duration: 300,
+            onComplete: () => label.destroy()
+        })
     }
 
     // ------------------------------------------------------------------------------------------

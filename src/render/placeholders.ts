@@ -1,61 +1,16 @@
-// Hard-coded stand-ins for what the game doesn't track yet: the player's name and avatar,
-// the almanac and the store's stock. The Hub top
-// bar, the Store page and the Profile page draw from here until accounts and a server exist.
+// Hard-coded stand-ins for what the game doesn't track yet: the avatar, the name of a player
+// without one, skins and power-ups owned, and the store's stock.
 // Kept Phaser-free (lint-enforced like format.ts) so it can be unit tested. See specs/ui.md.
 
 type PlayerInfo = {
     name: string
     avatar: string // texture key, ui-avatar-1 … 6
-    almanacFound: number
-    almanacTotal: number
 }
 
 const PLAYER: PlayerInfo = {
     name: "Sprout",
-    avatar: "ui-avatar-1",
-    almanacFound: 41,
-    almanacTotal: 90
+    avatar: "ui-avatar-1"
 }
-
-// The almanac (UI plan: Power-ups, Events and Upgrades): each group lists the entries seen so
-// far, out of how many exist.
-type AlmanacGroup = { title: string; seen: string[]; unseen: string[] } // texture keys
-
-const ALMANAC: AlmanacGroup[] = [
-    {
-        title: "Power-ups",
-        seen: [
-            "powerup-ready-one",
-            "powerup-growth-boost",
-            "powerup-order-freeze",
-            "powerup-coin-bag",
-            "powerup-finish-one"
-        ],
-        unseen: ["powerup-gold-rush", "powerup-giant-order"]
-    },
-    {
-        title: "Events",
-        seen: [
-            "event-rain-shower",
-            "event-frost",
-            "event-crows",
-            "event-moles",
-            "event-sunny-spell"
-        ],
-        unseen: ["event-fog", "event-raccoon"]
-    },
-    {
-        title: "Upgrades",
-        seen: [
-            "upgrade-fast-growth",
-            "upgrade-combo-keeper",
-            "upgrade-bigger-barn",
-            "upgrade-sneak-peek",
-            "upgrade-guard-dog"
-        ],
-        unseen: ["upgrade-greenhouse", "upgrade-miracle-grow"]
-    }
-]
 
 type StoreSection = "Featured" | "Skins" | "Crops" | "Power-ups" | "Coins"
 
@@ -224,10 +179,10 @@ function formatCount(n: number): string {
 }
 
 // The Profile header's two lines under the name. `runs` is null while it isn't known.
-function profileSummary(player: PlayerInfo, runs: number | null): string[] {
+function profileSummary(runs: number | null, found: number, total: number): string[] {
     return [
         runs === null ? "Runs played: -" : `Runs played: ${formatCount(runs)}`,
-        `Almanac: ${player.almanacFound} / ${player.almanacTotal} discovered`
+        `Almanac: ${found} / ${total} discovered`
     ]
 }
 
@@ -238,7 +193,6 @@ export {
     OWNED_POWER_UPS,
     PLAYER,
     PAID_COINS,
-    ALMANAC,
     STORE_SECTIONS,
     STORE_STOCK,
     STORE_SOON_TEXT,
@@ -247,12 +201,4 @@ export {
     formatCount,
     profileSummary
 }
-export type {
-    LockedCrop,
-    SkinInfo,
-    PlayerInfo,
-    AlmanacGroup,
-    StoreSection,
-    StoreCurrency,
-    StoreItem
-}
+export type { LockedCrop, SkinInfo, PlayerInfo, StoreSection, StoreCurrency, StoreItem }

@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest"
 import cropList from "../data/crops.json"
 import {
-    ALMANAC,
-    PLAYER,
     PAID_COINS,
     PROFILE_SECTIONS,
     LOCKED_CROPS,
@@ -24,12 +22,11 @@ describe("formatCount", () => {
 
 describe("profileSummary", () => {
     it("gives runs played and almanac progress", () => {
-        const player = { ...PLAYER, almanacFound: 3, almanacTotal: 9 }
-        expect(profileSummary(player, 1200)).toEqual([
+        expect(profileSummary(1200, 3, 9)).toEqual([
             "Runs played: 1,200",
             "Almanac: 3 / 9 discovered"
         ])
-        expect(profileSummary(player, null)[0]).toBe("Runs played: -")
+        expect(profileSummary(null, 3, 9)[0]).toBe("Runs played: -")
     })
 })
 
@@ -46,9 +43,8 @@ describe("placeholder data", () => {
         expect(PAID_COINS).toBeGreaterThanOrEqual(0)
     })
 
-    it("has three profile sections and an almanac", () => {
+    it("has three profile sections", () => {
         expect(PROFILE_SECTIONS).toEqual(["Stats", "Run history", "Almanac"])
-        expect(ALMANAC.map((g) => g.title)).toEqual(["Power-ups", "Events", "Upgrades"])
     })
 })
 

@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest"
+import { ALMANAC } from "../app/almanac"
 import { CROP_LEVELS, levelBonus, levelUpCost, xpToNext } from "../sim/crop_levels"
 import {
     hubBestText,
@@ -39,6 +40,8 @@ import {
     tutorialButtons,
     formatClock,
     powerUpButtonText,
+    almanacPage,
+    eventDescription,
     activeEffectText,
     shownEffects,
     ordersFrozen,
@@ -1390,9 +1393,30 @@ describe("crop level text", () => {
     })
 })
 
+describe("almanac pages", () => {
+    it("says what every event does", () => {
+        for (const def of Object.values(EVENTS.events)) {
+            expect(eventDescription(def), def.id).toMatch(/^[A-Z]/)
+            expect(eventDescription(def), def.id).not.toMatch(/NaN|undefined/)
+        }
+        expect(eventDescription(EVENTS.events.frost)).toBe("Crops stop growing for 8 s")
+        expect(eventDescription(EVENTS.events.worms)).toBe("Every harvest gives 1 more for 20 s")
+    })
+
+    it("has a name, kind and filled-in text for every entry", () => {
+        for (const entry of ALMANAC.flatMap((g) => g.entries)) {
+            const page = almanacPage(entry)
+            expect(page.name).toBe(entry.name)
+            expect(page.kind, entry.key).toBeTruthy()
+            expect(page.text, entry.key).toBeTruthy()
+            expect(page.text, entry.key).not.toMatch(/[{}]|undefined/)
+        }
+    })
+})
+
 describe("runOutcomeText", () => {
     const run = { status: "accepted", score: 5, board: "boosted", reason: null } as const
-    const player = { name: "Jo", guest: false, meta: 0, crops: {} }
+    const player = { name: "Jo", guest: false, meta: 0, crops: {}, seen: [] }
 
     it("says where the run ranks, or what is missing", () => {
         expect(runOutcomeText(run, player)).toBe("On the Boosted leaderboard")

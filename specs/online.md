@@ -60,6 +60,12 @@ A hash of `src/sim` and `src/data` without tests (`scripts/rules_version.mjs`), 
 - `crop` and `upgrade` are `null` when there were none; a tie goes to the first by id.
 - `online.history()` returns it, or `null` when it can't be loaded or the player changed meanwhile.
 
+## Almanac
+
+`add_discoveries(keys)` adds almanac keys (see [almanac.md](almanac.md)) to the caller's list, and `my_profile` returns it as `seen`. At most 200 keys a call, each like `event:frost`. The server doesn't check that a run really showed them: nothing is earned from the almanac.
+
+`online.discover(keys)` adds them to the profile at once and sends them. Keys that couldn't be sent stay on the device (`SEEN_PENDING_KEY`, per player) until the next discovery or connection. Those found before a guest could be made go to that guest.
+
 ## Accounts
 
 - **Signed out:** with no stored login the landing page shows Continue with Google, Sign up, Log in and Play as guest under the crop plot (see [ui.md](ui.md)). The hub pages can't be reached without choosing. A guest is only made once the player picks that; the choice is remembered (`GUEST_KEY`), so one made offline takes effect on the next connection.
@@ -85,7 +91,7 @@ A hash of `src/sim` and `src/data` without tests (`scripts/rules_version.mjs`), 
 
 ## Access
 
-Row-level security is on and players have no rights on any table. They can only call `my_profile`, `my_history`, `set_display_name`, `delete_my_account` and `leaderboard` (the last also while signed out). Everything that writes runs or progress is for the Edge Functions only.
+Row-level security is on and players have no rights on any table. They can only call `my_profile`, `my_history`, `add_discoveries`, `set_display_name`, `delete_my_account` and `leaderboard` (the last also while signed out). Everything that writes runs or progress is for the Edge Functions only.
 
 ## Client
 
@@ -93,21 +99,23 @@ Row-level security is on and players have no rights on any table. They can only 
 - Without a ticket the run is played offline: it can set a local best, but once the device has had an online player it earns no XP, because the server owns levels and currency.
 - A run belongs to the player who started it, even if their login ends before it does.
 - A finished run is kept on the device (up to 20) until the server answers, and sent on the next connection. Another player's waiting runs stay put.
-- The server's `meta` and `crops` replace the local save's on every profile change. Progress made before going online is not uploaded.
+- **Level-ups are optimistic:** `online.levelUp(cropId)` changes the profile at once and sends the request behind it, one at a time in order. The profile shown is always the server's last answer plus the level-ups still on their way, so quick taps add up and other updates don't undo them. A refusal or 15 seconds without an answer takes the level back and loads the profile again, in case only the reply was lost. A run waits for level-ups on their way before it asks for a ticket.
+- `online.knownHistory` is what `history()` last gave for this player, to show while it loads again.
+- The server's `meta`, `crops` and `seen` replace the local save's on every profile change. Progress made before going online is not uploaded.
 - Restart (R) and debug: restarting the same seed plays offline, and a debugged run is never sent.
 
 ## Tests
 
 - `src/sim/submission.test.ts`: action shapes, boards, and `verifyRun`'s refusals.
-- `src/server/server.test.ts`: the real migration on in-process Postgres (PGlite): handlers, tampering, retries, limits, names, boards, run history, table access, deletion.
-- `src/app/online.test.ts`: connecting, timeouts, waiting runs, sign-up, log in, passwords, Google, how long logins last, log out and run history, against a fake client.
+- `src/server/server.test.ts`: the real migration on in-process Postgres (PGlite): handlers, tampering, retries, limits, names, boards, run history, almanac, table access, deletion.
+- `src/app/online.test.ts`: connecting, timeouts, waiting runs, sign-up, log in, passwords, Google, how long logins last, log out, run history, level-ups and discoveries, against a fake client.
 - The Edge Function wrapper (`_shared/serve.ts`) has no test; check it on the first deploy.
 
 ## Open items
 
 - [ ] Power-ups a run brings aren't checked against what the player owns; the server doesn't track them yet.
 - [ ] Run detail (upgrades with tiers, score breakdown, seed) and Play this seed; the summaries for them are stored.
-- [ ] Daily Challenge, payments, skins and the almanac.
+- [ ] Daily Challenge, payments and skins.
 - [ ] Apple sign-in.
 - [ ] Changing the email address, and changing the password while logged in (Forgot password works).
 - [ ] Per-IP rate limits, and checks for impossible play such as too many actions a second.

@@ -20,6 +20,7 @@ import { BoardTabs } from "../views/BoardTabs"
 import { Button } from "../views/Button"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { ScrollList } from "../views/ScrollList"
+import { slideIn } from "../views/slide"
 import { addTutorial } from "../views/TutorialView"
 
 const BALANCE_H = 60
@@ -92,7 +93,7 @@ export class Store extends Scene {
 
     private show(section: StoreSection): void {
         this.section = section
-        this.tabs.select(section)
+        const direction = this.tabs.select(section)
         this.grid.clear().scrollTo(0)
         // Room on the right for the scroll bar.
         const cardW = (CONTENT.width - CARD_GAP - 14) / 2
@@ -103,6 +104,7 @@ export class Store extends Scene {
             this.addCard(item, cx, top, cardW)
         })
         this.grid.setContentHeight(Math.ceil(items.length / 2) * (CARD_H + CARD_GAP) - CARD_GAP)
+        slideIn(this, [this.grid.content], direction)
     }
 
     // The paid coins held, on a cream strip at the top of the board; + opens the Coins tab.

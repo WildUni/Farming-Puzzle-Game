@@ -4,7 +4,7 @@
 import type { Scene } from "phaser"
 import { Online } from "../app/online"
 import type { AuthResult, RunTicket } from "../app/online"
-import { browserStore, defaultSave } from "../app/saves"
+import { addSeen, browserStore, defaultSave } from "../app/saves"
 import type { GameMode } from "../sim/types"
 import { MAX_SEED } from "./format"
 import { getSave, putSave } from "./saves"
@@ -74,14 +74,21 @@ const online: Online | null =
           })
         : null
 
-// Copies the server's crop levels and currency over the local save. After logging out they go
-// back to a new player's, so the next player on this device doesn't see them.
+// Copies the server's crop levels, currency and almanac over the local save. After logging out
+// they go back to a new player's, so the next player on this device doesn't see them.
 function applyOnlineProgress(host: SaveHost): void {
     if (online === null) return
     const signedOut = online.status === "signed-out" && online.linked
     const progress = online.profile ?? (signedOut ? defaultSave() : null)
     if (progress === null) return
-    putSave(host, { ...getSave(host), meta: progress.meta, crops: progress.crops })
+    const { meta, crops, seen } = progress
+    putSave(host, { ...getSave(host), meta, crops, seen })
+}
+
+// Adds almanac keys to the save, and to the online player's almanac.
+function discover(host: SaveHost, keys: string[]): void {
+    putSave(host, addSeen(getSave(host), keys))
+    online?.discover(keys)
 }
 
 // Called by Boot. Connects in the background; the game never waits for it.
@@ -149,6 +156,7 @@ export {
     initOnline,
     takeGoogleError,
     applyOnlineProgress,
+    discover,
     watchOnline,
     watchScene,
     onlineName,

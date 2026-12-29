@@ -1,12 +1,15 @@
 // The Profile page, a hub tab in the shared hub page frame: on the board, a header card (avatar,
 // name, runs played and almanac progress), and three sections: Stats (a card per mode), Run
-// history (recent runs) and Almanac (what has been seen, unseen entries as dark silhouettes).
-// The stats and runs come from the server (Online.history); the almanac is still hard-coded in
-// placeholders.ts. See specs/ui.md.
+// history (recent runs) and Almanac (what has been seen in runs, the rest as dark silhouettes).
+// The stats and runs come from the server (Online.history), the almanac from the save. See
+// specs/ui.md.
 import { Scene, TintModes } from "phaser"
 import type { GameObjects } from "phaser"
 import type { GameMode } from "../../sim/types"
+import { EVENTS } from "../../sim/events"
 import { UPGRADES } from "../../sim/upgrades"
+import { ALMANAC, ALMANAC_TOTAL, foundCount, upgradesFor } from "../../app/almanac"
+import type { AlmanacEntry } from "../../app/almanac"
 import type { RunHistory } from "../../app/online"
 import {
     HISTORY_FILTERS,
@@ -14,6 +17,9 @@ import {
     NO_SERVER_HISTORY_TEXT,
     OFFLINE_TEXT,
     PLAYABLE_MODES,
+    UNSEEN_NAME,
+    UNSEEN_TEXT,
+    almanacPage,
     filterRuns,
     formatClock,
     modeName,
@@ -23,14 +29,13 @@ import {
 } from "../format"
 import type { HistoryFilter } from "../format"
 import {
-    ALMANAC,
     LEADERBOARD_NOTE,
     PLAYER,
     PROFILE_SECTIONS,
     formatCount,
     profileSummary
 } from "../placeholders"
-import { Slice, addIcon, cropIcon, upgradeIcon } from "../art"
+import { Slice, addIcon, cropIcon, eventIcon, powerUpIcon, upgradeIcon } from "../art"
 import { getSave } from "../saves"
 import { online, onlineName, watchOnline, watchScene } from "../online"
 import { openAccount } from "../views/AccountView"
@@ -38,19 +43,23 @@ import { body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { BoardTabs } from "../views/BoardTabs"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
+import { Popup } from "../views/Popup"
 import { ScrollList } from "../views/ScrollList"
+import { addSpinner } from "../views/Spinner"
+import { slideIn } from "../views/slide"
 import { addTutorial } from "../views/TutorialView"
 
 type Section = (typeof PROFILE_SECTIONS)[number]
 
 const LEFT = CONTENT.left
-const RIGHT = CONTENT.right
 const CX = CONTENT.cx
 const CW = CONTENT.width
 const HEADER_TOP = CONTENT.top
 const HEADER_H = 132
 const TABS_Y = HEADER_TOP + HEADER_H + 46
 const CONTENT_TOP = TABS_Y + 48
+const ALMANAC_COLS = 5
+const ALMANAC_CELL_H = 126
 const NAME_SOON_TEXT = "Name editing coming soon"
 
 const MODE_ICONS: Record<GameMode, string> = {
@@ -72,6 +81,13 @@ export class Profile extends Scene {
     private message: GameObjects.Text // stands in for the runs when there are none to show
     private runs: RunHistory | null = null // null until loaded, or when it can't be
     private failed = false
+    private loading: boolean // waiting for the server's stats and runs
+    private spinner: GameObjects.Image // beside the header's runs
+    private historySpinner: GameObjects.Image
+    private playerName: GameObjects.Text
+    private nameNote: GameObjects.Text
+    private almanac: ScrollList
+    private shownSeen: string | null // the almanac keys drawn
     private asked = 0 // counts loads, so a slow answer can't replace a newer one
 
     constructor() {
@@ -92,13 +108,22 @@ export class Profile extends Scene {
         })
 
         this.tabs = new BoardTabs(this, PROFILE_SECTIONS, CX, TABS_Y, CW, (s) => this.show(s), 22)
-        this.runs = null
+        this.runs = online?.knownHistory ?? null
         this.failed = false
+        this.loading = online !== null
+        this.shownSeen = null
         this.sections = {
             Stats: this.add.container(0, 0),
             "Run history": this.addHistory(),
-            Almanac: this.addAlmanac()
+            Almanac: this.add.container(0, 0)
         }
+        const top = CONTENT_TOP - 6
+        this.almanac = new ScrollList(this, {
+            left: LEFT,
+            top,
+            width: CW,
+            height: CONTENT.bottom - top
+        })
         this.show("Stats")
         this.refresh()
         void this.loadRuns()
@@ -117,10 +142,14 @@ export class Profile extends Scene {
     private async loadRuns(): Promise<void> {
         if (online === null) return
         const asked = ++this.asked
+        this.loading = true
+        this.refresh()
         const shown = watchScene(this)
         const history = await online.history()
         if (!shown() || asked !== this.asked) return
-        this.runs = history
+        this.loading = false
+        // Without an answer, what was loaded before (for the same player) stays.
+        this.runs = history ?? online.knownHistory
         this.failed = history === null
         this.refresh()
     }
@@ -129,9 +158,17 @@ export class Profile extends Scene {
     private refresh(): void {
         const stats = this.runs === null ? null : Object.values(this.runs.stats)
         const runs = stats === null ? null : stats.reduce((sum, s) => sum + s.runs, 0)
-        profileSummary(PLAYER, runs).forEach((line, i) => this.summary[i].setText(line))
+        const { seen } = getSave(this)
+        this.summary.forEach((text, i) =>
+            text.setText(profileSummary(runs, foundCount(seen), ALMANAC_TOTAL)[i])
+        )
+        this.playerName.setText(onlineName() ?? PLAYER.name)
+        this.nameNote.setX(this.playerName.x + this.playerName.width + 12)
+        this.spinner.setVisible(this.loading)
+        this.spinner.setX(this.summary[0].x + this.summary[0].width + 24)
         this.fillStats()
         this.fillHistory()
+        this.fillAlmanac()
     }
 
     private show(section: Section): void {
@@ -140,7 +177,13 @@ export class Profile extends Scene {
         }
         for (const b of this.filters) b.setVisible(section === "Run history")
         this.history.setVisible(section === "Run history")
-        this.tabs.select(section)
+        this.almanac.setVisible(section === "Almanac")
+        const content: GameObjects.GameObject[] = [this.sections[section]]
+        if (section === "Run history") {
+            content.push(this.history.content, ...this.filters.flatMap((b) => b.objects))
+        }
+        if (section === "Almanac") content.push(this.almanac.content)
+        slideIn(this, content, this.tabs.select(section))
     }
 
     // The avatar in its wooden ring, the name (tap to edit, later) and two summary lines.
@@ -150,20 +193,21 @@ export class Profile extends Scene {
         addIcon(this, PLAYER.avatar, LEFT + 82, cy, 104)
         addIcon(this, "ui-avatar-frame", LEFT + 82, cy, 118)
         const x = LEFT + 162
-        const name = this.add
+        this.playerName = this.add
             .text(x, cy - 40, onlineName() ?? PLAYER.name, ink(36))
             .setOrigin(0, 0.5)
-        this.add
+        this.nameNote = this.add
             .text(
-                x + name.width + 12,
+                x + this.playerName.width + 12,
                 cy - 38,
                 online === null ? "(tap to edit)" : "(account)",
                 body(17, { color: "#9a8268" })
             )
             .setOrigin(0, 0.5)
-        this.summary = profileSummary(PLAYER, null).map((line, i) =>
-            this.add.text(x, cy + 10 + i * 30, line, body(21)).setOrigin(0, 0.5)
+        this.summary = [0, 1].map((i) =>
+            this.add.text(x, cy + 10 + i * 30, "", body(21)).setOrigin(0, 0.5)
         )
+        this.spinner = addSpinner(this, x, cy + 10, 26)
         this.add
             .zone(CX, cy, CW, HEADER_H)
             .setInteractive({ useHandCursor: true })
@@ -182,6 +226,7 @@ export class Profile extends Scene {
             const top = CONTENT_TOP + i * (cardH + 16)
             const loaded = this.runs !== null
             const stats = this.runs?.stats[mode]
+            const waiting = !loaded && this.loading
             const count = (n: number | undefined) => (loaded ? formatCount(n ?? 0) : "-")
             const best = loaded ? stats?.best : highScores[mode]
             const none = loaded ? "None yet" : "-"
@@ -234,7 +279,9 @@ export class Profile extends Scene {
                 parts.push(
                     addIcon(this, icon, x + 26, y, 48),
                     this.add.text(x + 60, y - 14, label, body(16)).setOrigin(0, 0.5),
-                    this.add.text(x + 60, y + 13, value, ink(22)).setOrigin(0, 0.5)
+                    waiting && value === "-"
+                        ? addSpinner(this, x + 72, y + 13, 22)
+                        : this.add.text(x + 60, y + 13, value, ink(22)).setOrigin(0, 0.5)
                 )
             })
             container.add(parts)
@@ -281,7 +328,8 @@ export class Profile extends Scene {
         this.message = this.add
             .text(CX, top + 180, "", body(22, { align: "center", lineSpacing: 6 }))
             .setOrigin(0.5)
-        return container.add(this.message)
+        this.historySpinner = addSpinner(this, CX, top + 110, 64)
+        return container.add([this.message, this.historySpinner])
     }
 
     private fillHistory(): void {
@@ -293,6 +341,7 @@ export class Profile extends Scene {
         const right = LEFT + w
         const runs = filterRuns(this.runs?.runs ?? [], this.filter)
         this.message.setText(runs.length > 0 ? "" : this.emptyText())
+        this.historySpinner.setVisible(this.loading && this.runs === null)
         const now = new Date()
         runs.forEach((run, i) => {
             const cy = rowH / 2 + i * (rowH + gap)
@@ -324,32 +373,110 @@ export class Profile extends Scene {
         return this.failed ? OFFLINE_TEXT : LOADING_RUNS_TEXT
     }
 
-    // One card per almanac group: its title and count, then every entry, unseen ones as dark
-    // silhouettes.
-    private addAlmanac(): GameObjects.Container {
-        const container = this.add.container(0, 0)
-        const cardH = 172
-        const icon = 66
-        ALMANAC.forEach((group, i) => {
-            const top = CONTENT_TOP + i * (cardH + 12)
-            const total = group.seen.length + group.unseen.length
-            const parts: GameObjects.GameObject[] = [
-                new Slice(this, "ui-card-parchment", CX, top + cardH / 2, CW, cardH),
-                this.add.text(LEFT + 24, top + 34, group.title, ink(26)).setOrigin(0, 0.5),
-                this.add
-                    .text(RIGHT - 24, top + 34, `${group.seen.length} / ${total}`, ink(22))
-                    .setOrigin(1, 0.5)
-            ]
-            const step = (CW - 48) / Math.max(total, 7)
-            ;[...group.seen, ...group.unseen].forEach((key, j) => {
-                const image = addIcon(this, key, LEFT + 24 + step * j + step / 2, top + 110, icon)
-                if (j >= group.seen.length) {
-                    image.setTint(0x4b260e).setTintMode(TintModes.FILL).setAlpha(0.35)
-                }
-                parts.push(image)
+    // Every entry in the game by group, in a list that scrolls: what a run has shown with its
+    // picture and name, the rest as dark silhouettes. Tapping one opens its page.
+    private fillAlmanac(): void {
+        const { seen } = getSave(this)
+        if (this.shownSeen === seen.join()) return
+        this.shownSeen = seen.join()
+        const known = new Set(seen)
+        const list = this.almanac.clear()
+        const w = CW - 14 // room for the scroll bar
+        const cellW = (w - 24) / ALMANAC_COLS
+        let top = 0
+        for (const group of ALMANAC) {
+            const h = 72 + Math.ceil(group.entries.length / ALMANAC_COLS) * ALMANAC_CELL_H + 8
+            const count = `${foundCount(seen, [group])} / ${group.entries.length}`
+            const cx = LEFT + w / 2
+            list.add(
+                new Slice(this, "ui-card-parchment", cx, top + h / 2, w, h),
+                this.add.text(LEFT + 24, top + 36, group.title, ink(26)).setOrigin(0, 0.5),
+                this.add.text(LEFT + w - 24, top + 36, count, ink(22)).setOrigin(1, 0.5),
+                this.add.rectangle(cx, top + 64, w - 40, 3, 0x8b5a2b).setAlpha(0.25)
+            )
+            group.entries.forEach((entry, i) => {
+                const x = LEFT + 12 + cellW * ((i % ALMANAC_COLS) + 0.5)
+                const y = top + 72 + Math.floor(i / ALMANAC_COLS) * ALMANAC_CELL_H
+                const found = known.has(entry.key)
+                const wrap = { width: cellW - 8 }
+                list.add(
+                    ...this.entryIcon(entry, x, y + 42, 66, found),
+                    this.add
+                        .text(
+                            x,
+                            y + 80,
+                            found ? entry.name : UNSEEN_NAME,
+                            body(15, { align: "center", lineSpacing: -3, wordWrap: wrap })
+                        )
+                        .setOrigin(0.5, 0),
+                    this.add
+                        .zone(x, y + ALMANAC_CELL_H / 2, cellW, ALMANAC_CELL_H)
+                        .setInteractive({ useHandCursor: true })
+                        .on(
+                            "pointerdown",
+                            list.tap(() => this.openEntry(entry))
+                        )
+                )
             })
-            container.add(parts)
+            top += h + 12
+        }
+        list.setContentHeight(top - 12)
+    }
+
+    // An entry's picture, dark when not seen yet. Power-ups and upgrades are solid badges, so
+    // their dark ones get a "?".
+    private entryIcon(
+        { kind, id }: AlmanacEntry,
+        x: number,
+        y: number,
+        size: number,
+        found: boolean
+    ): GameObjects.GameObject[] {
+        const icons = { powerup: powerUpIcon, event: eventIcon, upgrade: upgradeIcon }
+        const image = addIcon(this, icons[kind](id), x, y, size)
+        if (found) return [image]
+        image.setTint(0x4b260e).setTintMode(TintModes.FILL).setAlpha(0.35)
+        if (kind === "event") return [image]
+        const mark = this.add.text(x, y, "?", ink(Math.round(size * 0.5), { color: "#fff2d4" }))
+        return [image, mark.setOrigin(0.5)]
+    }
+
+    // An entry's page: its picture, name, kind and what it does, and for an event the upgrades
+    // that help with it. One not seen yet gives nothing away.
+    private openEntry(entry: AlmanacEntry): void {
+        const known = new Set(getSave(this).seen)
+        const found = known.has(entry.key)
+        const helpers = found && entry.kind === "event" ? upgradesFor(EVENTS.events[entry.id]) : []
+        const popup = new Popup(this, 560, helpers.length > 0 ? 640 : 440)
+        const { cx, top } = popup
+        const center = (y: number, text: string, style: ReturnType<typeof ink>) =>
+            popup.add(this.add.text(cx, y, text, style).setOrigin(0.5))
+        for (const o of this.entryIcon(entry, cx, top + 124, 130, found)) popup.add(o)
+        const page = found ? almanacPage(entry) : null
+        center(top + 224, page?.name ?? UNSEEN_NAME, ink(34))
+        if (page !== null) center(top + 266, page.kind, body(19, { color: "#9a6a3a" }))
+        center(
+            top + 338,
+            page?.text ?? UNSEEN_TEXT,
+            body(23, { align: "center", lineSpacing: 4, wordWrap: { width: 460 } })
+        )
+        if (helpers.length === 0) return
+        center(top + 428, "Upgrades that help", ink(22))
+        const step = 150
+        helpers.forEach((helper, i) => {
+            const x = cx + (i - (helpers.length - 1) / 2) * step
+            const seen = known.has(helper.key)
+            for (const o of this.entryIcon(helper, x, top + 492, 72, seen)) popup.add(o)
+            popup.add(
+                this.add
+                    .text(
+                        x,
+                        top + 536,
+                        seen ? helper.name : UNSEEN_NAME,
+                        body(16, { align: "center", wordWrap: { width: step - 10 } })
+                    )
+                    .setOrigin(0.5, 0)
+            )
         })
-        return container
     }
 }

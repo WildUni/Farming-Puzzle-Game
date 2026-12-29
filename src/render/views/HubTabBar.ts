@@ -13,8 +13,10 @@ import { getSave } from "../saves"
 import { onlineName, watchOnline } from "../online"
 import { addAccountGate } from "./AccountView"
 import { SettingsView } from "./SettingsView"
+import { SLIDE_MS, slideIn } from "./slide"
 
 type HubTab = TutorialPage
+type PageObject = { visible?: boolean; depth?: number }
 type Rect = { left: number; top: number; w: number; h: number }
 
 const W = 720
@@ -30,6 +32,8 @@ const NAV_TOP = 1138
 const NAV_Y = 1210
 const TILE_W = 150
 const TILE_H = 108
+const TOAST_DEPTH = 60
+const PAGE_DEPTH = 10 // a page's own objects are drawn below this
 
 // The part of the board the page fills in: inside the frame and its padding.
 const CONTENT = {
@@ -64,6 +68,8 @@ const TAB_SCENES: Record<HubTab, string> = {
     profile: "Profile"
 }
 
+let lastPage: HubTab | null = null // the hub page shown before this one
+
 // Where a page's tile sits on the nav bar.
 function navTile(tab: HubTab): Rect {
     const gap = (W - 4 * TILE_W) / 5
@@ -71,14 +77,15 @@ function navTile(tab: HubTab): Rect {
     return { left, top: NAV_Y - TILE_H / 2, w: TILE_W, h: TILE_H }
 }
 
-// Draws the whole frame for `selected`'s page and returns the Settings pop-up (so a page can
-// tell whether it is open). Tapping another tile opens its page, handing it `data()` (so the
+// Draws the whole frame for `selected`'s page. Returns the Settings pop-up (so a page can tell
+// whether it is open) and `refresh`, which shows the saved currency again. Call it first in
+// create(): what the page adds after it slides in when coming from another page. Tapping another tile opens its page, handing it `data()` (so the
 // hub's selected mode survives a round trip); resetting the save reopens this page.
 function addPageFrame(
     scene: Scene,
     selected: HubTab,
     data: () => object = () => ({})
-): { settings: SettingsView } {
+): { settings: SettingsView; refresh: () => void } {
     addCover(scene, "bg-farm-portrait")
     addLogo(scene)
     new Slice(
@@ -90,9 +97,22 @@ function addPageFrame(
         BOARD_BOTTOM - BOARD_TOP,
         FRAME_SCALE
     )
-    addNavBar(scene, selected, data)
+    const from = lastPage
+    lastPage = selected
+    addNavBar(scene, selected, from, data)
     addAccountGate(scene, () => scene.scene.restart(data()))
-    return { settings: addCorners(scene, data) }
+    const corners = addCorners(scene, data)
+
+    const frame = new Set(scene.children.list)
+    const direction = from === null ? 0 : TAB_KEYS.indexOf(selected) - TAB_KEYS.indexOf(from)
+    scene.events.once("create", () => {
+        // Pop-ups, toasts and the tutorial are drawn higher and stay put.
+        const page = (scene.children.list as (GameObjects.GameObject & PageObject)[]).filter(
+            (o) => !frame.has(o) && o.visible !== false && (o.depth ?? 0) < PAGE_DEPTH
+        )
+        slideIn(scene, page, Math.sign(direction))
+    })
+    return corners
 }
 
 // The Plot Rush logo over the farm, bobbing gently.
@@ -110,8 +130,8 @@ function addLogo(scene: Scene): void {
 }
 
 // The wooden bar along the bottom with a tile per page: yellow for this page, cream for the
-// others, each with its icon above its label.
-function addNavBar(scene: Scene, selected: HubTab, data: () => object): void {
+// others, each with its icon above its label. The yellow slides over from the page left.
+function addNavBar(scene: Scene, selected: HubTab, from: HubTab | null, data: () => object): void {
     new Slice(
         scene,
         "ui-bottombar-frame",
@@ -120,18 +140,34 @@ function addNavBar(scene: Scene, selected: HubTab, data: () => object): void {
         W + 20,
         1280 - NAV_TOP + 16
     )
-    TAB_KEYS.forEach((key, i) => {
-        const { left, top } = navTile(key)
-        const x = left + TILE_W / 2
-        const on = key === selected
-        const g = scene.add.graphics()
-        g.fillStyle(on ? NAV.currentEdge : NAV.otherEdge, 1)
-        g.fillRoundedRect(left, top, TILE_W, TILE_H, 16)
-        g.fillStyle(on ? NAV.current : NAV.other, 1)
-        g.fillRoundedRect(left, top, TILE_W, TILE_H - 6, 16)
+    const { top } = navTile(selected)
+    const tile = (left: number, color: number, edge: number): GameObjects.Graphics => {
+        const g = scene.add.graphics().setX(left)
+        g.fillStyle(edge, 1)
+        g.fillRoundedRect(0, top, TILE_W, TILE_H, 16)
+        g.fillStyle(color, 1)
+        g.fillRoundedRect(0, top, TILE_W, TILE_H - 6, 16)
         g.lineStyle(4, NAV.outline, 1)
-        g.strokeRoundedRect(left, top, TILE_W, TILE_H, 16)
-        addIcon(scene, `ui-tab-${key}`, x, NAV_Y - 14, on ? 66 : 58)
+        g.strokeRoundedRect(0, top, TILE_W, TILE_H, 16)
+        return g
+    }
+    for (const key of TAB_KEYS) tile(navTile(key).left, NAV.other, NAV.otherEdge)
+    const current = tile(navTile(selected).left, NAV.current, NAV.currentEdge)
+    const moved = from !== null && from !== selected
+    if (moved) {
+        const x = current.x
+        current.setX(navTile(from).left)
+        scene.tweens.add({ targets: current, x, duration: SLIDE_MS, ease: "Cubic.easeOut" })
+    }
+    TAB_KEYS.forEach((key, i) => {
+        const x = navTile(key).left + TILE_W / 2
+        const on = key === selected
+        const icon = addIcon(scene, `ui-tab-${key}`, x, NAV_Y - 14, on ? 66 : 58)
+        if (on && moved) {
+            const scale = icon.scale
+            icon.setScale((scale * 58) / 66)
+            scene.tweens.add({ targets: icon, scale, duration: SLIDE_MS, ease: "Back.easeOut" })
+        }
         scene.add.text(x, NAV_Y + 34, HUB_TABS[i], ink(20)).setOrigin(0.5)
         if (on) return
         scene.add
@@ -143,7 +179,10 @@ function addNavBar(scene: Scene, selected: HubTab, data: () => object): void {
 
 // The player's avatar and name in the top-left corner (opens the Profile page), the meta
 // currency and the gear in the top-right. The gear opens the Settings pop-up.
-function addCorners(scene: Scene, data: () => object): SettingsView {
+function addCorners(
+    scene: Scene,
+    data: () => object
+): { settings: SettingsView; refresh: () => void } {
     const y = CORNER_Y
     new Slice(scene, "ui-pill-parchment", 158, y, 280, 60)
     addIcon(scene, PLAYER.avatar, 50, y, 50)
@@ -164,10 +203,11 @@ function addCorners(scene: Scene, data: () => object): SettingsView {
     new Slice(scene, "ui-button-yellow", 532, y, 170, 56)
     addIcon(scene, "ui-icon-meta", 472, y, 40)
     const meta = scene.add.text(546, y, formatCount(getSave(scene).meta), ink(26)).setOrigin(0.5)
-    watchOnline(scene, () => {
+    const refresh = () => {
         setName()
         meta.setText(formatCount(getSave(scene).meta))
-    })
+    }
+    watchOnline(scene, refresh)
 
     const settings = new SettingsView(scene, () => scene.scene.restart(data()))
     const gear = addIcon(scene, "ui-icon-settings", 672, y, 60)
@@ -179,11 +219,11 @@ function addCorners(scene: Scene, data: () => object): SettingsView {
         })
         .on("pointerup", () => gear.setScale(scale))
         .on("pointerout", () => gear.setScale(scale))
-    return settings
+    return { settings, refresh }
 }
 
-// A message that shows just above the board's bottom edge and fades out. Returns the function
-// that shows it.
+// A message that shows just above the board's bottom edge, over any pop-up, and fades out.
+// Returns the function that shows it.
 function addToast(scene: Scene): (text: string) => void {
     const toast: GameObjects.Text = scene.add
         .text(W / 2, CONTENT.bottom - 10, "", {
@@ -193,7 +233,7 @@ function addToast(scene: Scene): (text: string) => void {
         })
         .setOrigin(0.5)
         .setAlpha(0)
-        .setDepth(10)
+        .setDepth(TOAST_DEPTH)
     return (text: string) => {
         toast.setText(text).setAlpha(1)
         scene.tweens.killTweensOf(toast)

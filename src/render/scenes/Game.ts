@@ -14,9 +14,10 @@ import { awardXp, boardFor, cropLevels, recordScore } from "../../app/saves"
 import { runXp } from "../../sim/crop_levels"
 import { finalScore } from "../../sim/scoring"
 import { getSave, putSave } from "../saves"
-import { beginRun, online, watchScene } from "../online"
+import { beginRun, discover, online, watchScene } from "../online"
 import type { GameData } from "../online"
 import type { RunTicket } from "../../app/online"
+import { seenIn } from "../../app/almanac"
 import { DEBUG_TEXT, MARGIN, light } from "../theme"
 import { addCover } from "../art"
 import { PLAY } from "../views/layout"
@@ -81,6 +82,7 @@ export class Game extends Scene {
     private shopButton: ShopButtonView
     private debugPanel: DebugPanel | null // dev builds only
     private debugged: boolean // the debug menu changed this run, so its log won't replay
+    private seen: Set<string> // the almanac so far
     private bestLine: string | null // the summary's high-score line, set once when the run ends
     private debug: GameObjects.Text | null // dev builds only
 
@@ -132,6 +134,7 @@ export class Game extends Scene {
         this.fertilizing = false
         this.miracling = false
         this.debugged = false
+        this.seen = new Set(getSave(this).seen)
         this.bestLine = null
 
         this.orders = new OrdersView(this, (id) => this.onOrderClick(id))
@@ -266,8 +269,19 @@ export class Game extends Scene {
         this.gameOver.update(this.state, this.bestLine ?? "")
         if (this.shown !== null) this.playCues(cues(this.shown, this.state))
         this.shown = this.state
+        this.noteDiscoveries()
         this.debug?.setText(debugText(this.state, this.seed, this.paused, this.debugged))
         this.debugPanel?.update(this.state)
+    }
+
+    // Adds what the player sees for the first time to the almanac. The debug menu can show
+    // anything, so a run it changed adds nothing.
+    private noteDiscoveries(): void {
+        if (this.debugged) return
+        const found = seenIn(this.state).filter((key) => !this.seen.has(key))
+        if (found.length === 0) return
+        for (const key of found) this.seen.add(key)
+        discover(this, found)
     }
 
     // Juice for what changed since the last render. See specs/ui.md, "Juice".

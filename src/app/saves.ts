@@ -22,6 +22,7 @@ type SaveData = {
     tutorialSeen: boolean // finished or skipped the tour of the hub pages
     meta: number // meta currency held
     crops: Record<string, CropProgress> // cropId -> level and XP; missing means level 1, 0 XP
+    seen: string[] // almanac keys discovered (almanac.ts)
 }
 
 const SAVE_KEY = "farming-puzzle-game/save"
@@ -40,7 +41,14 @@ const BOARDS: readonly ScoreBoard[] = [
 const START_META = 1250
 
 function defaultSave(): SaveData {
-    return { highScores: {}, soundOn: true, tutorialSeen: false, meta: START_META, crops: {} }
+    return {
+        highScores: {},
+        soundOn: true,
+        tutorialSeen: false,
+        meta: START_META,
+        crops: {},
+        seen: []
+    }
 }
 
 // The board a run's score goes on: the mode, or its Standard version.
@@ -90,6 +98,7 @@ function loadSave(store: KeyValueStore | null): SaveData {
         }
     }
     if (isWhole(data.meta, 0)) save.meta = data.meta
+    if (Array.isArray(data.seen)) save.seen = data.seen.filter((k) => typeof k === "string")
     const crops = data.crops
     if (typeof crops === "object" && crops !== null) {
         for (const [id, raw] of Object.entries(crops as Record<string, unknown>)) {
@@ -138,6 +147,12 @@ function setTutorialSeen(save: SaveData): SaveData {
     return { ...save, tutorialSeen: true }
 }
 
+// Adds almanac keys. Returns the same save when they were all there.
+function addSeen(save: SaveData, keys: readonly string[]): SaveData {
+    const seen = new Set([...save.seen, ...keys])
+    return seen.size === save.seen.length ? save : { ...save, seen: [...seen] }
+}
+
 function cropProgress(save: SaveData, cropId: string): CropProgress {
     return save.crops[cropId] ?? START_PROGRESS
 }
@@ -182,6 +197,7 @@ export {
     recordScore,
     setSoundOn,
     setTutorialSeen,
+    addSeen,
     boardFor,
     cropProgress,
     cropLevels,

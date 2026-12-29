@@ -270,7 +270,7 @@ If Day 13 runs short, the hub alone is enough at launch: the run summary screen 
 - [ ] How many pre-loaded power-up slots does a Boosted run get (the wireframe shows 3)?
 - [ ] Does a run started from a typed seed count on the leaderboards, or is it practice only?
 - [ ] The wireframe shows the Daily Challenge as playable: is it in the 14-day build, or after launch with the server?
-- [ ] Does the Almanac include upgrades, or only power-ups and events?
+- [x] Does the Almanac include upgrades, or only power-ups and events? All three (Dec 29, 2026).
 - [ ] How many past runs to keep in history (50 is a placeholder)?
 - [ ] Can power-ups be upgraded? If so, the power-up pop-up gets a level and an upgrade button, like the crop pop-up
 - [ ] The Store still tags power-ups bought with paid coins (Boosted reminder) while Inventory no longer does: keep the Store tag?

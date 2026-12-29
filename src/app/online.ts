@@ -3,6 +3,7 @@
 // wait on the device until they can be sent. See specs/online.md.
 import type { SupabaseClient } from "@supabase/supabase-js"
 import type { GameConfig, LogEntry } from "../sim/types"
+import { START_PROGRESS, buyLevel } from "../sim/crop_levels"
 import type { CropProgress } from "../sim/crop_levels"
 import type { RankBoard } from "../sim/submission"
 import type { KeyValueStore } from "./saves"
@@ -12,7 +13,9 @@ type OnlineProfile = {
     guest: boolean
     meta: number
     crops: Record<string, CropProgress>
+    seen: string[] // almanac keys (almanac.ts)
 }
+type Progress = Pick<OnlineProfile, "meta" | "crops">
 type RunRequest = {
     mode: "survival" | "timed"
     standard: boolean
@@ -92,8 +95,10 @@ const LINKED_KEY = "farming-puzzle-game/linked"
 const GUEST_KEY = "farming-puzzle-game/guest" // "1" once the player chose to play as a guest
 const SEEN_KEY = "farming-puzzle-game/last-seen" // when a logged-in player last had the game open
 const LOGIN_MS = 60 * 60 * 1000 // how long a login lasts after that
+const SEEN_PENDING_KEY = "farming-puzzle-game/discoveries" // player id -> keys not sent yet
 const MAX_PENDING = 20
 const START_TIMEOUT_MS = 5000
+const LEVEL_TIMEOUT_MS = 15_000
 
 type Pending = FinishedRun & { playerId: string }
 
@@ -138,6 +143,10 @@ class Online {
     private owners = new Map<string, string>() // run id -> the player who started it
     private connecting: Promise<boolean> | null = null
     private flushing: Promise<void> | null = null
+    private confirmed: Progress | null = null // the server's last word on meta and crops
+    private buying: string[] = [] // crops levelled up on screen, not yet by the server
+    private levelQueue: Promise<unknown> = Promise.resolve()
+    private lastHistory: RunHistory | null = null
 
     constructor(private options: Options) {
         this.pending = this.readPending()
@@ -211,13 +220,17 @@ class Online {
     }
 
     private async enter(playerId: string): Promise<boolean> {
-        if (this.playerId !== playerId) this.profile = null
+        if (this.playerId !== playerId) {
+            this.profile = null
+            this.clearPlayer()
+        }
         this.playerId = playerId
         if (!(await this.loadProfile())) {
             if (this.profile === null && this.status !== "signed-out") this.set("offline", null)
             return false
         }
         void this.flush()
+        void this.sendDiscoveries()
         return true
     }
 
@@ -229,11 +242,13 @@ class Online {
             return false
         }
         const profile = data as OnlineProfile
+        profile.seen = [...new Set([...(profile.seen ?? []), ...this.claimDiscoveries()])]
+        this.confirmed = { meta: profile.meta, crops: profile.crops }
         this.write(LINKED_KEY, "1")
         // Guests can't log back in, so only accounts are timed.
         this.write(SEEN_KEY, profile.guest ? "" : String(this.now()))
         if (!profile.guest) this.write(GUEST_KEY, "")
-        this.set("ready", profile)
+        this.set("ready", { ...profile, ...this.withBuying(this.confirmed) })
         return true
     }
 
@@ -278,7 +293,11 @@ class Online {
     // of the game): the run is then played on this device only.
     async startRun(request: RunRequest): Promise<RunTicket | null> {
         const body = { ...request, rulesVersion: this.options.rulesVersion }
-        const reply = await withTimeout(this.call("start-run", body), START_TIMEOUT_MS)
+        const reply = await withTimeout(
+            // After any level-up on its way, so the run gets the levels shown.
+            this.levelQueue.then(() => this.call("start-run", body)),
+            START_TIMEOUT_MS
+        )
         if (reply?.status !== 200) return null
         const ticket = reply.body as RunTicket
         if (this.playerId !== null) this.owners.set(ticket.runId, this.playerId)
@@ -330,17 +349,106 @@ class Online {
 
     private applyProgress(progress: unknown): void {
         if (this.profile === null) return
-        const { meta, crops } = progress as Pick<OnlineProfile, "meta" | "crops">
-        this.set("ready", { ...this.profile, meta, crops })
+        const { meta, crops } = progress as Progress
+        this.confirmed = { meta, crops }
+        this.showProgress()
     }
 
-    // Buys a crop's next level on the server: "ok", "short" (not enough, or maxed) or "offline".
+    // The server's progress with the level-ups still on their way already bought.
+    private withBuying(progress: Progress): Progress {
+        return this.buying.reduce(({ meta, crops }, cropId) => {
+            const bought = buyLevel(crops[cropId] ?? START_PROGRESS, meta)
+            if (bought === null) return { meta, crops }
+            return { meta: bought.meta, crops: { ...crops, [cropId]: bought.progress } }
+        }, progress)
+    }
+
+    private showProgress(): void {
+        if (this.profile === null || this.confirmed === null) return
+        this.set("ready", { ...this.profile, ...this.withBuying(this.confirmed) })
+    }
+
+    // Buys a crop's next level: "ok", "short" (not enough, or maxed) or "offline". The profile
+    // changes at once, before the server has answered, and goes back if it refuses or can't be
+    // reached. Level-ups are sent one at a time, in order.
     async levelUp(cropId: string): Promise<"ok" | "short" | "offline"> {
-        const reply = await this.call("level-up", { cropId })
-        if (reply?.status === 409) return "short"
-        if (reply?.status !== 200) return "offline"
-        this.applyProgress(reply.body.progress)
-        return "ok"
+        if (this.profile === null && !(await this.connect())) return "offline"
+        const { meta, crops } = this.profile!
+        if (buyLevel(crops[cropId] ?? START_PROGRESS, meta) === null) return "short"
+        const playerId = this.playerId
+        this.buying.push(cropId)
+        this.showProgress()
+        const sent = this.levelQueue.then(() => this.sendLevelUp(cropId, playerId))
+        this.levelQueue = sent.catch(() => {})
+        return sent
+    }
+
+    private async sendLevelUp(
+        cropId: string,
+        playerId: string | null
+    ): Promise<"ok" | "short" | "offline"> {
+        if (this.playerId !== playerId) return "offline"
+        const reply = await withTimeout(this.call("level-up", { cropId }), LEVEL_TIMEOUT_MS)
+        if (this.playerId !== playerId) return "offline"
+        this.buying.shift()
+        if (reply?.status === 200) {
+            this.applyProgress(reply.body.progress)
+            return "ok"
+        }
+        this.showProgress()
+        // The reply may have been lost after the level was bought, or the profile was old.
+        void this.loadProfile().catch(() => false)
+        return reply?.status === 409 ? "short" : "offline"
+    }
+
+    // Adds to the player's almanac, at once here and as soon as possible on the server. Kept on
+    // the device until then.
+    discover(keys: string[]): void {
+        if (keys.length === 0) return
+        // Under "" while a guest hasn't been made yet; they go to whoever connects.
+        const playerId = this.playerId ?? ""
+        const waiting = this.readDiscoveries()
+        waiting[playerId] = [...new Set([...(waiting[playerId] ?? []), ...keys])]
+        this.write(SEEN_PENDING_KEY, JSON.stringify(waiting))
+        if (this.profile === null) return
+        const seen = [...new Set([...this.profile.seen, ...keys])]
+        this.set("ready", { ...this.profile, seen })
+        void this.sendDiscoveries()
+    }
+
+    private async sendDiscoveries(): Promise<void> {
+        const { playerId, client } = this
+        if (playerId === null || client === null) return
+        const keys = this.readDiscoveries()[playerId] ?? []
+        if (keys.length === 0) return
+        const { error } = await client.rpc("add_discoveries", { p_keys: keys })
+        if (error) return // tried again on the next discovery or connection
+        const waiting = this.readDiscoveries()
+        const left = (waiting[playerId] ?? []).filter((k) => !keys.includes(k))
+        if (left.length > 0) waiting[playerId] = left
+        else delete waiting[playerId]
+        this.write(SEEN_PENDING_KEY, JSON.stringify(waiting))
+    }
+
+    // This player's keys not sent yet, with any found before there was a player.
+    private claimDiscoveries(): string[] {
+        const waiting = this.readDiscoveries()
+        const { "": early, ...rest } = waiting
+        const playerId = this.playerId!
+        if (early === undefined) return waiting[playerId] ?? []
+        rest[playerId] = [...new Set([...(rest[playerId] ?? []), ...early])]
+        this.write(SEEN_PENDING_KEY, JSON.stringify(rest))
+        return rest[playerId]
+    }
+
+    private readDiscoveries(): Record<string, string[]> {
+        try {
+            const raw: unknown = JSON.parse(this.read(SEEN_PENDING_KEY) ?? "{}")
+            if (typeof raw !== "object" || raw === null) return {}
+            return Object.fromEntries(Object.entries(raw).filter(([, v]) => Array.isArray(v)))
+        } catch {
+            return {}
+        }
     }
 
     // A board's top 50 and the player's own row, or null when it can't be loaded.
@@ -356,6 +464,11 @@ class Online {
         )
     }
 
+    // What history() last gave for this player, to show while it loads again.
+    get knownHistory(): RunHistory | null {
+        return this.lastHistory
+    }
+
     // The player's stats and past runs, or null when they can't be loaded.
     async history(): Promise<RunHistory | null> {
         if (!(await this.connect())) return null
@@ -363,7 +476,8 @@ class Online {
         const { data, error } = await this.client!.rpc("my_history")
         // Another player may have logged in meanwhile.
         if (error || this.playerId !== playerId) return null
-        return data as RunHistory
+        this.lastHistory = data as RunHistory
+        return this.lastHistory
     }
 
     // Plays without an account. Offline, the guest is made on the next connection.
@@ -465,8 +579,16 @@ class Online {
         if (this.status !== "signed-out") this.forget()
     }
 
+    // Drops what is kept in memory about the player.
+    private clearPlayer(): void {
+        this.confirmed = null
+        this.buying = []
+        this.lastHistory = null
+    }
+
     private forget(): void {
         this.playerId = null
+        this.clearPlayer()
         this.write(SEEN_KEY, "")
         this.write(GUEST_KEY, "")
         this.set("signed-out", null)
@@ -478,6 +600,9 @@ class Online {
         if (error) return false
         this.pending = this.pending.filter((r) => r.playerId !== this.playerId)
         this.writePending()
+        const waiting = this.readDiscoveries()
+        delete waiting[this.playerId ?? ""]
+        this.write(SEEN_PENDING_KEY, JSON.stringify(waiting))
         await this.logOut()
         return true
     }

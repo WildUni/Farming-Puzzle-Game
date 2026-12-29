@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest"
 import {
+    addSeen,
     SAVE_KEY,
     SAVE_VERSION,
     defaultSave,
@@ -59,7 +60,8 @@ describe("loadSave", () => {
             soundOn: true,
             tutorialSeen: false,
             meta: START_META,
-            crops: {}
+            crops: {},
+            seen: []
         })
     })
 
@@ -74,6 +76,7 @@ describe("loadSave", () => {
             highScores: { survival: 120, timed: -4, puzzle: "x", other: 9, standardTimed: 7 },
             soundOn: "no",
             meta: -3,
+            seen: ["event:frost", 4],
             crops: {
                 carrot: { level: 3, xp: 40 },
                 garlic: { level: 0, xp: 0 },
@@ -86,7 +89,8 @@ describe("loadSave", () => {
             soundOn: true,
             tutorialSeen: false,
             meta: START_META,
-            crops: { carrot: { level: 3, xp: 40 }, wheat: { level: CROP_LEVELS.maxLevel, xp: 0 } }
+            crops: { carrot: { level: 3, xp: 40 }, wheat: { level: CROP_LEVELS.maxLevel, xp: 0 } },
+            seen: ["event:frost"]
         })
     })
 
@@ -110,7 +114,8 @@ describe("writeSave", () => {
             highScores: { survival: 300, timed: 45, standardSurvival: 12 },
             soundOn: false,
             meta: 80,
-            crops: { carrot: { level: 4, xp: 25 } }
+            crops: { carrot: { level: 4, xp: 25 } },
+            seen: ["upgrade:bigTips"]
         })
         expect(writeSave(store, save)).toBe(true)
         expect(loadSave(store)).toEqual(save)
@@ -119,6 +124,14 @@ describe("writeSave", () => {
     it("returns false with no store or a thrown write", () => {
         expect(writeSave(null, defaultSave())).toBe(false)
         expect(writeSave(throwingStore, defaultSave())).toBe(false)
+    })
+})
+
+describe("addSeen", () => {
+    it("adds new keys once and returns the same save when there are none", () => {
+        const save = addSeen(defaultSave(), ["event:frost", "event:frost", "powerup:coinBag"])
+        expect(save.seen).toEqual(["event:frost", "powerup:coinBag"])
+        expect(addSeen(save, ["event:frost"])).toBe(save)
     })
 })
 

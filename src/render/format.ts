@@ -1,5 +1,6 @@
 // Text shown on screen, built from plain state. No Phaser imports so it can be unit tested.
 import type { AuthResult, NameResult, OnlineProfile, PlayedRun, RunOutcome } from "../app/online"
+import type { AlmanacEntry } from "../app/almanac"
 import type { RankBoard } from "../sim/submission"
 import type {
     GameMode,
@@ -11,6 +12,7 @@ import type {
     OwnedUpgrade,
     ActiveEffect,
     PowerUpDef,
+    EventDef,
     Tier,
     UpgradeDef,
     UpgradeTarget
@@ -813,6 +815,89 @@ function powerUpButtonText(def: PowerUpDef, upgrades: readonly OwnedUpgrade[]): 
     const seconds = ticks === null ? "" : String(Math.ceil(ticks / TICKS_PER_SECOND))
     return `${def.name}\n${def.text.replace(/\{seconds\}/g, seconds)}`
 }
+
+// What an event does, for its almanac page.
+function eventDescription(def: EventDef): string {
+    const seconds = (def.durationTicks ?? 0) / TICKS_PER_SECOND
+    const plots = (n: number) => (n === 1 ? "1 plot" : `up to ${n} plots`)
+    const { effect } = def
+    switch (effect.kind) {
+        case "cutGrowth":
+            return `Growing crops are ${effect.ticks / TICKS_PER_SECOND} s closer to ready`
+        case "growthRate":
+            return effect.pct === 0
+                ? `Crops stop growing for ${seconds} s`
+                : `Crops grow at ${effect.pct}% speed for ${seconds} s`
+        case "orderRate":
+            return `Order timers run at ${effect.pct}% speed for ${seconds} s`
+        case "tipOrder":
+            return `One open order pays ${effect.coins} more coins`
+        case "harvestBonus":
+            return `Every harvest gives ${effect.crops} more for ${seconds} s`
+        case "harvestAll":
+            return "Every ready crop is harvested for you"
+        case "luckyClover":
+            return `The next harvest on ${plots(effect.plots)} is doubled`
+        case "scarecrow":
+            return `Crows and birds stay away for ${effect.seconds} s`
+        case "blockHarvest":
+            return `Crows sit on ${plots(effect.plots)} for ${seconds} s. Tap them to scare them off`
+        case "stealCrop":
+            return "Moles take the crop on one plot"
+        case "seedPlots":
+            return `Birds plant random crops on ${plots(effect.plots)} left empty`
+        case "addOrder":
+            return `An extra order comes in with ${effect.timePct}% of the usual time`
+        case "rotStorage":
+            return `Storage loses ${effect.pct}% of each crop`
+        case "fog":
+            return `Growth and order timers are hidden for ${seconds} s`
+        case "drought":
+            return `Crops stop growing for ${seconds} s. Tap a plot to water it for ${effect.waterSeconds} s`
+        case "sellRate":
+            return `Crops sell for ${effect.pct}% of their price for ${seconds} s`
+        case "mixOrder":
+            return "One open order now asks for a second crop too"
+        case "raccoon":
+            return `Shoo it within ${seconds} s, or it takes ${effect.pct}% of your storage`
+        case "fakeStock":
+            return `The shop sells fake upgrades that stop working after ${effect.orders} orders`
+        default:
+            return ""
+    }
+}
+
+const UNSEEN_NAME = "???"
+const UNSEEN_TEXT = "Not seen yet. Keep playing to find it"
+
+// An almanac page: the entry's name, what it is, and what it does. An upgrade with tiers shows
+// its Common numbers.
+function almanacPage(entry: AlmanacEntry): { name: string; kind: string; text: string } {
+    const { id, name } = entry
+    switch (entry.kind) {
+        case "powerup": {
+            const def = POWER_UPS.powerUps[id]
+            const text = powerUpButtonText(def, []).slice(def.name.length + 1)
+            const kind = def.durationTicks === null ? "Instant" : "Lasting"
+            return { name, kind: `${kind} power-up`, text }
+        }
+        case "event": {
+            const def = EVENTS.events[id]
+            const kind = def.kind === "good" ? "Good event" : "Bad event"
+            return { name, kind, text: eventDescription(def) }
+        }
+        case "upgrade": {
+            const def = UPGRADES.upgrades[id]
+            const kind =
+                def.tier === null
+                    ? "Upgrade · Common to Legendary"
+                    : `${tierName(def.tier)} upgrade`
+            return { name, kind, text: upgradeDescription(def, def.tier ?? "common") }
+        }
+    }
+}
+
+export { eventDescription, almanacPage, UNSEEN_NAME, UNSEEN_TEXT }
 
 // Lasting effects still to run a tick: an effect on its endsAt tick has done its last one.
 function runningEffects(state: GameState): ActiveEffect[] {

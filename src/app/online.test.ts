@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { START_PROGRESS, levelUpCost } from "../sim/crop_levels"
 import type { SupabaseClient } from "@supabase/supabase-js"
 import { LINKED_KEY, LOGIN_MS, Online, PENDING_KEY } from "./online"
 
@@ -25,6 +26,10 @@ function setup(stored: Record<string, string> = {}) {
         otpTypes: [] as string[],
         google: [] as string[],
         onHistory: async () => {},
+        onLevelUp: async () => true,
+        meta: 1250,
+        seen: [] as string[],
+        discoverError: null as object | null,
         emit: (() => {}) as (event: string) => void,
         calls: [] as [string, Record<string, unknown>][],
         replies: {} as Record<string, { status: number; body: unknown } | null>
@@ -79,20 +84,27 @@ function setup(stored: Record<string, string> = {}) {
                 return {}
             }
         },
-        rpc: async (name: string) => {
+        rpc: async (name: string, args?: { p_keys: string[] }) => {
             if (!server.up) return down
             if (name === "my_history") {
                 await server.onHistory()
                 return { data: { stats: {}, runs: [] }, error: null }
             }
+            if (name === "add_discoveries") {
+                if (server.discoverError) return { data: null, error: server.discoverError }
+                server.seen = [...new Set([...server.seen, ...args!.p_keys])]
+                return { data: null, error: null }
+            }
             if (name !== "my_profile") return { data: null, error: null }
-            const profile = { name: null, guest: server.guest, meta: 1250, crops: {} }
+            const { guest, meta, seen } = server
+            const profile = { name: null, guest, meta, crops: {}, seen }
             return { data: server.gone ? null : profile, error: null }
         },
         functions: {
             invoke: async (name: string, { body }: { body: Record<string, unknown> }) => {
                 server.calls.push([name, body])
-                const reply = server.up ? (server.replies[name] ?? null) : null
+                const ok = name === "level-up" ? await server.onLevelUp() : true
+                const reply = server.up && ok ? (server.replies[name] ?? null) : null
                 if (reply === null) return { data: null, error: { message: "network" } }
                 if (reply.status === 200) return { data: reply.body, error: null }
                 const context = new Response(JSON.stringify(reply.body), { status: reply.status })
@@ -236,6 +248,122 @@ describe("levelUp", () => {
         server.replies["level-up"] = { status: 200, body: { progress: PROGRESS } }
         expect(await online.levelUp("carrot")).toBe("ok")
         expect(online.profile?.meta).toBe(7)
+    })
+
+    // A server that answers level-ups only when told to, counting what it has sold.
+    const slowServer = async () => {
+        const made = setup(GUEST)
+        await made.online.connect()
+        const cost = levelUpCost(START_PROGRESS)!
+        const answers: ((ok: boolean) => void)[] = []
+        made.server.onLevelUp = () => new Promise((resolve) => answers.push(resolve))
+        const progress = (level: number) => ({
+            status: 200,
+            body: { progress: { meta: 1250 - cost, crops: { carrot: { level, xp: 0 } } } }
+        })
+        return { ...made, cost, answers, progress }
+    }
+    const tick = () => new Promise((r) => setTimeout(r, 0))
+
+    it("shows the new level before the server answers", async () => {
+        const { online, server, cost, answers, progress } = await slowServer()
+        const done = online.levelUp("carrot")
+        expect(online.profile?.crops.carrot).toEqual({ level: 2, xp: 0 })
+        expect(online.profile?.meta).toBe(1250 - cost)
+        server.replies["level-up"] = progress(2)
+        await tick()
+        answers[0](true)
+        expect(await done).toBe("ok")
+        expect(online.profile?.crops.carrot.level).toBe(2)
+    })
+
+    it("sends quick taps one at a time and never shows a level twice or drops one", async () => {
+        const { online, server, answers, progress } = await slowServer()
+        const levels: number[] = []
+        online.onChange(() => levels.push(online.profile?.crops.carrot?.level ?? 1))
+        const both = Promise.all([online.levelUp("carrot"), online.levelUp("carrot")])
+        expect(online.profile?.crops.carrot.level).toBe(3)
+        await tick()
+        expect(answers).toHaveLength(1)
+        server.replies["level-up"] = progress(2)
+        answers[0](true)
+        await tick()
+        expect(answers).toHaveLength(2)
+        expect(online.profile?.crops.carrot.level).toBe(3)
+        server.replies["level-up"] = progress(3)
+        answers[1](true)
+        expect(await both).toEqual(["ok", "ok"])
+        expect(levels).toEqual([2, 3, 3, 3])
+    })
+
+    it("takes the level back when the server can't be reached", async () => {
+        const { online, answers } = await slowServer()
+        const done = online.levelUp("carrot")
+        await tick()
+        answers[0](false)
+        expect(await done).toBe("offline")
+        expect(online.profile).toMatchObject({ meta: 1250, crops: {} })
+    })
+
+    it("doesn't ask the server when the player can't pay", async () => {
+        const { online, server } = setup(GUEST)
+        server.meta = 0
+        await online.connect()
+        expect(await online.levelUp("carrot")).toBe("short")
+        expect(server.calls).toEqual([])
+    })
+
+    it("starts a run only after a level-up on its way", async () => {
+        const { online, server, answers, progress } = await slowServer()
+        server.replies["level-up"] = progress(2)
+        void online.levelUp("carrot")
+        const run = online.startRun({
+            mode: "timed",
+            standard: false,
+            crops: ["carrot"],
+            powerUps: []
+        })
+        await tick()
+        expect(server.calls.map(([name]) => name)).toEqual(["level-up"])
+        answers[0](true)
+        await run
+        expect(server.calls.map(([name]) => name)).toEqual(["level-up", "start-run"])
+    })
+})
+
+describe("almanac", () => {
+    it("adds what a run showed, here and on the server", async () => {
+        const { online, server } = setup(GUEST)
+        await online.connect()
+        online.discover(["event:frost"])
+        expect(online.profile?.seen).toEqual(["event:frost"])
+        await new Promise((r) => setTimeout(r, 0))
+        expect(server.seen).toEqual(["event:frost"])
+    })
+
+    it("keeps what couldn't be sent and sends it on the next connection", async () => {
+        const { online, server, make } = setup(GUEST)
+        await online.connect()
+        server.discoverError = { message: "no such function" }
+        online.discover(["event:frost"])
+        await new Promise((r) => setTimeout(r, 0))
+        expect(server.seen).toEqual([])
+        server.discoverError = null
+        const again = make()
+        await again.connect()
+        expect(again.profile?.seen).toEqual(["event:frost"])
+        await new Promise((r) => setTimeout(r, 0))
+        expect(server.seen).toEqual(["event:frost"])
+    })
+
+    it("gives what was found before a guest could be made to that guest", async () => {
+        const { online, server } = setup(GUEST)
+        server.up = false
+        await online.connect()
+        online.discover(["event:crows"])
+        server.up = true
+        await online.connect()
+        expect(online.profile?.seen).toEqual(["event:crows"])
     })
 })
 

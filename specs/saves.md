@@ -1,6 +1,6 @@
 # saves.ts (`src/app/`)
 
-Local saves: the high score for each board, the sound setting, the meta currency and each crop's level and XP, kept in the browser's `localStorage` so they survive a page reload. No Phaser imports, so it can be unit tested in Node (`saves.test.ts`). Unlike `src/sim/`, it may touch browser APIs, but only through `browserStore()`.
+Local saves: the high score for each board, the sound setting, the meta currency, each crop's level and XP and the almanac, kept in the browser's `localStorage` so they survive a page reload. No Phaser imports, so it can be unit tested in Node (`saves.test.ts`). Unlike `src/sim/`, it may touch browser APIs, but only through `browserStore()`.
 
 Storage can be missing, blocked (private browsing, sandboxed iframes) or full. Every read and write is wrapped in try/catch, and the game keeps running on in-memory values when storage fails.
 
@@ -15,7 +15,8 @@ One key, `farming-puzzle-game/save`, holding JSON:
     "soundOn": true,
     "tutorialSeen": true,
     "meta": 1150,
-    "crops": { "carrot": { "level": 2, "xp": 40 } }
+    "crops": { "carrot": { "level": 2, "xp": 40 } },
+    "seen": ["event:frost", "upgrade:bigTips"]
 }
 ```
 
@@ -25,6 +26,7 @@ One key, `farming-puzzle-game/save`, holding JSON:
 | `highScores`   | Best `finalScore` per board (see [scoring.md](scoring.md)); a board with no score is left out     |
 | `meta`         | Meta currency held. A new save starts with `START_META` (1,250), a placeholder until runs pay it  |
 | `crops`        | cropId -> `{ level, xp }` (see [crop_levels.md](crop_levels.md)); a missing crop is level 1, 0 XP |
+| `seen`         | Almanac keys discovered (see [almanac.md](almanac.md)). Defaults to none                          |
 | `soundOn`      | The sound setting. Defaults to `true`                                                             |
 | `tutorialSeen` | The player finished or skipped the tutorial (see [ui.md](ui.md)). Defaults to `false`             |
 
@@ -36,7 +38,7 @@ One key, `farming-puzzle-game/save`, holding JSON:
 
 ### `type SaveData`
 
-`{ highScores: Partial<Record<ScoreBoard, number>>, soundOn: boolean, tutorialSeen: boolean, meta: number, crops: Record<string, CropProgress> }` (the stored data without `version`).
+`{ highScores: Partial<Record<ScoreBoard, number>>, soundOn: boolean, tutorialSeen: boolean, meta: number, crops: Record<string, CropProgress>, seen: string[] }` (the stored data without `version`).
 
 ### `type ScoreBoard`, `boardFor(mode, standard): ScoreBoard`
 
@@ -44,7 +46,11 @@ The boards are each mode plus `standardSurvival` and `standardTimed`. `boardFor`
 
 ### `defaultSave(): SaveData`
 
-`{ highScores: {}, soundOn: true, tutorialSeen: false, meta: START_META, crops: {} }`.
+`{ highScores: {}, soundOn: true, tutorialSeen: false, meta: START_META, crops: {}, seen: [] }`.
+
+### `addSeen(save, keys): SaveData`
+
+The save with the almanac keys added once each; the same object when none was new.
 
 ### `browserStore(): KeyValueStore | null`
 
@@ -53,7 +59,7 @@ The boards are each mode plus `standardSurvival` and `standardTimed`. `boardFor`
 ### `loadSave(store): SaveData`
 
 - `null` store, no key, a read that throws, bad JSON, a non-object or a wrong `version`: the defaults.
-- Otherwise each field is checked on its own: `soundOn` and `tutorialSeen` must be booleans, and each board's high score and `meta` a whole number `>= 0`, and each crop's `level` a whole number `>= 1` and `xp` `>= 0` (a level past the max is clamped, and XP past what the level holds levels it up through `addXp`). A bad field falls back to its default; unknown keys are dropped.
+- Otherwise each field is checked on its own: `soundOn` and `tutorialSeen` must be booleans, and each board's high score and `meta` a whole number `>= 0`, and each crop's `level` a whole number `>= 1` and `xp` `>= 0` (`seen` keeps its strings; a level past the max is clamped, and XP past what the level holds levels it up through `addXp`). A bad field falls back to its default; unknown keys are dropped.
 
 ### `writeSave(store, save): boolean`
 

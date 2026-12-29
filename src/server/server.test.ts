@@ -1,6 +1,7 @@
 // The handlers against the real migration, on an in-process Postgres (PGlite) with a small
 // stand-in for Supabase's auth schema and roles.
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { ALMANAC } from "../app/almanac"
 import { PGlite } from "@electric-sql/pglite"
 import { CROPS_PER_RUN, levelUp, startRun, submitRun } from "./handlers"
 import type { Context, Db } from "./handlers"
@@ -376,7 +377,13 @@ describe("names and leaderboards", () => {
         expect(await setName(id, "Ad_Min 1")).toBe("blocked")
         expect(await setName(id, "Farmer Jo2")).toBe("ok")
         const [{ r }] = await asPlayer<{ r: unknown }>(id, "select public.my_profile() as r")
-        expect(r).toEqual({ name: "Farmer Jo2", guest: false, meta: START_META, crops: {} })
+        expect(r).toEqual({
+            name: "Farmer Jo2",
+            guest: false,
+            meta: START_META,
+            crops: {},
+            seen: []
+        })
     })
 
     it("shows each named account's best run, the caller's own row past the limit", async () => {
@@ -409,6 +416,35 @@ describe("names and leaderboards", () => {
             [4, "Player 0", 50, true]
         ])
         expect(await board(null, "survival", "boosted", 2)).toHaveLength(2)
+    })
+})
+
+describe("almanac", () => {
+    const add = (id: string, keys: (string | null)[]) =>
+        asPlayer(id, `select public.add_discoveries($1)`, [keys])
+    const seen = async (id: string) => {
+        const sql = "select public.my_profile() as r"
+        return (await asPlayer<{ r: { seen: string[] } }>(id, sql))[0].r.seen
+    }
+
+    it("collects each player's keys, once each", async () => {
+        const [id, other] = [await addPlayer(), await addPlayer(true)]
+        await add(id, ["event:frost", "upgrade:bigTips"])
+        await add(id, ["event:frost", "powerup:coinBag"])
+        await add(id, [])
+        expect(await seen(id)).toEqual(["event:frost", "powerup:coinBag", "upgrade:bigTips"])
+        expect(await seen(other)).toEqual([])
+    })
+
+    it("takes every key the game has, and refuses anything else", async () => {
+        const id = await addPlayer()
+        const all = ALMANAC.flatMap((g) => g.entries.map((e) => e.key))
+        await add(id, all)
+        expect(await seen(id)).toHaveLength(all.length)
+        for (const bad of ["frost", "event:", "event:<b>", "event:" + "x".repeat(41), null]) {
+            await expect(add(id, [bad]), String(bad)).rejects.toThrow(/bad keys/)
+        }
+        await expect(add(id, Array(201).fill("event:frost"))).rejects.toThrow(/bad keys/)
     })
 })
 
@@ -570,8 +606,8 @@ describe("access", () => {
                 )
             }
         }
-        for (const own of ["my_profile", "my_history"]) {
-            await expect(asPlayer(null, `select public.${own}()`)).rejects.toThrow(/permission/)
+        for (const own of ["my_profile()", "my_history()", "add_discoveries('{}')"]) {
+            await expect(asPlayer(null, `select public.${own}`)).rejects.toThrow(/permission/)
         }
     })
 

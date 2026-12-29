@@ -16,6 +16,7 @@ export class Popup {
     readonly left: number
     readonly cx: number
     readonly w: number
+    private frame: GameObjects.GameObject[] = [] // the shade, the board and the x
     private parts: GameObjects.GameObject[] = []
     private buttons: Button[] = []
     private lists: ScrollList[] = []
@@ -42,7 +43,7 @@ export class Popup {
         const board = new Slice(scene, "ui-frame", this.cx, y, w, h, FRAME_SCALE).setDepth(DEPTH)
         // The board swallows taps, so only the shade closes the pop-up.
         const blocker = scene.add.zone(this.cx, y, w, h).setDepth(DEPTH).setInteractive()
-        this.parts.push(shade, board, blocker)
+        this.frame.push(shade, board, blocker)
         this.onKey = () => this.close()
         if (closable) {
             shade.on("pointerdown", () => this.close())
@@ -50,7 +51,7 @@ export class Popup {
                 .setDepth(DEPTH + 3)
                 .setInteractive({ useHandCursor: true })
                 .on("pointerdown", () => this.close())
-            this.parts.push(close)
+            this.frame.push(close)
             scene.input.keyboard?.once("keydown-ESC", this.onKey)
         }
         scene.events.once("shutdown", () => (this.open = false))
@@ -88,6 +89,14 @@ export class Popup {
     close(): void {
         this.open = false
         this.scene.input.keyboard?.off("keydown-ESC", this.onKey)
+        this.clear()
+        for (const p of this.frame) p.destroy()
+        this.frame = []
+    }
+
+    // Removes everything added, to draw it again.
+    clear(): void {
+        this.scene.tweens.killTweensOf(this.parts)
         for (const p of this.parts) p.destroy()
         for (const b of this.buttons) b.destroy()
         for (const l of this.lists) l.destroy()
