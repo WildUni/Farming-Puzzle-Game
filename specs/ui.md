@@ -23,11 +23,15 @@ Every list that can grow past its space scrolls inside a fixed window instead of
 - A press that moves more than 10 px is a drag, not a tap: buttons in a list click on release (`tap()`), and only when the pointer didn't drag, so scrolling never sells, buys or picks by accident.
 - A list keeps its scroll position when it is redrawn (the shop redraws after every move), and starts at the top when its tab changes.
 
-## Loading screen (Preloader)
+## Landing page (Preloader)
 
 UI plan, section 1. The logo, the bobbing sprout plot, the progress bar with its percent, a tip and the version.
 
-- **Ready:** once everything has loaded (and the bar has shown for at least 1.2 s) the bar gives way to a pulsing `Tap to start` (`TAP_TO_START_TEXT`). A tap anywhere opens the hub, on the tap's release, so the same touch can't also press something on the hub. Phone browsers only allow sound after a touch.
+- **Loaded:** once everything has loaded (and the bar has shown for at least 1.2 s) the bar gives way to one of these, and changes with the player's login:
+    - **Logged in:** a pulsing `Tap to play` (`TAP_TO_PLAY_TEXT`). A tap anywhere opens the hub, on the tap's release, so the same touch can't also press something on the hub. Also shown with no server set up, when the server can't be reached, or when it hasn't answered after 8 s (`Connecting...` until then).
+    - **Not logged in:** the ways to log in, under the crop plot, in place of the tip: **Continue with Google** (when it is on), **Sign up** and **Log in**, and **Play as guest**. Sign up and Log in open the account pop-up over the page. A returning guest sees these too, with **Continue as guest**, which goes straight to the hub.
+    - **No username yet:** the pop-up that asks for one, then `Tap to play`.
+- Logging out, or a login that ran out, comes back here without the progress bar. Phone browsers only allow sound after a touch.
 - **Load failed:** if any file failed to load, `Couldn't load the farm` (`LOAD_FAILED_TEXT`) and a **Retry** button that reloads the page.
 - The save is read in Boot; an unreadable save starts fresh (see [saves.md](saves.md)).
 
@@ -41,7 +45,7 @@ The hub reference layout (Dec 2026), shared by the Hub, Inventory, Store and Pro
 - **Nav bar** (`HUB_TABS`): a wooden bar (`ui-bottombar-frame`) with four tiles, **Hub**, **Inventory**, **Store**, **Profile**, each its `ui-tab-*` icon above its label. The current page's tile is yellow (#F9D028), the others cream (#FBDEB3), with a brown outline; each other tile opens its page. Every hub page receives the hub's `{ mode, standard }` and hands it on, so the ring stays on the same mode and the sheet opens on the last run's kind.
 - **Tabs inside the board** (`views/BoardTabs.ts`): a segmented control on a wooden track; the open tab is blue, the others cream.
 - **Pop-ups** (`views/Popup.ts`): a smaller board in the same frame over a 45% dark shade; the ×, a tap on the shade or Esc closes it, except on one that needs an answer (`closable` false). A pop-up can hold a scrolling list (`addList`), destroyed with it.
-- **Account gate** (`addAccountGate`): the account pop-up opens by itself on any hub page when the player is signed out or has no username yet (see [online.md](online.md)).
+- **Account gate** (`addAccountGate`): on any hub page a signed-out player goes back to the landing page, and an account without a username has to pick one (see [online.md](online.md)).
 - **Toast:** a short message near the bottom of the board that fades out.
 
 ## Game hub (MainMenu)

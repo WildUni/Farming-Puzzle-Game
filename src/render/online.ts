@@ -46,10 +46,6 @@ function readGoogleError(): AuthResult | null {
 
 let googleError = url && key ? readGoogleError() : null
 
-function hasGoogleError(): boolean {
-    return googleError !== null
-}
-
 // What went wrong with the last Google login, once.
 function takeGoogleError(): AuthResult | null {
     const error = googleError
@@ -151,7 +147,6 @@ async function beginRun(
 export {
     online,
     initOnline,
-    hasGoogleError,
     takeGoogleError,
     applyOnlineProgress,
     watchOnline,

@@ -37,7 +37,8 @@ Layout, top to bottom:
 | State | What shows | Player action |
 | --- | --- | --- |
 | Loading | Progress bar and tip | None |
-| Ready | Bar swaps for a pulsing "Tap to start" | Tap anywhere goes to the hub |
+| Ready, logged in | Bar swaps for a pulsing "Tap to play" | Tap anywhere goes to the hub |
+| Ready, not logged in | Bar and tip swap for the login choices under the crop plot | Google, Sign up, Log in, or Play as guest |
 | Load failed | "Couldn't load the farm" and a Retry button | Retry reloads the assets |
 | First launch | Same as Ready, then the hub opens with a short how-to-play prompt | Play or skip the tutorial |
 

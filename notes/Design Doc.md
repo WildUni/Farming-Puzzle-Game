@@ -265,10 +265,10 @@ Vercel serves the game as a static site, and Supabase holds everything else: pla
 
 ### Accounts
 
-The hub first asks how to play: Google, email, or as a guest. A guest is an anonymous Supabase user, so playing takes one tap and signing up can wait.
+The landing page first asks how to play: Google, email, or as a guest. A guest is an anonymous Supabase user, so playing takes one tap and signing up can wait.
 
 - **Anonymous players are checked like everyone else.** Their runs go through the same replay and are kept on the server, so their progress is never just the device's word.
-- **Create an account** from that pop-up or from Profile, with Google or with an email and password (Apple later). An emailed code verifies the address, then the player picks a unique username. Supabase links the new login to the same user id, so runs, stats and coins carry over with nothing uploaded.
+- **Create an account** there or from Profile, with Google or with an email and password (Apple later). An emailed code verifies the address, then the player picks a unique username. Supabase links the new login to the same user id, so runs, stats and coins carry over with nothing uploaded.
 - **Sign in on another device** and the cloud runs and stats come with you.
 - **Signing in to an existing account on a device with anonymous progress:** the account's progress replaces the anonymous player's, and the pop-up says so first. Moving anonymous progress into an empty account could come later.
 - **A login lasts an hour after the game was last open,** and logging out removes it from the device. Guests stay, since they can't log back in.

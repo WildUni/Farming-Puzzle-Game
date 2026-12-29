@@ -356,8 +356,10 @@ const RESET_SAVE_TEXT = "Reset save data"
 const RESET_CONFIRM_TEXT = "Tap again to reset"
 const RESET_DONE_TEXT = "Save data cleared"
 
-// The loading screen once everything has loaded, and when a file failed to load.
-const TAP_TO_START_TEXT = "Tap to start"
+// The landing page once everything has loaded, and when a file failed to load.
+const CONNECTING_TEXT = "Connecting..."
+const GOOGLE_FAILED_TEXT = "Google login didn't work. Try again"
+const TAP_TO_PLAY_TEXT = "Tap to play"
 const LOAD_FAILED_TEXT = "Couldn't load the farm"
 
 // The toast for the hub's trophy button when no server is set up.
@@ -646,7 +648,8 @@ export { TICKER_IDLE_TEXT, modeRulesText, LEADERBOARD_SOON_TEXT }
 export { CROPS_TO_BRING, CROPS_FULL_TEXT, cropsNeeded, defaultCropPicks, toggleCropPick }
 export { cropPickText, powerUpsLeft, powerUpOwnedText, skinRow }
 export { GROWTH_RING_FRAMES, growthRingFrame }
-export { RESET_SAVE_TEXT, RESET_CONFIRM_TEXT, RESET_DONE_TEXT, TAP_TO_START_TEXT, LOAD_FAILED_TEXT }
+export { RESET_SAVE_TEXT, RESET_CONFIRM_TEXT, RESET_DONE_TEXT, TAP_TO_PLAY_TEXT, LOAD_FAILED_TEXT }
+export { CONNECTING_TEXT, GOOGLE_FAILED_TEXT }
 
 type HowToPanel = { title: string; body: string }
 

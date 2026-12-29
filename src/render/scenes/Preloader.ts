@@ -1,17 +1,40 @@
-// The loading screen (UI plan, section 1): the logo, the bobbing sprout plot, the progress bar
+// The landing page (UI plan, section 1): the logo, the bobbing sprout plot, the progress bar
 // with its percent, a tip and the version. Once everything has loaded (and the bar has shown for
-// at least MIN_SHOW_MS) the bar swaps for a pulsing "Tap to start", and a tap anywhere goes to
-// the hub; phone browsers only allow sound after the player touches the page. If a file fails to
-// load, the bar swaps for "Couldn't load the farm" and Retry, which reloads the page.
+// at least MIN_SHOW_MS) the space under the plot shows either a pulsing "Tap to play", where a
+// tap anywhere goes to the hub, or, for a player who isn't logged in, the ways to log in. Phone
+// browsers only allow sound after the player touches the page. If a file fails to load, the bar
+// swaps for "Couldn't load the farm" and Retry, which reloads the page. Logging out comes back
+// here, without the bar.
 import { GameObjects, Scene } from "phaser"
+import type { Online } from "../../app/online"
 import { loadArt } from "../art"
-import { LOAD_FAILED_TEXT, TAP_TO_START_TEXT } from "../format"
+import {
+    CONNECTING_TEXT,
+    GOOGLE_FAILED_TEXT,
+    LOAD_FAILED_TEXT,
+    TAP_TO_PLAY_TEXT,
+    authResultText
+} from "../format"
+import { online, takeGoogleError, watchOnline } from "../online"
+import { accountOpen, needsName, openAccount } from "../views/AccountView"
+import { Button } from "../views/Button"
+import type { ButtonStyle } from "../views/Button"
 
 const VERSION = "v0.1.0"
 const TIP = "Harvest crops to fill orders."
 
 // The bar is shown filling for at least this long, so the screen doesn't just flash past.
 const MIN_SHOW_MS = 1200
+
+// How long to wait for the server before letting the player in without it.
+const CONNECT_MS = 8000
+
+// The login buttons: rows under the plot.
+const LOGIN_TOP = 1044
+const LOGIN_ROW = 70
+const LOGIN_W = 460
+const LOGIN_H = 60
+const LOADED_KEY = "art-loaded" // in the registry once the art is in
 
 // Layout of the bar sheet (see Boot): the cream inside of the frame, in frame pixels.
 const BAR = { x: 360, y: 1057, width: 643 }
@@ -30,6 +53,10 @@ export class Preloader extends Scene {
     private percent!: GameObjects.Text
     private barParts: GameObjects.GameObject[] = []
     private failed = false
+    private tip: GameObjects.GameObject[] = []
+    private parts: { destroy(): void }[] = [] // what's under the plot once loaded
+    private waited = false // the server took too long
+    private entering = false // a guest is on the way to the hub
 
     constructor() {
         super("Preloader")
@@ -42,6 +69,9 @@ export class Preloader extends Scene {
         this.failed = false
         this.barParts = []
         this.shownStart = this.time.now
+        this.parts = []
+        this.waited = false
+        this.entering = false
 
         const bg = this.add.image(width / 2, height / 2, "loading-bg")
         bg.setScale(Math.max(width / bg.width, height / bg.height))
@@ -67,7 +97,7 @@ export class Preloader extends Scene {
         })
 
         this.addBar()
-        this.addTip(width / 2, 1162)
+        this.tip = this.addTip(width / 2, 1162)
 
         this.add
             .text(width - 18, height - 16, VERSION, {
@@ -88,7 +118,7 @@ export class Preloader extends Scene {
     }
 
     preload() {
-        loadArt(this)
+        if (!this.registry.get(LOADED_KEY)) loadArt(this)
     }
 
     create() {
@@ -97,7 +127,8 @@ export class Preloader extends Scene {
 
     update(time: number) {
         if (this.done) return
-        const shown = Math.min(this.loaded, (time - this.shownStart) / MIN_SHOW_MS)
+        const back = this.registry.get(LOADED_KEY) === true // no bar the second time
+        const shown = back ? 1 : Math.min(this.loaded, (time - this.shownStart) / MIN_SHOW_MS)
         this.setProgress(shown)
         if (shown >= 1) {
             this.done = true
@@ -106,19 +137,41 @@ export class Preloader extends Scene {
         }
     }
 
-    // Ready: the bar gives way to a pulsing "Tap to start"; a tap anywhere opens the hub. The
-    // run starts on the tap's release, so the same touch can't also press something on the hub.
+    // Loaded: the bar gives way to what the player has to do next, now and whenever their login
+    // changes.
     private showReady() {
+        this.registry.set(LOADED_KEY, true)
         for (const part of this.barParts) (part as GameObjects.Image).setVisible(false)
-        const label = this.add
-            .text(BAR.x, BAR.y, TAP_TO_START_TEXT, {
-                fontFamily: "Arial Black, Arial",
-                fontSize: 44,
-                color: "#fff8e6",
-                stroke: "#4a2a10",
-                strokeThickness: 9
-            })
-            .setOrigin(0.5)
+        watchOnline(this, () => this.refresh())
+        this.time.delayedCall(CONNECT_MS, () => {
+            this.waited = true
+            if (online?.status === "connecting") this.refresh()
+        })
+        this.refresh()
+    }
+
+    private refresh() {
+        if (this.entering || accountOpen()) return // the pop-up calls back when it is done
+        for (const part of this.parts) part.destroy()
+        this.parts = []
+        this.input.off("pointerdown", this.armTap, this)
+        this.input.off("pointerup", this.enterHub, this)
+        this.showTip(true)
+
+        // No server set up, or none in reach: play on this device.
+        if (online === null || online.status === "offline") this.showTap()
+        else if (online.status === "connecting") {
+            if (this.waited) this.showTap()
+            else this.addLabel(CONNECTING_TEXT, 34)
+        } else if (needsName(online)) openAccount(this, online, () => this.refresh())
+        else if (online.profile !== null && !online.profile.guest) this.showTap()
+        else this.showLogin(online)
+    }
+
+    // A tap anywhere opens the hub. It has to start here, so the tap that finished a login can't
+    // count, and ends the page on its release, so it can't also press something on the hub.
+    private showTap() {
+        const label = this.addLabel(TAP_TO_PLAY_TEXT, 44)
         this.tweens.add({
             targets: label,
             scale: 1.08,
@@ -127,7 +180,83 @@ export class Preloader extends Scene {
             repeat: -1,
             ease: "Sine.easeInOut"
         })
-        this.input.once("pointerup", () => this.scene.start("MainMenu"))
+        this.input.once("pointerdown", this.armTap, this)
+    }
+
+    private armTap() {
+        this.input.once("pointerup", this.enterHub, this)
+    }
+
+    private enterHub() {
+        this.scene.start("MainMenu")
+    }
+
+    // The ways to log in, or to play as a guest.
+    private showLogin(online: Online) {
+        this.showTip(false)
+        const guest = online.profile !== null
+        const open = (page: "sign-up" | "log-in" | "google-taken") =>
+            openAccount(this, online, () => this.refresh(), page)
+        let y = LOGIN_TOP
+        const status = this.addLabel("", 22, LOGIN_TOP + (online.google ? 3 : 2) * LOGIN_ROW - 18)
+
+        if (online.google) {
+            this.addLoginButton(BAR.x, y, LOGIN_W, "Continue with Google", "neutral", async () => {
+                status.setText("Opening Google...")
+                const result = await online.goToGoogle().catch(() => "offline" as const)
+                if (!status.active) return
+                if (result !== "ok") status.setText(authResultText(result))
+                if (result === "taken") open("google-taken")
+            })
+            y += LOGIN_ROW
+        }
+        const half = (LOGIN_W - 12) / 2
+        const dx = (half + 12) / 2
+        this.addLoginButton(BAR.x - dx, y, half, "Sign up", "green", () => open("sign-up"))
+        this.addLoginButton(BAR.x + dx, y, half, "Log in", "yellow", () => open("log-in"))
+        y += LOGIN_ROW
+        const label = guest ? "Continue as guest" : "Play as guest"
+        this.addLoginButton(BAR.x, y, LOGIN_W, label, "neutral", async () => {
+            if (this.entering) return
+            this.entering = true
+            status.setText(CONNECTING_TEXT)
+            await online.playAsGuest()
+            this.entering = false
+            if (this.scene.isActive()) this.enterHub()
+        })
+
+        const problem = takeGoogleError()
+        if (problem === "taken" && guest) open("google-taken")
+        else if (problem !== null) status.setText(GOOGLE_FAILED_TEXT)
+    }
+
+    private addLoginButton(
+        x: number,
+        y: number,
+        w: number,
+        text: string,
+        style: ButtonStyle,
+        onClick: () => void
+    ) {
+        this.parts.push(new Button(this, x, y, w, LOGIN_H, text, onClick, { style, fontSize: 24 }))
+    }
+
+    private addLabel(text: string, fontSize: number, y = BAR.y): GameObjects.Text {
+        const label = this.add
+            .text(BAR.x, y, text, {
+                fontFamily: "Arial Black, Arial",
+                fontSize,
+                color: "#fff8e6",
+                stroke: "#4a2a10",
+                strokeThickness: Math.round(fontSize / 5)
+            })
+            .setOrigin(0.5)
+        this.parts.push(label)
+        return label
+    }
+
+    private showTip(visible: boolean) {
+        for (const part of this.tip) (part as GameObjects.Text).setVisible(visible)
     }
 
     // Load failed: the message and a Retry button that reloads the page.
@@ -205,7 +334,7 @@ export class Preloader extends Scene {
         this.percent.setText(`${Math.round(progress * 100)}%`)
     }
 
-    private addTip(x: number, y: number) {
+    private addTip(x: number, y: number): GameObjects.GameObject[] {
         const w = 532
         const h = 70
         const g = this.add.graphics()
@@ -216,7 +345,7 @@ export class Preloader extends Scene {
         g.lineStyle(4, 0xb7834a, 1)
         g.strokeRoundedRect(x - w / 2, y - h / 2, w, h, h / 2)
 
-        this.add
+        const text = this.add
             .text(x, y, TIP, {
                 fontFamily: "Arial",
                 fontStyle: "bold",
@@ -224,5 +353,6 @@ export class Preloader extends Scene {
                 color: "#3b2410"
             })
             .setOrigin(0.5)
+        return [g, text]
     }
 }

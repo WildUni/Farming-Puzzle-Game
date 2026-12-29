@@ -49,7 +49,7 @@ A hash of `src/sim` and `src/data` without tests (`scripts/rules_version.mjs`), 
 
 ## Accounts
 
-- **Signed out:** with no stored login the hub opens the account pop-up: Continue with Google, Sign up with email, Log in, or Play as guest. It can't be closed without choosing. A guest is only made once the player picks that; the choice is remembered (`GUEST_KEY`), so one made offline takes effect on the next connection.
+- **Signed out:** with no stored login the landing page shows Continue with Google, Sign up, Log in and Play as guest under the crop plot (see [ui.md](ui.md)). The hub pages can't be reached without choosing. A guest is only made once the player picks that; the choice is remembered (`GUEST_KEY`), so one made offline takes effect on the next connection.
 - **Guests** are anonymous sign-ins. Their runs are checked but never ranked.
 - **Sign up:** email and password (8 characters to 72 bytes), then the emailed code, then the username. A guest who signs up keeps their player id and progress: the address is added to the guest, and the password is set once the code is accepted, as Supabase requires.
 - **Log in:** email and password. An address that was never verified gets a new code. **Forgot password** emails a code and then asks for a new password; it doesn't reveal whether the address has an account.
@@ -57,7 +57,7 @@ A hash of `src/sim` and `src/data` without tests (`scripts/rules_version.mjs`), 
 - Logging in to another account leaves a guest's progress behind; the pop-up says so.
 - **Username:** an account without one gets a pop-up that only takes a name or a log out. A guest has none.
 - **How long a login lasts** (`LOGIN_MS`): an hour after the game was last open. `touch()` runs every minute and whenever the page is shown or hidden; it renews the time, or logs out when more than an hour went by. The device enforces this, not the server. Guests are exempt, since they can't log back in.
-- **Log out** ends the login on the server and removes its token from the device, even offline. The local currency and crop levels go back to a new player's, and the account pop-up opens. A log out in one tab counts in all of them.
+- **Log out** ends the login on the server and removes its token from the device, even offline. The local currency and crop levels go back to a new player's, and the landing page opens. A log out in one tab counts in all of them.
 - Names: 3 to 16 letters, numbers, spaces, `_` or `-`; unique whatever the case; checked against `blocked_words`.
 - Deleting an account removes its profile, progress and runs.
 - `delete_stale_guests(days)` removes guests who stopped playing. Only the database owner can run it; schedule it with Supabase Cron.

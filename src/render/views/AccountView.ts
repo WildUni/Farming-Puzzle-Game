@@ -1,6 +1,6 @@
 // The account pop-up: sign up, log in, forgotten password, the username, log out and delete
-// account. It opens by itself on the hub pages (addAccountGate) when the player has to choose
-// how to play or still needs a username, and from the Profile header. See specs/online.md.
+// account. It opens from the landing page's login buttons and the Profile header, and by itself
+// when an account still needs a username. See specs/online.md.
 import type { Scene } from "phaser"
 import type { AuthResult, CodeKind, Online } from "../../app/online"
 import {
@@ -10,7 +10,7 @@ import {
     nameResultText,
     passwordProblem
 } from "../format"
-import { hasGoogleError, online as shared, takeGoogleError, watchOnline } from "../online"
+import { online as shared, watchOnline } from "../online"
 import { ART, body, ink } from "../theme"
 import type { Button, ButtonStyle } from "./Button"
 import { Popup } from "./Popup"
@@ -22,6 +22,10 @@ const LEAVES_GUEST = "This guest's progress is left behind."
 // What a button does: the status text to show, or what to do next.
 type Act = () => Promise<string | (() => void)>
 
+// Where the pop-up opens. "account" shows what fits the player: an offer to sign up for a
+// guest, a missing username, or the account.
+type AccountPage = "account" | "sign-up" | "log-in" | "google-taken"
+
 class AccountView {
     private popup: Popup
     private busy = false
@@ -32,14 +36,13 @@ class AccountView {
     constructor(
         private scene: Scene,
         private online: Online,
-        private onDone: () => void
+        private onDone: () => void,
+        private page: AccountPage
     ) {
-        const google = takeGoogleError()
-        if (google === "taken" && this.isGuest) this.showGoogleTaken()
-        else {
-            this.show()
-            if (google !== null) this.status.setText("Google login didn't work. Try again")
-        }
+        if (page === "sign-up") this.showSignUp()
+        else if (page === "log-in") this.showLogIn()
+        else if (page === "google-taken") this.showGoogleTaken()
+        else this.show()
     }
 
     get isOpen(): boolean {
@@ -51,9 +54,9 @@ class AccountView {
     }
 
     private show(): void {
-        const { profile, status } = this.online
-        if (profile === null && status !== "signed-out") this.showOffline()
-        else if (profile === null || profile.guest) this.showStart()
+        const { profile } = this.online
+        if (profile === null) this.showOffline()
+        else if (profile.guest) this.showGuest()
         else this.showAccount(profile.name)
     }
 
@@ -80,28 +83,17 @@ class AccountView {
         })
     }
 
-    // Sign up, log in or, when signed out, play as a guest. A guest can also close it.
-    private showStart(): void {
+    private showGuest(): void {
         const { google } = this.online
-        const guest = this.isGuest
         this.open(
-            guest ? "Playing as a guest" : "Welcome!",
-            guest
-                ? "Sign up to keep your progress and get on the leaderboards."
-                : "Sign up or log in to keep your progress and get on the leaderboards.",
-            330 + (google ? 80 : 0) + (guest ? 80 : 160),
-            guest
+            "Playing as a guest",
+            "Sign up to keep your progress and get on the leaderboards.",
+            google ? 490 : 410
         )
-        let y = 220
-        const next = () => (y += 80) - 80
-        if (google) this.googleButton(next())
-        this.button(next(), "Sign up with email", "green", async () => () => this.showSignUp())
-        this.button(next(), "Log in", "yellow", async () => () => this.showLogIn())
-        if (guest) return
-        this.button(next(), "Play as guest", "neutral", async () => {
-            await this.online.playAsGuest()
-            return this.finish
-        })
+        const y = google ? 300 : 220
+        if (google) this.googleButton(220)
+        this.button(y, "Sign up with email", "green", async () => () => this.showSignUp())
+        this.button(y + 80, "Log in", "yellow", async () => () => this.showLogIn())
     }
 
     private googleButton(y: number): void {
@@ -126,7 +118,7 @@ class AccountView {
     }
 
     private showSignUp(typed = ""): void {
-        this.open("Sign up", "We'll email you a code to check the address.", 640, this.isGuest)
+        this.open("Sign up", "We'll email you a code to check the address.", 640)
         const email = this.emailField(210, typed)
         const password = this.passwordField(290, "Password (8 or more characters)", true)
         this.button(380, "Sign up", "green", async () => {
@@ -145,7 +137,7 @@ class AccountView {
     }
 
     private showLogIn(typed = ""): void {
-        this.open("Log in", this.isGuest ? LEAVES_GUEST : "Welcome back!", 640, this.isGuest)
+        this.open("Log in", this.isGuest ? LEAVES_GUEST : "Welcome back!", 640)
         const email = this.emailField(210, typed)
         const password = this.passwordField(290, "Password", false)
         this.button(380, "Log in", "green", async () => {
@@ -261,8 +253,10 @@ class AccountView {
         this.onDone()
     }
 
+    // Back to where the pop-up was opened: the landing page, or the first page from Profile.
     private back(y: number): void {
-        this.button(y, "Back", "neutral", async () => () => this.show())
+        const first = () => (this.page === "account" ? this.show() : this.popup.close())
+        this.button(y, "Back", "neutral", async () => first)
     }
 
     // A button that does one thing at a time. The first green one is also what Enter does.
@@ -334,26 +328,42 @@ class AccountView {
 let current: AccountView | null = null
 
 // Opens the account pop-up, unless it already is.
-function openAccount(scene: Scene, online: Online, onDone: () => void): void {
-    if (!current?.isOpen) current = new AccountView(scene, online, onDone)
+function openAccount(
+    scene: Scene,
+    online: Online,
+    onDone: () => void,
+    page: AccountPage = "account"
+): void {
+    if (!current?.isOpen) current = new AccountView(scene, online, onDone, page)
 }
 
-// Opens the pop-up on a hub page whenever the player has to act: signed out, an account without
-// a username, or back from a Google login that failed. `redraw` restarts the page.
+function accountOpen(): boolean {
+    return current?.isOpen === true
+}
+
+// A new account that hasn't picked its username yet.
+function needsName(online: Online): boolean {
+    const { profile } = online
+    return profile !== null && !profile.guest && profile.name === null
+}
+
+// For the hub pages: a signed-out player goes back to the landing page to log in, and an
+// account without a username has to pick one. `redraw` restarts the page.
 function addAccountGate(scene: Scene, redraw: () => void): void {
     if (shared === null) return
     const online = shared
-    const needed = () => {
-        const { status, profile } = online
-        if (status === "signed-out") return true
-        if (profile === null) return false
-        return hasGoogleError() || (!profile.guest && profile.name === null)
+    const check = () => {
+        if (online.status === "signed-out") scene.scene.start("Preloader")
+        else if (needsName(online)) openAccount(scene, online, redraw)
     }
-    if (needed()) openAccount(scene, online, redraw)
-    // A change while the page is up redraws it, which also closes any sheet with a text field.
+    check()
+    // The pop-up redraws the page itself once it is done.
     watchOnline(scene, () => {
-        if (needed() && !current?.isOpen) redraw()
+        if (accountOpen()) return
+        if (needsName(online))
+            redraw() // also closes any sheet with a text field
+        else check()
     })
 }
 
-export { openAccount, addAccountGate }
+export { openAccount, accountOpen, needsName, addAccountGate }
