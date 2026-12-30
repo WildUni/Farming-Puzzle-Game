@@ -1,5 +1,5 @@
-// The landscape layout: three 720 px columns side by side on a wider canvas. A page still draws
-// on its own 720 x 1280, and its camera puts that in a column, so a page is the same code in
+// The landscape layout: three columns side by side on a wider canvas. A page still draws on its
+// own 720 x 1280, and its camera puts that in a column (a little smaller at the sides), so a page is the same code in
 // both layouts. The layout follows the window's shape and can change at any time. See
 // specs/ui.md, "Landscape".
 import { Scene } from "phaser"
@@ -12,15 +12,16 @@ type Column = "left" | "middle" | "right"
 const W = 720
 const H = 1280
 const WIDE_W = 2276 // 16:9
-const SIDE = (WIDE_W - 3 * W) / 2 // what is left over beside the outer columns
-const COLUMN_X: Record<Column, number> = { left: SIDE, middle: SIDE + W, right: SIDE + 2 * W }
-
-// The canvas cut into its columns and the strips beside them.
-const STRIPS = [
-    { x: 0, w: SIDE },
-    ...Object.values(COLUMN_X).map((x) => ({ x, w: W })),
-    { x: WIDE_W - SIDE, w: SIDE }
-]
+const SIDE_W = (WIDE_W - W) / 2 // the space on each side of the middle column
+// A side page is centred in its space, and smaller so its wooden board and the farm show around
+// it.
+const SIDE_ZOOM = 0.93
+const COLUMNS: Record<Column, { x: number; w: number; zoom: number }> = {
+    left: { x: 0, w: SIDE_W, zoom: SIDE_ZOOM },
+    middle: { x: SIDE_W, w: W, zoom: 1 },
+    right: { x: SIDE_W + W, w: SIDE_W, zoom: SIDE_ZOOM }
+}
+const BLEED = 60 // how far a side column's camera sees past the page's edges, rounded up
 
 const LAYOUT_EVENT = "plot-rush-layout"
 const SIDEWAYS_EVENT = "plot-rush-sideways"
@@ -98,7 +99,13 @@ function whileUp(scene: Scene, event: string, fn: () => void): void {
 // Puts the scene's 720 x 1280 in a column (the whole canvas in portrait), and keeps it there
 // when the layout changes; `onChange` runs after that. Call it first in create().
 function placeColumn(scene: Scene, column: Column = "middle", onChange?: () => void): void {
-    const place = () => scene.cameras.main.setViewport(wide ? COLUMN_X[column] : 0, 0, W, H)
+    const place = () => {
+        const { x, w, zoom } = wide ? COLUMNS[column] : { x: 0, w: W, zoom: 1 }
+        scene.cameras.main
+            .setViewport(x, 0, w, H)
+            .setZoom(zoom)
+            .setScroll((W - w) / 2, 0)
+    }
     place()
     whileUp(scene, LAYOUT_EVENT, () => {
         place()
@@ -131,8 +138,8 @@ function onSideways(scene: Scene, fn: () => void): void {
     whileUp(scene, SIDEWAYS_EVENT, fn)
 }
 
-// A text field at (x, y) on the scene's own 720 x 1280. Phaser places page elements without the
-// camera's position, so that is added here.
+// A text field at (x, y) on the scene's own 720 x 1280. Phaser scales page elements with the
+// camera but leaves out where it sits on the canvas, so that is added here.
 function addField(
     scene: Scene,
     x: number,
@@ -140,22 +147,33 @@ function addField(
     field: HTMLInputElement | HTMLTextAreaElement
 ): GameObjects.DOMElement {
     const dom = scene.add.dom(x, y, field)
-    const place = () => void (dom.scene && dom.setX(x + scene.cameras.main.x))
+    const place = () => {
+        const camera = scene.cameras.main
+        if (dom.scene) dom.setX(x + camera.x / camera.zoom)
+    }
     place()
     onLayout(scene, place)
     return dom
 }
 
+// Where the scene's own (0, 0) is on the canvas, and how much smaller the page is drawn there.
+function pageOnCanvas(scene: Scene): { x: number; y: number; zoom: number } {
+    const { x, y, width, height, zoom } = scene.cameras.main
+    return { x: x + (width - W * zoom) / 2, y: y + (height - H * zoom) / 2, zoom }
+}
+
 // Where the pointer is on the scene's own 720 x 1280.
 function localPoint(scene: Scene, pointer: Input.Pointer): { x: number; y: number } {
-    const camera = scene.cameras.main
-    return { x: pointer.x - camera.x, y: pointer.y - camera.y }
+    const { x, y, zoom } = pageOnCanvas(scene)
+    return { x: (pointer.x - x) / zoom, y: (pointer.y - y) / zoom }
 }
 
 export {
     W,
     H,
-    STRIPS,
+    SIDE_W,
+    COLUMNS,
+    BLEED,
     isWide,
     initLayout,
     placeColumn,
@@ -164,6 +182,7 @@ export {
     onSideways,
     addSidePanels,
     addField,
-    localPoint
+    localPoint,
+    pageOnCanvas
 }
 export type { Column }

@@ -5,7 +5,7 @@ import type { GameMode } from "../../sim/types"
 import { HOW_TO_PANELS, SHOW_AROUND_TEXT, howToPageText } from "../format"
 import { MARGIN, body, ink, light } from "../theme"
 import { Slice, addCover, addIcon } from "../art"
-import { H, W, placeColumn } from "../wide"
+import { H, W, isWide, placeColumn } from "../wide"
 import { Button } from "../views/Button"
 import { startTutorial } from "../views/TutorialView"
 
@@ -37,8 +37,9 @@ export class HowTo extends Scene {
     }
 
     create() {
-        placeColumn(this)
-        addCover(this, "bg-farm")
+        // In landscape the Backdrop's farm shows instead.
+        const farm = addCover(this, "bg-farm").setVisible(!isWide())
+        placeColumn(this, "middle", () => farm.setVisible(!isWide()))
         const [centerX, centerY] = [W / 2, H / 2]
 
         const titleY = centerY - CARD_H / 2 - 90

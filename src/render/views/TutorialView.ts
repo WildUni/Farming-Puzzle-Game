@@ -15,7 +15,7 @@ import { accountOpen } from "./AccountView"
 import { Button } from "./Button"
 import type { ButtonOptions } from "./Button"
 import { spreadShade } from "./shade"
-import { H, W, isWide, whileUp } from "../wide"
+import { BLEED, H, W, isWide, whileUp } from "../wide"
 import { TAB_SCENES, navTile } from "./HubTabBar"
 import type { Rect } from "./HubTabBar"
 
@@ -150,14 +150,16 @@ class TutorialView {
         const shade = this.add(scene.add.graphics(), 0)
         spreadShade(shade, SHADE)
         shade.fillStyle(COLORS.shade, SHADE)
-        let y = 0
+        const [left, w] = [-BLEED, W + 2 * BLEED]
+        let y = -BLEED
         for (const hole of holes) {
-            shade.fillRect(0, y, W, hole.top - y)
-            shade.fillRect(0, hole.top, hole.left, hole.h)
-            shade.fillRect(hole.left + hole.w, hole.top, W - hole.left - hole.w, hole.h)
+            const right = hole.left + hole.w
+            shade.fillRect(left, y, w, hole.top - y)
+            shade.fillRect(left, hole.top, hole.left - left, hole.h)
+            shade.fillRect(right, hole.top, left + w - right, hole.h)
             y = hole.top + hole.h
         }
-        shade.fillRect(0, y, W, H - y)
+        shade.fillRect(left, y, w, H + BLEED - y)
         shade.lineStyle(6, ART.yellow, 1)
         for (const { left, top, w, h } of holes) {
             shade.strokeRoundedRect(left - 1, top - 1, w + 2, h + 2, 16)

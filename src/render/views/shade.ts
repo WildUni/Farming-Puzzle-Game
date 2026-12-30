@@ -2,7 +2,7 @@
 // Veil scene covers the rest of the window whenever a shade is up. See specs/ui.md, "Landscape".
 import type { GameObjects, Scene } from "phaser"
 import { COLORS } from "../theme"
-import { H, W } from "../wide"
+import { BLEED, H, W } from "../wide"
 
 type Shade = GameObjects.GameObject & { visible: boolean }
 
@@ -14,11 +14,11 @@ function spreadShade(shade: Shade, alpha: number): void {
     shade.once("destroy", () => shades.delete(shade))
 }
 
-// A cover over the whole page that takes its taps. "pointerdown" on it fires for a tap anywhere
+// A cover over the whole page, and the space around it in a side column, that takes its taps. "pointerdown" on it fires for a tap anywhere
 // on the darkened window.
 function addShade(scene: Scene, depth: number, alpha = 0.45): GameObjects.Rectangle {
     const shade = scene.add
-        .rectangle(0, 0, W, H, COLORS.shade, alpha)
+        .rectangle(-BLEED, -BLEED, W + 2 * BLEED, H + 2 * BLEED, COLORS.shade, alpha)
         .setOrigin(0)
         .setDepth(depth)
         .setInteractive()

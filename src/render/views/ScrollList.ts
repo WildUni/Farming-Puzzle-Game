@@ -11,7 +11,7 @@
 //   click in tap(): it runs on release, and only when the pointer didn't drag.
 import { Cameras } from "phaser"
 import type { GameObjects, Input, Scene } from "phaser"
-import { H, W, localPoint, onLayout } from "../wide"
+import { H, W, localPoint, onLayout, pageOnCanvas } from "../wide"
 import type { Button } from "./Button"
 
 const DRAG_START = 10 // px the pointer moves before a press turns into a drag
@@ -72,15 +72,18 @@ export class ScrollList {
     }
 
     // Phaser draws a masked container, and its mask, on textures the size of the canvas, and leaves
-    // out where the scene's camera sits on it. So both are scrolled to the page's column (see
+    // out where the scene's camera sits on it. So both are aimed at the page's column (see
     // wide.ts), again whenever the layout changes.
     private aimMask(): void {
         if (this.destroyed) return
-        const { x, y } = this.scene.cameras.main
+        const { x, y, zoom } = pageOnCanvas(this.scene)
         const { width, height } = this.scene.scale
+        // A camera zooms around its centre.
+        const scrollX = (width / 2 - x) / zoom - width / 2
+        const scrollY = (height / 2 - y) / zoom - height / 2
         this.content.setFilterSize(width, height)
-        this.content.filterCamera!.setScroll(-x, -y)
-        this.maskView.setSize(width, height).setScroll(-x, -y)
+        this.content.filterCamera!.setZoom(zoom).setScroll(scrollX, scrollY)
+        this.maskView.setSize(width, height).setZoom(zoom).setScroll(scrollX, scrollY)
         this.maskView.preRender()
     }
 
@@ -211,12 +214,13 @@ export class ScrollList {
 
     private onDown(pointer: Input.Pointer, over: GameObjects.GameObject[]): void {
         if (!this.shown || !this.under(pointer) || !this.owns(over[0])) return
-        this.drag = { startY: pointer.y, startScroll: this.scroll, moved: false }
+        const startY = localPoint(this.scene, pointer).y
+        this.drag = { startY, startScroll: this.scroll, moved: false }
     }
 
     private onMove(pointer: Input.Pointer): void {
         if (this.drag === null || !pointer.isDown) return
-        const dy = pointer.y - this.drag.startY
+        const dy = localPoint(this.scene, pointer).y - this.drag.startY
         if (!this.drag.moved && Math.abs(dy) < DRAG_START) return
         if (!this.drag.moved) {
             this.drag.moved = true

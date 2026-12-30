@@ -1,11 +1,10 @@
-// Darkens the columns beside a pop-up in landscape, and the edges of the window, so the shade
-// behind it covers everything. Always running, over every other scene. Shows nothing in
+// Darkens the columns beside a pop-up in landscape, so the shade behind it covers everything. Always running, over every other scene. Shows nothing in
 // portrait, where a page's own shade is enough.
 import { Scene } from "phaser"
 import type { GameObjects } from "phaser"
 import { COLORS } from "../theme"
 import { shadesUp } from "../views/shade"
-import { H, STRIPS, isWide } from "../wide"
+import { COLUMNS, H, isWide } from "../wide"
 
 export class Veil extends Scene {
     private covers: { x: number; rect: GameObjects.Rectangle }[] = []
@@ -15,7 +14,7 @@ export class Veil extends Scene {
     }
 
     create() {
-        this.covers = STRIPS.map(({ x, w }) => ({
+        this.covers = Object.values(COLUMNS).map(({ x, w }) => ({
             x,
             rect: this.add
                 .rectangle(x, 0, w, H, COLORS.shade)

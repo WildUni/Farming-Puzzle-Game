@@ -4,6 +4,7 @@ import cropList from "../../data/crops.json"
 import { initSave } from "../saves"
 import { initOnline } from "../online"
 import { initLayout } from "../wide"
+import farm from "../../assets/PlotRush/Plot-Rush-Menu-Assets/background/bg-farm-landscape.webp"
 import loadingBg from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background.webp"
 import loadingTitle from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-title.webp"
 import loadingPlot from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-plot.webp"
@@ -14,8 +15,9 @@ export class Boot extends Scene {
         super("Boot")
     }
 
-    // Only what the loading screen itself needs; everything else loads in Preloader.
+    // Only what the loading screen and the Backdrop behind it need; everything else loads in Preloader.
     preload() {
+        this.load.image("bg-farm-landscape", farm)
         this.load.image("loading-bg", loadingBg)
         this.load.image("loading-title", loadingTitle)
         this.load.image("loading-plot", loadingPlot)
