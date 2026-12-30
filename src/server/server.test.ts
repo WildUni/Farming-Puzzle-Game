@@ -10,6 +10,7 @@ import { buildCropTable } from "../sim/plot"
 import { applyAction, createGame, step } from "../sim/main"
 import { finalScore } from "../sim/scoring"
 import { START_META } from "../app/saves"
+import { MAX_FEEDBACK } from "../app/online"
 import { CROPS_TO_BRING } from "../render/format"
 import type { Action, CropTable, GameConfig, GameState, LogEntry } from "../sim/types"
 
@@ -583,11 +584,49 @@ describe("run history", () => {
     })
 })
 
+describe("feedback", () => {
+    const send = async (id: string, text: string) => {
+        const quoted = text.replace(/'/g, "''")
+        const [{ r }] = await asPlayer<{ r: string }>(
+            id,
+            `select public.send_feedback('${quoted}') as r`
+        )
+        return r
+    }
+
+    it("saves a trimmed message, from guests too, up to 5 a day each", async () => {
+        const [guest, other] = [await addPlayer(true), await addPlayer()]
+        expect(await send(guest, "  It's fun!\n")).toBe("ok")
+        const { rows } = await pg.query("select message from public.feedback where user_id = $1", [
+            guest
+        ])
+        expect(rows).toEqual([{ message: "It's fun!" }])
+        for (let i = 0; i < 4; i++) expect(await send(guest, `More ${i}`)).toBe("ok")
+        expect(await send(guest, "One too many")).toBe("limited")
+        expect(await send(other, "Hello")).toBe("ok")
+        await pg.query("update public.feedback set created_at = now() - interval '2 days'")
+        expect(await send(guest, "Next day")).toBe("ok")
+    })
+
+    it("refuses empty and overlong messages", async () => {
+        const id = await addPlayer()
+        await expect(send(id, " \n ")).rejects.toThrow(/bad message/)
+        await expect(send(id, "x".repeat(MAX_FEEDBACK + 1))).rejects.toThrow(/bad message/)
+        expect(await send(id, "x".repeat(MAX_FEEDBACK))).toBe("ok")
+    })
+})
+
 describe("access", () => {
     it("keeps players out of the tables and the server's functions", async () => {
         const id = await addPlayer()
         for (const who of [id, null]) {
-            for (const table of ["runs", "profiles", "player_progress", "blocked_words"]) {
+            for (const table of [
+                "runs",
+                "profiles",
+                "player_progress",
+                "blocked_words",
+                "feedback"
+            ]) {
                 await expect(asPlayer(who, `select * from public.${table}`)).rejects.toThrow(
                     /permission denied/
                 )
@@ -606,7 +645,12 @@ describe("access", () => {
                 )
             }
         }
-        for (const own of ["my_profile()", "my_history()", "add_discoveries('{}')"]) {
+        for (const own of [
+            "my_profile()",
+            "my_history()",
+            "add_discoveries('{}')",
+            "send_feedback('hi')"
+        ]) {
             await expect(asPlayer(null, `select public.${own}`)).rejects.toThrow(/permission/)
         }
     })
@@ -615,8 +659,9 @@ describe("access", () => {
         const id = await addPlayer()
         await setName(id, "Leaving Soon")
         await started(id)
+        await asPlayer(id, "select public.send_feedback('Bye')")
         await asPlayer(id, "select public.delete_my_account()")
-        for (const table of ["runs", "profiles", "player_progress"]) {
+        for (const table of ["runs", "profiles", "player_progress", "feedback"]) {
             const { rows } = await pg.query(`select 1 from public.${table} where user_id = $1`, [
                 id
             ])

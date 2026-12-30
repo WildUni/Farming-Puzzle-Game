@@ -66,6 +66,12 @@ A hash of `src/sim` and `src/data` without tests (`scripts/rules_version.mjs`), 
 
 `online.discover(keys)` adds them to the profile at once and sends them. Keys that couldn't be sent stay on the device (`SEEN_PENDING_KEY`, per player) until the next discovery or connection. Those found before a guest could be made go to that guest.
 
+## Feedback
+
+`send_feedback(message)` saves a player's message (guests included) in the `feedback` table, trimmed, 1 to 1,000 characters (`MAX_FEEDBACK`). It returns `ok`, or `limited` past 5 messages in a day. Players can't read the table; the creators read it in the Supabase dashboard. Deleting an account deletes its messages.
+
+`online.sendFeedback(message)` sends one, and gives `offline` when it couldn't. The server needs a player to count messages by, so someone signed out becomes a guest first.
+
 ## Accounts
 
 - **Signed out:** with no stored login the landing page shows Continue with Google, Sign up, Log in and Play as guest under the crop plot (see [ui.md](ui.md)). The hub pages can't be reached without choosing. A guest is only made once the player picks that; the choice is remembered (`GUEST_KEY`), so one made offline takes effect on the next connection.
@@ -91,7 +97,7 @@ A hash of `src/sim` and `src/data` without tests (`scripts/rules_version.mjs`), 
 
 ## Access
 
-Row-level security is on and players have no rights on any table. They can only call `my_profile`, `my_history`, `add_discoveries`, `set_display_name`, `delete_my_account` and `leaderboard` (the last also while signed out). Everything that writes runs or progress is for the Edge Functions only.
+Row-level security is on and players have no rights on any table. They can only call `my_profile`, `my_history`, `add_discoveries`, `send_feedback`, `set_display_name`, `delete_my_account` and `leaderboard` (the last also while signed out). Everything that writes runs or progress is for the Edge Functions only.
 
 ## Client
 
@@ -107,8 +113,8 @@ Row-level security is on and players have no rights on any table. They can only 
 ## Tests
 
 - `src/sim/submission.test.ts`: action shapes, boards, and `verifyRun`'s refusals.
-- `src/server/server.test.ts`: the real migration on in-process Postgres (PGlite): handlers, tampering, retries, limits, names, boards, run history, almanac, table access, deletion.
-- `src/app/online.test.ts`: connecting, timeouts, waiting runs, sign-up, log in, passwords, Google, how long logins last, log out, run history, level-ups and discoveries, against a fake client.
+- `src/server/server.test.ts`: the real migration on in-process Postgres (PGlite): handlers, tampering, retries, limits, names, boards, run history, almanac, feedback, table access, deletion.
+- `src/app/online.test.ts`: connecting, timeouts, waiting runs, sign-up, log in, passwords, Google, how long logins last, log out, run history, level-ups, discoveries and feedback, against a fake client.
 - The Edge Function wrapper (`_shared/serve.ts`) has no test; check it on the first deploy.
 
 ## Open items

@@ -4,9 +4,10 @@
 import { GameObjects, Scene } from "phaser"
 import type { GameState } from "../../sim/types"
 import { gameOverText, gameOverTitle } from "../format"
-import { COLORS, body, light } from "../theme"
+import { body, light } from "../theme"
 import { Slice, addIcon } from "../art"
 import { Button } from "./Button"
+import { addShade } from "./shade"
 import { H, W } from "../wide"
 
 const PANEL_W = 540
@@ -30,11 +31,7 @@ export class GameOverView {
         const cx = width / 2
         const cy = height / 2
 
-        this.shade = scene.add
-            .rectangle(0, 0, width, height, COLORS.shade, 0.55)
-            .setOrigin(0)
-            .setDepth(DEPTH)
-            .setInteractive()
+        this.shade = addShade(scene, DEPTH, 0.55)
 
         const top = cy - PANEL_H / 2
         this.title = scene.add

@@ -29,6 +29,8 @@ function setup(stored: Record<string, string> = {}) {
         onLevelUp: async () => true,
         meta: 1250,
         seen: [] as string[],
+        feedback: [] as string[],
+        feedbackReply: "ok",
         discoverError: null as object | null,
         emit: (() => {}) as (event: string) => void,
         calls: [] as [string, Record<string, unknown>][],
@@ -84,7 +86,7 @@ function setup(stored: Record<string, string> = {}) {
                 return {}
             }
         },
-        rpc: async (name: string, args?: { p_keys: string[] }) => {
+        rpc: async (name: string, args?: { p_keys?: string[]; p_message?: string }) => {
             if (!server.up) return down
             if (name === "my_history") {
                 await server.onHistory()
@@ -92,8 +94,12 @@ function setup(stored: Record<string, string> = {}) {
             }
             if (name === "add_discoveries") {
                 if (server.discoverError) return { data: null, error: server.discoverError }
-                server.seen = [...new Set([...server.seen, ...args!.p_keys])]
+                server.seen = [...new Set([...server.seen, ...args!.p_keys!])]
                 return { data: null, error: null }
+            }
+            if (name === "send_feedback") {
+                server.feedback.push(args!.p_message!)
+                return { data: server.feedbackReply, error: null }
             }
             if (name !== "my_profile") return { data: null, error: null }
             const { guest, meta, seen } = server
@@ -533,5 +539,33 @@ describe("run history", () => {
         await online.connect()
         server.onHistory = () => online.logOut()
         expect(await online.history()).toBeNull()
+    })
+})
+
+describe("feedback", () => {
+    it("is sent as the player, and says when the day's limit is reached", async () => {
+        const { server, online } = setup(GUEST)
+        await online.connect()
+        expect(await online.sendFeedback("Nice farm")).toBe("ok")
+        expect(server.feedback).toEqual(["Nice farm"])
+        server.feedbackReply = "limited"
+        expect(await online.sendFeedback("Again")).toBe("limited")
+        expect(server.guests).toBe(1)
+    })
+
+    it("makes a signed-out player a guest first", async () => {
+        const { server, online } = setup()
+        await online.connect()
+        expect(online.status).toBe("signed-out")
+        expect(await online.sendFeedback("Hi")).toBe("ok")
+        expect(server.guests).toBe(1)
+        expect(online.profile?.guest).toBe(true)
+    })
+
+    it("reports when the server can't be reached", async () => {
+        const { server, online } = setup(GUEST)
+        server.up = false
+        expect(await online.sendFeedback("Hi")).toBe("offline")
+        expect(server.feedback).toEqual([])
     })
 })

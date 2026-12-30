@@ -25,12 +25,13 @@ The web build is also the phone version, so every screen has to work by touch in
 
 ## Landscape (`wide.ts`, `layoutRule.ts`)
 
-The game has two layouts, picked by the window's shape: portrait (720 × 1280) and landscape (2276 × 1280, three 720 px columns with a strip of farm at each side). The rules, scoring and saves are the same in both.
+The game has two layouts, picked by the window's shape: portrait (720 × 1280) and landscape (2276 × 1280, three 720 px columns with a strip of wood at each side). The rules, scoring and saves are the same in both.
 
 - `fitsWide({ w, h, phone })`: landscape when the window is at least 1.3 times wider than tall, and never on a phone. `isPhone(touch, screenW, screenH)`: a touch screen whose shorter side is under 500 px.
 - Every page draws on its own 720 × 1280 whatever the layout; `placeColumn` puts its camera in a column (the left, middle or right). Code must not use `scene.scale.width`, `pointer.x` / `pointer.y` or `scene.add.dom` directly for a page's own positions: use `W` / `H`, `localPoint` and `addField`.
-- Behind the columns the Backdrop scene draws one wide farm picture.
-- **Hub:** Profile on the left, the hub (mode select) in the middle, the Inventory on the right, all at once and with no bottom tab bar. The side pages have a title plank over their board. The Inventory's tabs gain a third, **Store** (`WIDE_INVENTORY_SECTIONS`), which opens the Store page in the same column with the same tabs on top. The trophy, logo, meta currency and settings stay over the middle; there is no name pill, as Profile shows the player. Pop-ups and the pre-run sheet cover only their own column, so the crops stay in view while picking.
+- The side columns stand on a wall of wooden planks (the Backdrop scene). It is drawn in code, not loaded, so the loading screen has it from the first frame. The middle column's page draws its own portrait background.
+- **Shades:** a pop-up's shade darkens the whole window, not just its own column, and nothing behind it can be used. Shades are made with `addShade` (`views/shade.ts`; `spreadShade` for one drawn another way), and the Veil scene, on top of every other, covers the columns and edges the shade's own page can't reach. A tap there counts as a tap on the shade.
+- **Hub:** Profile on the left, the hub (mode select) in the middle, the Inventory on the right, all at once and with no bottom tab bar. The side pages have a title plank over their board. The Inventory's tabs gain a third, **Store** (`WIDE_INVENTORY_SECTIONS`), which opens the Store page in the same column with the same tabs on top. The trophy, logo, meta currency and settings stay over the middle; there is no name pill, as Profile shows the player. Pop-ups and the pre-run sheet open in their own column.
 - **During a run** the middle column is the portrait play screen, unchanged. The side pages give way to two panels (`scenes/RunPanels.ts`):
     - Left, **Your upgrades**: each owned upgrade with what it does, alike copies counted together (`stackUpgrades`), and **Working now**: lasting power-up effects and Scarecrow with their seconds left (`runningLines`).
     - Right, **Storage**: how full it is, a row for each crop in the run (and Fertilizer when it can be made or is held), and **Farm news**: the last 6 events, newest first. An event is added when its warning starts, not during its hint in the ticker (`farmNews`); its line is the banner's text while it is on, then `Frost · at 1:05` (`newsEntryText`).
@@ -55,6 +56,9 @@ UI plan, section 1. The logo, the bobbing sprout plot, the progress bar with its
     - **Logged in:** a pulsing `Tap to play` (`TAP_TO_PLAY_TEXT`). A tap anywhere opens the hub, on the tap's release, so the same touch can't also press something on the hub. Also shown with no server set up, when the server can't be reached, or when it hasn't answered after 8 s (`Connecting...` until then).
     - **Not logged in:** the ways to log in, under the crop plot, in place of the tip: **Continue with Google** (when it is on), **Sign up** and **Log in**, and **Play as guest**. Sign up and Log in open the account pop-up over the page. A returning guest sees these too, with **Continue as guest**, which goes straight to the hub.
     - **No username yet:** the pop-up that asks for one, then `Tap to play`.
+- **Side panels** (landscape only, `scenes/LandingPanels.ts`): parchment sheets on the wooden walls, there from the first frame, so they are drawn without the loaded art. The words are in `render/news.ts`; add an entry there with each update. A tap on a sheet doesn't start the game.
+    - Left, **News**: the updates, newest first, each with its date, a title, what is **New** and what is **Fixed**. It scrolls.
+    - Right, **From the creators**: a message to the players, and under it **Send feedback** (once the art has loaded). It opens a pop-up with a text box (`views/FeedbackView.ts`, up to `MAX_FEEDBACK` characters) and **Send**; `feedbackResultText` says how it went, and the text stays when it couldn't be sent. A signed-out player is told that sending makes them a guest. See [online.md](online.md), "Feedback".
 - Logging out, or a login that ran out, comes back here without the progress bar. Phone browsers only allow sound after a touch.
 - **Load failed:** if any file failed to load, `Couldn't load the farm` (`LOAD_FAILED_TEXT`) and a **Retry** button that reloads the page.
 - The save is read in Boot; an unreadable save starts fresh (see [saves.md](saves.md)).
@@ -549,6 +553,7 @@ Three sections, top to bottom:
 - [x] Garlic uses its own art everywhere: growth stages on the plots, and an icon and crop-bar picture made from its harvested picture in orders, storage, the crop bar and the Inventory. The round menu portrait is no longer used.
 - [ ] A use for garlic's growth-and-harvest strip.
 - [ ] Phones: try it on a real iPhone and Android phone. The smallest hub text (13 to 16 px, such as the XP bars and Profile's labels) is still small there.
+- [ ] Portrait has no way to the news or the feedback pop-up yet.
 - [ ] Landscape: try it on a real tablet. Text entry in the account pop-up has not been tried there.
 - [ ] Not built from the UI plan yet: the Daily Challenge (locked until its fixed modifiers and shared seed are decided), Boosted runs in local high scores (a Classic run with pre-loaded power-ups still counts for the Classic best; the online boards do split them), the crop detail sheet, equipping skins (the farm banner doesn't show equipped skins yet), the run detail and Play this seed, the first-launch how-to-play prompt, the music toggle (the game has no music yet), the store's buying flow, rotating loading tips and the sprout animation, the new-best glow on the hub, and the angled front view for plot art.
 - [ ] Mode cards show the best score only: the longest run (Survival) and best combo (Timed) need saves to record them.

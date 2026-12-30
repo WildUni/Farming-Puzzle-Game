@@ -14,6 +14,7 @@ import { ART, COLORS, body, ink } from "../theme"
 import { accountOpen } from "./AccountView"
 import { Button } from "./Button"
 import type { ButtonOptions } from "./Button"
+import { spreadShade } from "./shade"
 import { H, W, isWide, whileUp } from "../wide"
 import { TAB_SCENES, navTile } from "./HubTabBar"
 import type { Rect } from "./HubTabBar"
@@ -93,10 +94,7 @@ class TutorialView {
         this.step = step
         this.scene.registry.set(STEP_KEY, step)
         const { page, spot, title, body: text } = TUTORIAL_STEPS[step]
-        if (page !== this.page) {
-            this.addShade([])
-            return
-        }
+        if (page !== this.page) return // its page darkens this one too
         this.shown = step
         const { scene } = this
         const hole = spot === null ? null : this.spots[spot]
@@ -150,6 +148,7 @@ class TutorialView {
     private addShade(holes: Rect[]): void {
         const { scene } = this
         const shade = this.add(scene.add.graphics(), 0)
+        spreadShade(shade, SHADE)
         shade.fillStyle(COLORS.shade, SHADE)
         let y = 0
         for (const hole of holes) {

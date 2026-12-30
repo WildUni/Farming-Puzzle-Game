@@ -22,6 +22,7 @@ import { ART, COLORS, body, ink, light } from "../theme"
 import { Slice, addIcon, upgradeIcon } from "../art"
 import { largestFont } from "./fitText"
 import { Button } from "./Button"
+import { addShade } from "./shade"
 import { H, W } from "../wide"
 
 const CARD_W = 212
@@ -59,11 +60,7 @@ export class UpgradePickView {
         this.onReroll = onReroll
         const [width, height] = [W, H]
 
-        this.shade = scene.add
-            .rectangle(0, 0, width, height, COLORS.shade, 0.55)
-            .setOrigin(0)
-            .setDepth(DEPTH)
-            .setInteractive()
+        this.shade = addShade(scene, DEPTH, 0.55)
         const titleY = height / 2 - CARD_H / 2 - 70
         this.plank = new Slice(scene, "ui-frame-wood", width / 2, titleY, 500, 84).setDepth(
             DEPTH + 1

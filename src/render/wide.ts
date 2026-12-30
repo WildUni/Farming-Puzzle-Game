@@ -15,6 +15,13 @@ const WIDE_W = 2276 // 16:9
 const SIDE = (WIDE_W - 3 * W) / 2 // what is left over beside the outer columns
 const COLUMN_X: Record<Column, number> = { left: SIDE, middle: SIDE + W, right: SIDE + 2 * W }
 
+// The canvas cut into its columns and the strips beside them.
+const STRIPS = [
+    { x: 0, w: SIDE },
+    ...Object.values(COLUMN_X).map((x) => ({ x, w: W })),
+    { x: WIDE_W - SIDE, w: SIDE }
+]
+
 const LAYOUT_EVENT = "plot-rush-layout"
 const SIDEWAYS_EVENT = "plot-rush-sideways"
 
@@ -46,6 +53,10 @@ function heldSideways(): boolean {
         : type.startsWith("landscape")
 }
 
+function isField(e: Element | null): boolean {
+    return e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement
+}
+
 // Called by Boot. Sets the layout for the window, and keeps it so as the window changes.
 function initLayout(game: Game): void {
     const notice = document.createElement("div")
@@ -55,7 +66,7 @@ function initLayout(game: Game): void {
 
     const check = () => {
         // A tablet's keyboard shrinks the window while the player types; wait for it to close.
-        if (isTouch() && document.activeElement instanceof HTMLInputElement) return
+        if (isTouch() && isField(document.activeElement)) return
         // Phaser refits the canvas when it notices the page's size changed, and can miss it when
         // the layout changes too, so measure first and always refit.
         game.scale.getParentBounds()
@@ -100,6 +111,22 @@ function onLayout(scene: Scene, fn: () => void): void {
     whileUp(scene, LAYOUT_EVENT, fn)
 }
 
+// Opens `panels` (scenes) beside this one in landscape, and closes them in portrait and when
+// this scene goes. Call it after placeColumn.
+function addSidePanels(scene: Scene, panels: string[]): void {
+    const show = () => {
+        for (const panel of panels) {
+            if (wide) scene.scene.launch(panel)
+            else scene.scene.stop(panel)
+        }
+    }
+    show()
+    onLayout(scene, show)
+    scene.events.once("shutdown", () => {
+        for (const panel of panels) scene.scene.stop(panel)
+    })
+}
+
 function onSideways(scene: Scene, fn: () => void): void {
     whileUp(scene, SIDEWAYS_EVENT, fn)
 }
@@ -110,7 +137,7 @@ function addField(
     scene: Scene,
     x: number,
     y: number,
-    field: HTMLInputElement
+    field: HTMLInputElement | HTMLTextAreaElement
 ): GameObjects.DOMElement {
     const dom = scene.add.dom(x, y, field)
     const place = () => void (dom.scene && dom.setX(x + scene.cameras.main.x))
@@ -128,12 +155,14 @@ function localPoint(scene: Scene, pointer: Input.Pointer): { x: number; y: numbe
 export {
     W,
     H,
+    STRIPS,
     isWide,
     initLayout,
     placeColumn,
     whileUp,
     onLayout,
     onSideways,
+    addSidePanels,
     addField,
     localPoint
 }

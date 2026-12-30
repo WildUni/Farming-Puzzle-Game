@@ -40,10 +40,11 @@ import {
     toggleCropPick
 } from "../format"
 import { OWNED_POWER_UPS } from "../placeholders"
-import { ART, COLORS, body, ink } from "../theme"
+import { ART, body, ink } from "../theme"
 import { Slice, addIcon, cropIcon, fitIcon, powerUpIcon } from "../art"
 import { addField } from "../wide"
 import { Button } from "./Button"
+import { addShade } from "./shade"
 import { PickPage } from "./PickPage"
 import type { PickRow } from "./PickPage"
 
@@ -106,12 +107,7 @@ export class PreRunSheet {
         })
         this.page = new PickPage(scene, DEPTH + 10, () => this.fieldDom.setVisible(this.isOpen))
 
-        this.shade = scene.add
-            .rectangle(0, 0, W, H, COLORS.shade, 0.45)
-            .setOrigin(0)
-            .setDepth(DEPTH)
-            .setInteractive()
-            .on("pointerdown", () => this.close())
+        this.shade = addShade(scene, DEPTH).on("pointerdown", () => this.close())
         const sheet = new Slice(scene, "ui-sheet-top", W / 2, (TOP + H) / 2 + 10, W, H - TOP + 20)
         sheet.setDepth(DEPTH)
         const blocker = scene.add

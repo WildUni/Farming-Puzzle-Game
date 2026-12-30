@@ -17,7 +17,7 @@ import {
 } from "../format"
 import { online, takeGoogleError, watchOnline } from "../online"
 import { accountOpen, needsName, openAccount } from "../views/AccountView"
-import { H, W, isWide, placeColumn } from "../wide"
+import { H, W, addSidePanels, placeColumn } from "../wide"
 import { Button } from "../views/Button"
 import type { ButtonStyle } from "../views/Button"
 
@@ -35,7 +35,7 @@ const LOGIN_TOP = 1044
 const LOGIN_ROW = 70
 const LOGIN_W = 460
 const LOGIN_H = 60
-const LOADED_KEY = "art-loaded" // in the registry once the art is in
+export const LOADED_KEY = "art-loaded" // in the registry once the art is in
 
 // Layout of the bar sheet (see Boot): the cream inside of the frame, in frame pixels.
 const BAR = { x: 360, y: 1057, width: 643 }
@@ -75,9 +75,9 @@ export class Preloader extends Scene {
         this.entering = false
 
         const bg = this.add.image(width / 2, height / 2, "loading-bg")
-        bg.setScale(Math.max(width / bg.width, height / bg.height)).setVisible(!isWide())
-        // In landscape the Backdrop's farm shows instead.
-        placeColumn(this, "middle", () => bg.setVisible(!isWide()))
+        bg.setScale(Math.max(width / bg.width, height / bg.height))
+        placeColumn(this)
+        addSidePanels(this, ["LandingLeft", "LandingRight"])
 
         const title = this.add.image(width / 2, 250, "loading-title").setScale(0.98)
         this.tweens.add({

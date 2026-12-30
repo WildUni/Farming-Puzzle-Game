@@ -1,5 +1,12 @@
 // Text shown on screen, built from plain state. No Phaser imports so it can be unit tested.
-import type { AuthResult, NameResult, OnlineProfile, PlayedRun, RunOutcome } from "../app/online"
+import type {
+    AuthResult,
+    FeedbackResult,
+    NameResult,
+    OnlineProfile,
+    PlayedRun,
+    RunOutcome
+} from "../app/online"
 import type { AlmanacEntry } from "../app/almanac"
 import type { RankBoard } from "../sim/submission"
 import type {
@@ -515,6 +522,24 @@ function comboText(state: GameState): string {
 const INVENTORY_SECTIONS = ["Crops", "Power-ups"] as const
 // In landscape the Store shares the Inventory's column, as one more tab.
 const WIDE_INVENTORY_SECTIONS = [...INVENTORY_SECTIONS, "Store"] as const
+
+// Under the feedback box for a player who is signed out: the server only takes it from a player.
+const FEEDBACK_GUEST_TEXT = "Sending this signs you in as a guest."
+
+function feedbackResultText(result: FeedbackResult | "empty"): string {
+    switch (result) {
+        case "ok":
+            return "Thank you! We read every message."
+        case "empty":
+            return "Write something first"
+        case "limited":
+            return "That's a lot of feedback for one day. Try again tomorrow."
+        case "offline":
+            return "Couldn't send it. Your text is still here, so try again."
+    }
+}
+
+export { FEEDBACK_GUEST_TEXT, feedbackResultText }
 
 const TURN_PHONE_TEXT = "Turn your phone upright to play"
 

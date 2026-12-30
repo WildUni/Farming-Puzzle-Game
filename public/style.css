@@ -28,7 +28,8 @@ body {
 }
 
 /* Text fields still need selecting. */
-#game-container input {
+#game-container input,
+#game-container textarea {
     user-select: text;
     -webkit-user-select: text;
 }

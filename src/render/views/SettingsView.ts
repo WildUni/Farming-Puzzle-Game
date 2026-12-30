@@ -8,8 +8,9 @@ import { defaultSave, setSoundOn } from "../../app/saves"
 import { RESET_CONFIRM_TEXT, RESET_DONE_TEXT, RESET_SAVE_TEXT, soundButtonText } from "../format"
 import { getSave, putSave } from "../saves"
 import { applyOnlineProgress } from "../online"
-import { COLORS, body, ink, light } from "../theme"
+import { body, ink, light } from "../theme"
 import { Slice, addIcon } from "../art"
+import { addShade } from "./shade"
 import { H, W } from "../wide"
 import { Button } from "./Button"
 
@@ -33,12 +34,7 @@ export class SettingsView {
         const cy = H / 2 - 60
         const top = cy - PANEL_H / 2
 
-        this.shade = scene.add
-            .rectangle(0, 0, W, H, COLORS.shade, 0.45)
-            .setOrigin(0)
-            .setDepth(DEPTH)
-            .setInteractive()
-            .on("pointerdown", () => this.close())
+        this.shade = addShade(scene, DEPTH).on("pointerdown", () => this.close())
         // The panel swallows its own clicks so they don't close it.
         const panel = new Slice(scene, "ui-frame-wood", W / 2, cy, PANEL_W, PANEL_H).setDepth(DEPTH)
         const blocker = scene.add

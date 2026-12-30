@@ -10,6 +10,8 @@ import { Profile } from "./scenes/Profile"
 import { Store } from "./scenes/Store"
 import { Shop } from "./scenes/Shop"
 import { RunLeft, RunRight } from "./scenes/RunPanels"
+import { LandingLeft, LandingRight } from "./scenes/LandingPanels"
+import { Veil } from "./scenes/Veil"
 
 // Portrait canvas (a wider one in landscape, see wide.ts) that scales to fit the window. `dom` lets scenes place HTML
 // elements (the seed input) that scale along with the canvas.
@@ -36,7 +38,10 @@ const config: Phaser.Types.Core.GameConfig = {
         MainGame,
         RunLeft,
         RunRight,
-        Shop
+        Shop,
+        LandingLeft,
+        LandingRight,
+        Veil // drawn over all the others
     ]
 }
 

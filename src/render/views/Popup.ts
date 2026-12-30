@@ -4,7 +4,8 @@
 // without those ways out. See specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
 import { Slice, addIcon } from "../art"
-import { H, W } from "../wide"
+import { addShade } from "./shade"
+import { W } from "../wide"
 import { Button } from "./Button"
 import { ScrollList } from "./ScrollList"
 
@@ -35,11 +36,7 @@ export class Popup {
         this.cx = W / 2
         this.left = this.cx - w / 2
         this.top = y - h / 2
-        const shade = scene.add
-            .rectangle(0, 0, W, H, 0x000000, 0.45)
-            .setOrigin(0)
-            .setDepth(DEPTH)
-            .setInteractive()
+        const shade = addShade(scene, DEPTH)
         const board = new Slice(scene, "ui-frame", this.cx, y, w, h, FRAME_SCALE).setDepth(DEPTH)
         // The board swallows taps, so only the shade closes the pop-up.
         const blocker = scene.add.zone(this.cx, y, w, h).setDepth(DEPTH).setInteractive()

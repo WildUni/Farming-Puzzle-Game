@@ -7,7 +7,8 @@
 import type { GameObjects, Scene } from "phaser"
 import { Slice, addIcon } from "../art"
 import { body, ink } from "../theme"
-import { H, W } from "../wide"
+import { addShade } from "./shade"
+import { W } from "../wide"
 import { Button } from "./Button"
 import type { ButtonStyle } from "./Button"
 import { ScrollList } from "./ScrollList"
@@ -69,11 +70,7 @@ export class PickPage {
         this.isOpen = true
         const { scene } = this
         const d = this.depth
-        const shade = scene.add
-            .rectangle(0, 0, W, H, 0x000000, 0.5)
-            .setOrigin(0)
-            .setDepth(d)
-            .setInteractive()
+        const shade = addShade(scene, d, 0.5)
         const board = new Slice(
             scene,
             "ui-frame",

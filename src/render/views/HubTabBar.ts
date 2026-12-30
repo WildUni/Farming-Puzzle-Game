@@ -153,6 +153,7 @@ function addPageFrame(
     const refresh = () => void scene.game.events.emit(REFRESH_EVENT)
     if (isWide()) {
         lastPage = null
+        if (selected === "hub") addCover(scene, "bg-farm-portrait")
         addBoard(scene)
         if (selected === "hub") {
             addLogo(scene)

@@ -49,6 +49,7 @@ import {
     newsEntryText,
     stackUpgrades,
     WIDE_INVENTORY_SECTIONS,
+    feedbackResultText,
     ordersFrozen,
     eventBannerText,
     rushBannerText,
@@ -644,6 +645,14 @@ describe("power-up text", () => {
         }
         const s = { ...game("survival"), tick: 10, activeEffects: [frost, effect(60)] }
         expect(shownEffects(s)).toEqual([effect(60)])
+    })
+})
+
+describe("feedbackResultText", () => {
+    it("says something different for each result", () => {
+        const texts = (["ok", "empty", "limited", "offline"] as const).map(feedbackResultText)
+        expect(new Set(texts).size).toBe(4)
+        expect(texts[3]).toContain("still here")
     })
 })
 

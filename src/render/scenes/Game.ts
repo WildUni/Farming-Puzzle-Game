@@ -22,7 +22,7 @@ import type { RunTicket } from "../../app/online"
 import { seenIn } from "../../app/almanac"
 import { DEBUG_TEXT, MARGIN, light } from "../theme"
 import { addCover } from "../art"
-import { isWide, onSideways, placeColumn } from "../wide"
+import { addSidePanels, onSideways, placeColumn } from "../wide"
 import { PLAY } from "../views/layout"
 import { OrdersView } from "../views/OrdersView"
 import { StatsView } from "../views/StatsView"
@@ -45,7 +45,6 @@ import { cues } from "../cues"
 import type { Cue } from "../cues"
 
 const MS_PER_TICK = 1000 / TICKS_PER_SECOND
-const PANELS = ["RunLeft", "RunRight"]
 const MAX_CATCH_UP_TICKS = 5 // a background tab doesn't jump ahead when it comes back
 const GAP = 12
 const SHAKE_MS = 280
@@ -107,8 +106,9 @@ export class Game extends Scene {
     }
 
     create() {
-        placeColumn(this, "middle", () => this.showPanels())
-        this.showPanels()
+        placeColumn(this)
+        // In landscape only. They read `state`, `crops` and `news`.
+        addSidePanels(this, ["RunLeft", "RunRight"])
         // A phone turned sideways hides the game.
         onSideways(this, () => !this.paused && this.togglePause())
         addCover(this, "bg-run-farm")
@@ -184,7 +184,6 @@ export class Game extends Scene {
         this.events.once("shutdown", () => {
             this.debugPanel?.destroy()
             this.scene.stop("Shop")
-            for (const panel of PANELS) this.scene.stop(panel)
         })
         this.gameOver = new GameOverView(
             this,
@@ -239,15 +238,6 @@ export class Game extends Scene {
             this.miracling = false
         }
         this.render()
-    }
-
-    // The panels beside the play screen, in landscape only. They read `state`, `crops` and
-    // `news`.
-    private showPanels(): void {
-        for (const panel of PANELS) {
-            if (isWide()) this.scene.launch(panel)
-            else this.scene.stop(panel)
-        }
     }
 
     private render(): void {

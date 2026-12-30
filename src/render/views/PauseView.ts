@@ -2,9 +2,10 @@
 // a wooden panel with Resume, Restart and Quit. The shade swallows clicks so nothing can be
 // planted, harvested or delivered while paused.
 import { GameObjects, Scene } from "phaser"
-import { COLORS, light } from "../theme"
+import { light } from "../theme"
 import { Slice } from "../art"
 import { Button } from "./Button"
+import { addShade } from "./shade"
 import { H, W } from "../wide"
 
 type PauseHandlers = {
@@ -31,11 +32,7 @@ export class PauseView {
         const { onToggle, onRestart, onQuit } = handlers
         const [width, height] = [W, H]
 
-        this.shade = scene.add
-            .rectangle(0, 0, width, height, COLORS.shade, 0.45)
-            .setOrigin(0)
-            .setDepth(DEPTH)
-            .setInteractive()
+        this.shade = addShade(scene, DEPTH)
 
         const cy = height / 2 - 20
         this.panel = [

@@ -78,6 +78,7 @@ type AuthResult =
     | "failed"
 // signed-out: the player has to log in or choose to play as a guest.
 type OnlineStatus = "connecting" | "offline" | "signed-out" | "ready"
+type FeedbackResult = "ok" | "limited" | "offline"
 type NameResult = "ok" | "guest" | "invalid" | "blocked" | "taken" | "offline"
 
 type Options = {
@@ -97,6 +98,7 @@ const SEEN_KEY = "farming-puzzle-game/last-seen" // when a logged-in player last
 const LOGIN_MS = 60 * 60 * 1000 // how long a login lasts after that
 const SEEN_PENDING_KEY = "farming-puzzle-game/discoveries" // player id -> keys not sent yet
 const MAX_PENDING = 20
+const MAX_FEEDBACK = 1000 // characters; the feedback table checks it too
 const START_TIMEOUT_MS = 5000
 const LEVEL_TIMEOUT_MS = 15_000
 
@@ -480,6 +482,15 @@ class Online {
         return this.lastHistory
     }
 
+    // Sends the creators a message. The server only takes one from a player, so someone signed
+    // out becomes a guest.
+    async sendFeedback(message: string): Promise<FeedbackResult> {
+        const signedOut = this.status === "signed-out"
+        if (!(await (signedOut ? this.playAsGuest() : this.connect()))) return "offline"
+        const { data, error } = await this.client!.rpc("send_feedback", { p_message: message })
+        return error ? "offline" : (data as FeedbackResult)
+    }
+
     // Plays without an account. Offline, the guest is made on the next connection.
     async playAsGuest(): Promise<boolean> {
         this.write(GUEST_KEY, "1")
@@ -641,7 +652,7 @@ class Online {
     }
 }
 
-export { Online, PENDING_KEY, LINKED_KEY, LOGIN_MS }
+export { Online, PENDING_KEY, LINKED_KEY, LOGIN_MS, MAX_FEEDBACK }
 export type { OnlineProfile, RunRequest, RunTicket, FinishedRun, RunOutcome, LeaderboardRow }
 export type { PlayedRun, ModeStats, RunHistory }
-export type { CodeKind, NameResult, AuthResult, OnlineStatus }
+export type { FeedbackResult, CodeKind, NameResult, AuthResult, OnlineStatus }
