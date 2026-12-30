@@ -3,10 +3,10 @@ import { buildCropTable } from "../../sim/plot"
 import cropList from "../../data/crops.json"
 import { initSave } from "../saves"
 import { initOnline } from "../online"
-import loadingBg from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background.png"
-import loadingTitle from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-title.png"
-import loadingPlot from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-plot.png"
-import loadingBar from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/Empty Wooden Bar, Full Green Fill.png"
+import loadingBg from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background.webp"
+import loadingTitle from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-title.webp"
+import loadingPlot from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-plot.webp"
+import loadingBar from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/Empty Wooden Bar, Full Green Fill.webp"
 
 export class Boot extends Scene {
     constructor() {

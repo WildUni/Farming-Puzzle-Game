@@ -3,13 +3,32 @@ body {
     padding: 0;
     color: rgba(255, 255, 255, 0.87);
     background-color: #0f0f0f;
+    /* No pull-to-refresh or bounce when a list is dragged past its end. */
+    overscroll-behavior: none;
 }
 
 #app {
     width: 100%;
     height: 100vh;
+    /* The part of the page a phone browser's own bars leave free. */
+    height: 100dvh;
     overflow: hidden;
     display: flex;
     justify-content: center;
     align-items: center;
+}
+
+/* Holding or double-tapping the game never selects, zooms or opens a menu. */
+#game-container {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* Text fields still need selecting. */
+#game-container input {
+    user-select: text;
+    -webkit-user-select: text;
 }

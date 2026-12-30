@@ -42,6 +42,7 @@ import {
 } from "../format"
 import { ART, COLORS, MARGIN, body, ink, light } from "../theme"
 import { Bar, Slice, addIcon, cropIcon, powerUpIcon, upgradeIcon } from "../art"
+import { largestFont } from "../views/fitText"
 import { Button } from "../views/Button"
 import type { ButtonStyle } from "../views/Button"
 import { ScrollList } from "../views/ScrollList"
@@ -314,7 +315,7 @@ export class Shop extends Scene {
         const stats = this.add
             .text(
                 x,
-                label.y + label.height + 2,
+                label.y, // placed with its size, below
                 statLines.join("\n"),
                 ink(14, { align: "center", color: STAT_COLOR, wordWrap: { width: CARD_W - 16 } })
             )
@@ -323,7 +324,7 @@ export class Shop extends Scene {
         const tail = this.add
             .text(
                 x,
-                stats.y + (statLines.length > 0 ? stats.height + 2 : 0),
+                label.y,
                 rest
                     .slice(1)
                     .filter((l) => !statLines.includes(l))
@@ -332,6 +333,14 @@ export class Shop extends Scene {
             )
             .setOrigin(0.5, 0)
             .setAlpha(faded)
+        // As big as fits between the picture and the button.
+        largestFont(18, 14, (size) => {
+            for (const text of [label, stats, tail]) text.setFontSize(size)
+            stats.setY(label.y + label.height + 2)
+            tail.setY(stats.y + (statLines.length > 0 ? stats.height + 2 : 0))
+            const used = tail.text === "" ? tail.y : tail.y + tail.height
+            return used <= y + h / 2 - BUY_H - 14
+        })
         this.parts.push(card, ribbon, title, icon, label, stats, tail)
         const buyY = y + h / 2 - BUY_H / 2 - 10
         const price = shopPriceText(state, slot, this.data_.crops)

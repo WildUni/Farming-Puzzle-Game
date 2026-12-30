@@ -1,6 +1,6 @@
 // The Plot Rush art pack: loading every image, finding the right one for a crop, power-up,
 // upgrade or event, and drawing the stretchable frames (panels, cards, buttons, bars).
-// Texture keys are the file names without `.png` (`ui-icon-coin`, `crop-carrot-stage2`).
+// Texture keys are the file names without the extension (`ui-icon-coin`, `crop-carrot-stage2`).
 // Sizes: the art is drawn at 4x the 270 x 480 base screen, and the canvas is 720 x 1280, so
 // an image shows at ART_SCALE (2/3) of its file size. See notes/ and the asset list.
 import { GameObjects } from "phaser"
@@ -12,9 +12,17 @@ const ART_SCALE = 2 / 3
 // Only the files the game uses are listed here, because every file matched is shipped. The rest
 // of the older sets stays in the repo as source art.
 
-// Plot Rush v2, the newest: everything but its power-up and upgrade icons.
+// The big images ship as the .webp next to their PNG, about a tenth of the size; the PNG is the
+// source art (scripts/compress_art.py makes them).
+
+// Plot Rush v2, the newest: everything but its power-up and upgrade icons, and the unused
+// bg-hub-page.
 const V2 = import.meta.glob(
-    ["../assets/PlotRush v2/*/*.png", "!**/powerup-*.png", "!**/upgrade-*.png"],
+    [
+        "../assets/PlotRush v2/*/*.{png,webp}",
+        "!**/{powerup,upgrade}-*.png",
+        "!**/{bg-farm,bg-board,bg-hub-page,logo-emblem}.png"
+    ],
     {
         eager: true,
         import: "default"
@@ -25,7 +33,8 @@ const V2 = import.meta.glob(
 const CARTOON = import.meta.glob(
     [
         "../assets/PlotRush-CartoonArt/*/{powerup,upgrade}-*.png",
-        "../assets/PlotRush-CartoonArt/*/{bg-run-farm,plot-tile-*,mode-icon-daily}.png"
+        "../assets/PlotRush-CartoonArt/*/{plot-tile-*,mode-icon-daily}.png",
+        "../assets/PlotRush-CartoonArt/*/bg-run-farm.webp"
     ],
     { eager: true, import: "default" }
 ) as Record<string, string>
@@ -40,13 +49,13 @@ const V2_ALIASES: Record<string, string> = {
     "ui-icon-storage": "ui-icon-storage-crate"
 }
 
-// Texture key (the file name without `.png`) -> file url.
+// Texture key (the file name without its extension) -> file url.
 const URLS: Record<string, string> = Object.fromEntries(
     Object.entries({ ...CARTOON, ...V2 }).map(([path, url]) => [
         path
             .split("/")
             .pop()!
-            .replace(/\.png$/, ""),
+            .replace(/\.(png|webp)$/, ""),
         url
     ])
 )

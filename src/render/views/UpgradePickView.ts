@@ -20,6 +20,7 @@ import {
 } from "../format"
 import { ART, COLORS, body, ink, light } from "../theme"
 import { Slice, addIcon, upgradeIcon } from "../art"
+import { largestFont } from "./fitText"
 import { Button } from "./Button"
 
 const CARD_W = 212
@@ -116,10 +117,29 @@ export class UpgradePickView {
                     x,
                     top + 176,
                     upgradeDescription(def, card.tier),
-                    body(17, { align: "center", wordWrap: { width: CARD_W - 28 } })
+                    body(21, { align: "center", wordWrap: { width: CARD_W - 28 } })
                 )
                 .setOrigin(0.5, 0)
                 .setDepth(d + 1) // made before the parchment, so it needs to sit above it
+            const statText = this.scene.add
+                .text(
+                    x,
+                    description.y,
+                    stats,
+                    ink(19, {
+                        align: "center",
+                        color: STAT_COLOR,
+                        wordWrap: { width: CARD_W - 16 }
+                    })
+                )
+                .setOrigin(0.5, 0)
+                .setDepth(d + 1)
+            // As big as fits above the copy count.
+            largestFont(21, 17, (size) => {
+                description.setFontSize(size)
+                statText.setFontSize(size - 2).setY(description.y + description.height + 10)
+                return statText.y + statText.height <= top + CARD_H - 42
+            })
             const ring = this.scene.add
                 .graphics()
                 .lineStyle(6, ART.yellow, 1)
@@ -140,19 +160,7 @@ export class UpgradePickView {
                 ),
                 addIcon(this.scene, upgradeIcon(card.id), x, top + 112, 100).setDepth(d),
                 description,
-                this.scene.add
-                    .text(
-                        x,
-                        description.y + description.height + 10,
-                        stats,
-                        ink(15, {
-                            align: "center",
-                            color: STAT_COLOR,
-                            wordWrap: { width: CARD_W - 16 }
-                        })
-                    )
-                    .setOrigin(0.5, 0)
-                    .setDepth(d + 1),
+                statText,
                 this.scene.add
                     .text(x, top + CARD_H - 26, copies, ink(18))
                     .setOrigin(0.5)

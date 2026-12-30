@@ -31,6 +31,7 @@ import { orderChanges } from "../cues"
 import { ART, body, ink } from "../theme"
 import { Slice, addIcon, cropIcon, fitIcon } from "../art"
 import { PLAY } from "./layout"
+import { largestFont } from "./fitText"
 
 const SIDE = 16
 const GAP = 10
@@ -90,7 +91,12 @@ function stackBottom(heights: number[]): number {
 
 type Rect = { x: number; y: number; w: number; h: number }
 
-type CropRow = { icon: GameObjects.Image; amount: GameObjects.Text; have: GameObjects.Text }
+type CropRow = {
+    icon: GameObjects.Image
+    amount: GameObjects.Text
+    amountSize: number
+    have: GameObjects.Text
+}
 
 type Card = {
     layout: Rect // where update placed the ticket; offset by dx, dy while it slides
@@ -101,6 +107,7 @@ type Card = {
     ticket: Slice
     ring: GameObjects.Graphics
     title: GameObjects.Text
+    titleFor: string // the title and width the title was last sized for
     rows: CropRow[]
     coin: GameObjects.Image
     value: GameObjects.Text
@@ -126,9 +133,9 @@ export class OrdersView {
         this.scene = scene
         this.onClick = onClick
         this.peek = new Slice(scene, "ui-order-ticket", 0, 0, 200, 120).setAlpha(0.55)
-        this.peekLabel = scene.add.text(0, 0, "", body(15, { align: "center" })).setOrigin(0.5, 0)
+        this.peekLabel = scene.add.text(0, 0, "", body(17, { align: "center" })).setOrigin(0.5, 0)
         this.arrivalLabel = scene.add
-            .text(0, 0, "", ink(16, { align: "center" }))
+            .text(0, 0, "", ink(18, { align: "center" }))
             .setOrigin(0.5)
             .setAlpha(0.8)
             .setDepth(4)
@@ -253,10 +260,19 @@ export class OrdersView {
         card.ticket.resize(w, h).setPosition(w / 2, h / 2)
         card.zone.setPosition(w / 2, h / 2).setSize(w, h)
         card.zone.input!.hitArea.setSize(w, h)
-        card.title.setText(orderTitle(order)).setPosition(w / 2, PEG)
-        card.title.setStyle(
-            ink(compact ? 13 : 15, { align: "center", wordWrap: { width: w - 16 } })
-        )
+        card.title.setPosition(w / 2, PEG)
+        // Restyling redraws the text, so only when something changed: this runs every tick.
+        const title = orderTitle(order)
+        const titleFor = `${title}|${w}`
+        if (card.titleFor !== titleFor) {
+            card.titleFor = titleFor
+            // One line, as big as fits; at the smallest size a long title wraps.
+            const size = largestFont(compact ? 17 : 19, compact ? 13 : 15, (s) => {
+                card.title.setStyle(ink(s, { wordWrap: { width: 0 } })).setText(title)
+                return card.title.width <= w - 16
+            })
+            card.title.setStyle(ink(size, { align: "center", wordWrap: { width: w - 16 } }))
+        }
 
         const rows = orderCropRows(order, state)
         while (card.rows.length < rows.length) card.rows.push(this.makeRow(card.root))
@@ -276,10 +292,12 @@ export class OrdersView {
                 x + iconSize / 2 + 2,
                 y
             )
-            row.amount
-                .setText(rows[i].amount)
-                .setStyle(ink(compact ? 18 : 22))
-                .setPosition(x + iconSize + 6, y)
+            const amountSize = compact ? 18 : 22
+            if (row.amountSize !== amountSize) {
+                row.amountSize = amountSize
+                row.amount.setStyle(ink(amountSize))
+            }
+            row.amount.setText(rows[i].amount).setPosition(x + iconSize + 6, y)
             row.have
                 .setVisible(!compact)
                 .setText(rows[i].have)
@@ -349,7 +367,8 @@ export class OrdersView {
         const row = {
             icon: this.scene.add.image(0, 0, "ui-icon-coin"),
             amount: this.scene.add.text(0, 0, "", ink(22)).setOrigin(0, 0.5),
-            have: this.scene.add.text(0, 0, "", body(14)).setOrigin(1, 0.5)
+            amountSize: 22,
+            have: this.scene.add.text(0, 0, "", body(18)).setOrigin(1, 0.5)
         }
         root.add([row.icon, row.amount, row.have])
         return row
@@ -385,6 +404,7 @@ export class OrdersView {
             ticket,
             ring,
             title,
+            titleFor: "",
             rows: [],
             coin,
             value,

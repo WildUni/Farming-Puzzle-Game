@@ -2,8 +2,9 @@
 // bottom, each showing the held power-up's badge (or an empty dashed slot). Hidden when
 // power-ups are off. Reports clicks by slot index. Pointing at a slot, or aiming one, shows its
 // name and what it does (powerUpButtonText) on the line under the board; otherwise that line
-// lists the running effects.
-import { GameObjects, Scene } from "phaser"
+// lists the running effects. A finger can't point without pressing, so on a touch screen a slot is
+// used on a quick tap's release, and holding it only shows the text.
+import { GameObjects, Input, Scene } from "phaser"
 import type { GameState } from "../../sim/types"
 import { modifiersFor } from "../../sim/upgrades"
 import { POWER_UPS, canUsePowerUp, powerUpTargets } from "../../sim/powerups"
@@ -17,6 +18,9 @@ const SLOT_GAP = 12
 const HEADER = 50
 const TAB_X = PLAY.sideTabW / 2 - 6
 const SLOT_X = TAB_X + 6 // the visible middle of the tab
+
+// A touch held this long only reads the slot's text; a shorter one uses the power-up.
+const HOLD_MS = 300
 
 type Slot = {
     icon: GameObjects.Image
@@ -33,6 +37,7 @@ export class PowerUpBar {
     private header: GameObjects.Image
     private slots: Slot[] = []
     private hovered: number | null = null
+    private touched: number | null = null // the slot a finger went down on and hasn't left
     private choosing: number | null = null
     private effects: GameObjects.Text
     private effectsLine = ""
@@ -129,9 +134,23 @@ export class PowerUpBar {
                 })
                 .on("pointerout", () => {
                     if (this.hovered === i) this.hovered = null
+                    if (this.touched === i) this.touched = null
                     this.refreshCaption()
                 })
-                .on("pointerdown", () => slot.enabled && this.onClick(i))
+                .on("pointerdown", (pointer: Input.Pointer) => {
+                    if (pointer.wasTouch) this.touched = i
+                    else if (slot.enabled) this.onClick(i)
+                })
+                .on("pointerup", (pointer: Input.Pointer) => {
+                    const tapped = this.touched === i && pointer.getDuration() < HOLD_MS
+                    this.touched = null
+                    if (pointer.wasTouch) {
+                        // A lifted finger points at nothing.
+                        this.hovered = null
+                        this.refreshCaption()
+                    }
+                    if (tapped && slot.enabled) this.onClick(i)
+                })
             return slot
         })
     }
