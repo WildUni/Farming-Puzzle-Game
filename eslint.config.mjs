@@ -15,7 +15,7 @@ export default tseslint.config(
     },
     {
         // Only src/render may use Phaser. src/sim must run in plain Node, and
-        // src/render/format.ts, cues.ts and placeholders.ts stay Phaser-free so they can be
+        // src/render/format.ts, cues.ts, placeholders.ts and layoutRule.ts stay Phaser-free so they can be
         // unit tested.
         files: ["src/**/*.ts"],
         ignores: ["src/render/**"],
@@ -27,7 +27,12 @@ export default tseslint.config(
         }
     },
     {
-        files: ["src/render/format.ts", "src/render/cues.ts", "src/render/placeholders.ts"],
+        files: [
+            "src/render/format.ts",
+            "src/render/cues.ts",
+            "src/render/placeholders.ts",
+            "src/render/layoutRule.ts"
+        ],
         rules: {
             "no-restricted-imports": [
                 "error",
@@ -35,7 +40,7 @@ export default tseslint.config(
                     paths: [
                         {
                             name: "phaser",
-                            message: "format.ts, cues.ts and placeholders.ts must stay Phaser-free."
+                            message: "These files must stay Phaser-free."
                         }
                     ]
                 }

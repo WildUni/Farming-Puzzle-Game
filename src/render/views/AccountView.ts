@@ -12,6 +12,7 @@ import {
 } from "../format"
 import { online as shared, watchOnline } from "../online"
 import { ART, body, ink } from "../theme"
+import { addField } from "../wide"
 import type { Button, ButtonStyle } from "./Button"
 import { Popup } from "./Popup"
 
@@ -320,7 +321,7 @@ class AccountView {
         field.addEventListener("keydown", (e) => {
             if (e.key === "Enter") this.submit?.()
         })
-        this.popup.add(this.scene.add.dom(this.popup.cx, this.popup.top + y, field))
+        this.popup.add(addField(this.scene, this.popup.cx, this.popup.top + y, field))
         return field
     }
 }

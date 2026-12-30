@@ -7,6 +7,7 @@ import { gameOverText, gameOverTitle } from "../format"
 import { COLORS, body, light } from "../theme"
 import { Slice, addIcon } from "../art"
 import { Button } from "./Button"
+import { H, W } from "../wide"
 
 const PANEL_W = 540
 const PANEL_H = 760 // room for the score breakdown, the run's stats and the best line (up to 9)
@@ -25,7 +26,7 @@ export class GameOverView {
     private summary: GameObjects.Text
 
     constructor(scene: Scene, onRestart: () => void, onMenu: () => void) {
-        const { width, height } = scene.scale
+        const [width, height] = [W, H]
         const cx = width / 2
         const cy = height / 2
 

@@ -5,6 +5,7 @@ import type { GameMode } from "../../sim/types"
 import { HOW_TO_PANELS, SHOW_AROUND_TEXT, howToPageText } from "../format"
 import { MARGIN, body, ink, light } from "../theme"
 import { Slice, addCover, addIcon } from "../art"
+import { H, W, isWide, placeColumn } from "../wide"
 import { Button } from "../views/Button"
 import { startTutorial } from "../views/TutorialView"
 
@@ -36,8 +37,9 @@ export class HowTo extends Scene {
     }
 
     create() {
-        addCover(this, "bg-farm")
-        const { centerX, centerY } = this.cameras.main
+        const farm = addCover(this, "bg-farm").setVisible(!isWide())
+        placeColumn(this, "middle", () => farm.setVisible(!isWide()))
+        const [centerX, centerY] = [W / 2, H / 2]
 
         const titleY = centerY - CARD_H / 2 - 90
         new Slice(this, "ui-frame-wood", centerX, titleY, 420, 96)
@@ -94,7 +96,7 @@ export class HowTo extends Scene {
         const close = addIcon(
             this,
             "ui-icon-close",
-            this.scale.width - MARGIN - CLOSE / 2,
+            W - MARGIN - CLOSE / 2,
             MARGIN + CLOSE / 2,
             CLOSE
         )

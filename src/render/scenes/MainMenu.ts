@@ -22,6 +22,7 @@ import { boardFor } from "../../app/saves"
 import { Slice, addIcon } from "../art"
 import { ART, body, ink } from "../theme"
 import { Button } from "../views/Button"
+import { isWide } from "../wide"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { PreRunSheet } from "../views/PreRunSheet"
 import { LeaderboardView } from "../views/LeaderboardView"
@@ -33,20 +34,24 @@ const CARD_H = 206
 const LOCKED_W = CARD_W - 96
 const LOCKED_H = 84
 // Tops of the rows on the board, in the UI plan's order: the Daily Challenge (locked),
-// Survival, Timed, then Puzzle (locked).
-const DAILY_TOP = CONTENT.top + 20
-const CARD_TOP = [DAILY_TOP + LOCKED_H + 24, DAILY_TOP + LOCKED_H + 24 + CARD_H + 24]
-const PUZZLE_TOP = CARD_TOP[1] + CARD_H + 24
+// Survival, Timed, then Puzzle (locked). Landscape has a taller board to spread them over.
+function rowTops(): { daily: number; cards: number[]; puzzle: number } {
+    const [first, gap] = isWide() ? [70, 66] : [20, 24]
+    const daily = CONTENT.top + first
+    const survival = daily + LOCKED_H + gap
+    const timed = survival + CARD_H + gap
+    return { daily, cards: [survival, timed], puzzle: timed + CARD_H + gap }
+}
 
 const MODE_ICONS: Record<GameMode, string> = {
     survival: "mode-icon-survival",
     timed: "mode-icon-timed",
     puzzle: "mode-icon-puzzle"
 }
-const LOCKED_ROWS: { label: (typeof LOCKED_HUB_ROWS)[number]; icon: string; top: number }[] = [
-    { label: "Daily Challenge", icon: "mode-icon-daily", top: DAILY_TOP },
-    { label: "Puzzle", icon: "mode-icon-puzzle", top: PUZZLE_TOP }
-]
+const LOCKED_ICONS: Record<(typeof LOCKED_HUB_ROWS)[number], string> = {
+    "Daily Challenge": "mode-icon-daily",
+    Puzzle: "mode-icon-puzzle"
+}
 
 // The hub's selection, handed between the hub pages and back from a run: the mode, Classic or
 // Standard, and the crops and power-ups the last run brought (the pre-run sheet's picks).
@@ -83,11 +88,13 @@ export class MainMenu extends Scene {
         addPageFrame(this, "hub", () => this.menuData())
         this.addTrophy()
 
-        this.cards = PLAYABLE_MODES.map((mode, i) => this.addModeCard(mode, CARD_TOP[i]))
+        const tops = rowTops()
+        this.cards = PLAYABLE_MODES.map((mode, i) => this.addModeCard(mode, tops.cards[i]))
         this.selectMode(this.mode)
 
-        for (const row of LOCKED_ROWS) this.addLockedRow(row.label, row.icon, row.top)
-        this.addHelpButton(CONTENT.right - 46, PUZZLE_TOP + LOCKED_H / 2)
+        this.addLockedRow("Daily Challenge", tops.daily)
+        this.addLockedRow("Puzzle", tops.puzzle)
+        this.addHelpButton(CONTENT.right - 46, tops.puzzle + LOCKED_H / 2)
         this.showToast = addToast(this)
 
         this.sheet = new PreRunSheet(
@@ -102,19 +109,19 @@ export class MainMenu extends Scene {
             { crops: this.crops, powerUps: this.powerUps }
         )
 
-        const cardsBottom = CARD_TOP[1] + CARD_H
+        const cardsBottom = tops.cards[1] + CARD_H
         addTutorial(
             this,
             "hub",
             {
                 modes: {
                     left: CARD_X - 6,
-                    top: CARD_TOP[0] - 8,
+                    top: tops.cards[0] - 8,
                     w: CARD_W + 12,
-                    h: cardsBottom - CARD_TOP[0] + 16
+                    h: cardsBottom - tops.cards[0] + 16
                 },
                 trophy: { left: 44, top: 102, w: 96, h: 96 },
-                help: { left: CONTENT.right - 98, top: PUZZLE_TOP - 10, w: 104, h: LOCKED_H + 20 }
+                help: { left: CONTENT.right - 98, top: tops.puzzle - 10, w: 104, h: LOCKED_H + 20 }
             },
             () => this.menuData()
         )
@@ -181,12 +188,12 @@ export class MainMenu extends Scene {
     }
 
     // A mode that isn't playable yet: greyed out with a "coming soon" plank.
-    private addLockedRow(label: string, icon: string, top: number): void {
+    private addLockedRow(label: keyof typeof LOCKED_ICONS, top: number): void {
         const cy = top + LOCKED_H / 2
         new Slice(this, "ui-card-parchment", CARD_X + LOCKED_W / 2, cy, LOCKED_W, LOCKED_H).setTint(
             0xd9d2c3
         )
-        addIcon(this, icon, CARD_X + 50, cy, 62)
+        addIcon(this, LOCKED_ICONS[label], CARD_X + 50, cy, 62)
             .setAlpha(0.6)
             .setTint(0xb8b0a0)
         this.add.text(CARD_X + 90, cy, label, ink(24, { color: "#7a6a58" })).setOrigin(0, 0.5)

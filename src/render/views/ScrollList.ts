@@ -9,7 +9,9 @@
 //   the window is, when there is more than fits.
 // - A tap that becomes a drag must not also press a button, so buttons in the list wrap their
 //   click in tap(): it runs on release, and only when the pointer didn't drag.
+import { Cameras } from "phaser"
 import type { GameObjects, Input, Scene } from "phaser"
+import { H, W, localPoint, onLayout } from "../wide"
 import type { Button } from "./Button"
 
 const DRAG_START = 10 // px the pointer moves before a press turns into a drag
@@ -27,6 +29,7 @@ export class ScrollList {
     private scene: Scene
     private hit: GameObjects.Zone
     private maskShape: GameObjects.Graphics
+    private maskView: Cameras.Scene2D.Camera
     private bar: GameObjects.Graphics
     private scroll = 0
     private contentHeight = 0
@@ -52,7 +55,13 @@ export class ScrollList {
         this.maskShape = scene.make.graphics({}, false)
         this.maskShape.fillStyle(0xffffff, 1).fillRect(area.left, area.top, area.width, area.height)
         this.content.enableFilters()
-        this.content.filters!.external.addMask(this.maskShape)
+        this.content.filtersAutoFocus = false
+        this.content.filtersFocusContext = true
+        this.maskView = new Cameras.Scene2D.Camera(0, 0, W, H)
+        this.maskView.setScene(scene, false)
+        this.aimMask()
+        this.content.filters!.external.addMask(this.maskShape, false, this.maskView)
+        onLayout(scene, () => this.aimMask())
         this.bar = scene.add.graphics().setDepth(depth + 1)
 
         scene.input.on("pointerdown", this.onDown, this)
@@ -60,6 +69,19 @@ export class ScrollList {
         scene.input.on("pointerup", this.onUp, this)
         scene.input.on("wheel", this.onWheel, this)
         scene.events.once("shutdown", () => this.destroy())
+    }
+
+    // Phaser draws a masked container, and its mask, on textures the size of the canvas, and leaves
+    // out where the scene's camera sits on it. So both are scrolled to the page's column (see
+    // wide.ts), again whenever the layout changes.
+    private aimMask(): void {
+        if (this.destroyed) return
+        const { x, y } = this.scene.cameras.main
+        const { width, height } = this.scene.scale
+        this.content.setFilterSize(width, height)
+        this.content.filterCamera!.setScroll(-x, -y)
+        this.maskView.setSize(width, height).setScroll(-x, -y)
+        this.maskView.preRender()
     }
 
     // Adds objects to the list, at y relative to the window's top. Make objects interactive
@@ -145,6 +167,11 @@ export class ScrollList {
         )
     }
 
+    private under(pointer: Input.Pointer): boolean {
+        const { x, y } = localPoint(this.scene, pointer)
+        return this.inside(x, y)
+    }
+
     // True for the list's own objects: the press zone, or anything inside the content.
     private owns(object: GameObjects.GameObject | undefined): boolean {
         if (object === undefined || object === this.hit) return true
@@ -183,7 +210,7 @@ export class ScrollList {
     }
 
     private onDown(pointer: Input.Pointer, over: GameObjects.GameObject[]): void {
-        if (!this.shown || !this.inside(pointer.x, pointer.y) || !this.owns(over[0])) return
+        if (!this.shown || !this.under(pointer) || !this.owns(over[0])) return
         this.drag = { startY: pointer.y, startScroll: this.scroll, moved: false }
     }
 
@@ -212,7 +239,7 @@ export class ScrollList {
         _dx: number,
         dy: number
     ): void {
-        if (!this.shown || !this.inside(pointer.x, pointer.y) || !this.owns(over[0])) return
+        if (!this.shown || !this.under(pointer) || !this.owns(over[0])) return
         this.scrollTo(this.scroll + dy)
     }
 

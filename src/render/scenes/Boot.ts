@@ -3,6 +3,7 @@ import { buildCropTable } from "../../sim/plot"
 import cropList from "../../data/crops.json"
 import { initSave } from "../saves"
 import { initOnline } from "../online"
+import { initLayout } from "../wide"
 import loadingBg from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background.webp"
 import loadingTitle from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-title.webp"
 import loadingPlot from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-plot.webp"
@@ -32,6 +33,8 @@ export class Boot extends Scene {
         this.registry.set("crops", buildCropTable(cropList))
         initSave(this)
         initOnline(this)
+        initLayout(this.game)
+        this.scene.launch("Backdrop")
         this.scene.start("Preloader")
     }
 }

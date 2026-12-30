@@ -14,7 +14,9 @@ import {
     formatCount
 } from "../placeholders"
 import type { StoreCurrency, StoreItem, StoreSection } from "../placeholders"
+import { WIDE_INVENTORY_SECTIONS } from "../format"
 import { Slice, addIcon } from "../art"
+import { isWide } from "../wide"
 import { body, ink } from "../theme"
 import { BoardTabs } from "../views/BoardTabs"
 import { Button } from "../views/Button"
@@ -24,15 +26,20 @@ import { slideIn } from "../views/slide"
 import { addTutorial } from "../views/TutorialView"
 
 const BALANCE_H = 60
-const BALANCE_Y = CONTENT.top + BALANCE_H / 2
-const TABS_Y = BALANCE_Y + BALANCE_H / 2 + 44
-const GRID_TOP = TABS_Y + 48
+const PAGE_TABS_Y = CONTENT.top + 34 // where the Inventory has them
+const PAGE_TABS_H = 86
 const CARD_GAP = 16
 const CARD_H = 270
 const PREVIEW_H = 146
 const STRIP_H = 110
-const STRIP_TOP = CONTENT.bottom - STRIP_H
-const GRID_BOTTOM = STRIP_TOP - 14
+
+// Where each part sits. In landscape the Inventory's tabs come first and the board is taller.
+function layout() {
+    const balanceY = CONTENT.top + (isWide() ? PAGE_TABS_H : 0) + BALANCE_H / 2
+    const tabsY = balanceY + BALANCE_H / 2 + 44
+    const stripTop = CONTENT.bottom - STRIP_H
+    return { balanceY, tabsY, gridTop: tabsY + 48, gridBottom: stripTop - 14, stripTop }
+}
 
 // The token on a price pill: meta currency, paid coins, or none for a real-money price.
 const CURRENCY_ICONS: Record<StoreCurrency, string | null> = {
@@ -62,12 +69,14 @@ export class Store extends Scene {
 
     create() {
         addPageFrame(this, "store", () => this.menuData)
+        this.addPageTabs()
         this.addBalance()
+        const { tabsY, gridTop, gridBottom } = layout()
         this.tabs = new BoardTabs(
             this,
             STORE_SECTIONS,
             CONTENT.cx,
-            TABS_Y,
+            tabsY,
             CONTENT.width,
             (section) => this.show(section),
             17
@@ -75,9 +84,9 @@ export class Store extends Scene {
 
         this.grid = new ScrollList(this, {
             left: CONTENT.left,
-            top: GRID_TOP,
+            top: gridTop,
             width: CONTENT.width,
-            height: GRID_BOTTOM - GRID_TOP
+            height: gridBottom - gridTop
         })
         this.addMysteryStrip()
         this.showToast = addToast(this)
@@ -86,7 +95,7 @@ export class Store extends Scene {
         addTutorial(
             this,
             "store",
-            { tabs: { left: left - 4, top: TABS_Y - 38, w: width + 8, h: 76 } },
+            { tabs: { left: left - 4, top: tabsY - 38, w: width + 8, h: 76 } },
             () => this.menuData
         )
     }
@@ -107,9 +116,26 @@ export class Store extends Scene {
         slideIn(this, [this.grid.content], direction)
     }
 
+    // In landscape the Store is a tab beside the Inventory's, which open that page again.
+    private addPageTabs(): void {
+        if (!isWide()) return
+        const tabs = new BoardTabs(
+            this,
+            WIDE_INVENTORY_SECTIONS,
+            CONTENT.cx,
+            PAGE_TABS_Y,
+            CONTENT.width,
+            (section) => {
+                if (section !== "Store")
+                    this.scene.start("Inventory", { ...this.menuData, section })
+            }
+        )
+        tabs.select("Store")
+    }
+
     // The paid coins held, on a cream strip at the top of the board; + opens the Coins tab.
     private addBalance(): void {
-        const y = BALANCE_Y
+        const y = layout().balanceY
         new Slice(this, "ui-pill-parchment", CONTENT.cx, y, CONTENT.width, BALANCE_H).setTint(
             0xf2dcae
         )
@@ -162,7 +188,7 @@ export class Store extends Scene {
 
     // A wooden strip under the grid: mystery boxes are earned by finishing runs, never sold.
     private addMysteryStrip(): void {
-        const cy = STRIP_TOP + STRIP_H / 2
+        const cy = layout().stripTop + STRIP_H / 2
         new Slice(this, "ui-frame-wood", CONTENT.cx, cy, CONTENT.width, STRIP_H)
         addIcon(this, "ui-icon-mystery-box", CONTENT.left + 60, cy, 84)
         this.add.text(CONTENT.left + 118, cy - 18, "Mystery boxes", ink(28)).setOrigin(0, 0.5)

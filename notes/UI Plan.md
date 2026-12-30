@@ -12,7 +12,7 @@ A finished run always returns to the hub and writes itself to Profile's run hist
 
 ### Shared parts on every out-of-run page
 
-- Portrait layout at 720 × 1280, the same canvas as the game, scaled to fit the window
+- Portrait layout at 720 × 1280, the same canvas as the game, scaled to fit the window. Windows wider than tall (computers, tablets held sideways) get a landscape layout with three of these side by side: Profile, mode select and Inventory (with the Store as a tab), and information panels beside the play screen during a run (`specs/ui.md`, "Landscape")
 - One standard frame on every page (after the hub reference, Dec 2026): a background image with the farm and the Plot Rush banner sign, one framed parchment board, and the bottom tab bar. Switching pages only swaps what is inside the board. No board titles for now
 - Top corners: player name on the top-left, meta currency balance and the settings gear on the top-right, over the banner. The paid coins show on the Store page's board
 - Bottom tab bar with four tabs: Hub, Inventory, Store, Profile; the current tab is a yellow tile, the others cream tiles, and the bar hides during a run

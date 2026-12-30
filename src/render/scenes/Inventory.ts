@@ -13,6 +13,7 @@ import type { Crop, CropTable, PowerUpDef } from "../../sim/types"
 import { POWER_UPS } from "../../sim/powerups"
 import {
     COMING_SOON_TEXT,
+    WIDE_INVENTORY_SECTIONS,
     INVENTORY_SECTIONS,
     LEVEL_UP_SHORT_TEXT,
     OFFLINE_TEXT,
@@ -38,6 +39,7 @@ import { Slice, addIcon, cropIcon, powerUpIcon } from "../art"
 import { ART, body, ink, light } from "../theme"
 import { Button } from "../views/Button"
 import { BoardTabs } from "../views/BoardTabs"
+import { isWide } from "../wide"
 import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { Popup } from "../views/Popup"
 import { ScrollList } from "../views/ScrollList"
@@ -73,7 +75,7 @@ const COLORS = {
     line: 0x8b5a2b
 }
 
-type MenuData = { mode?: unknown; standard?: unknown }
+type MenuData = { mode?: unknown; standard?: unknown; section?: Section }
 type CropPopupParts = { picture: GameObjects.Image; pops: GameObjects.Text[] }
 
 export class Inventory extends Scene {
@@ -83,7 +85,7 @@ export class Inventory extends Scene {
     private shownProgress: string // the crops' levels and XP as drawn
     private refreshFrame: () => void
     private sections: Record<Section, ScrollList>
-    private tabs: BoardTabs<Section>
+    private tabs: BoardTabs<Section | "Store">
     private list: ScrollList // the tab being built
     private rowButtons: Button[] = [] // made while building a row, added on top of it
     private showToast: (text: string) => void
@@ -120,13 +122,17 @@ export class Inventory extends Scene {
         this.addPowerUps()
         this.tabs = new BoardTabs(
             this,
-            INVENTORY_SECTIONS,
+            isWide() ? WIDE_INVENTORY_SECTIONS : INVENTORY_SECTIONS,
             CONTENT.cx,
             TABS_Y,
             CONTENT.width,
-            (section) => this.show(section)
+            (section) => {
+                if (section === "Store") this.scene.start("Store", this.menuData)
+                else this.show(section)
+            }
         )
-        this.show("Crops")
+        // Coming back from the Store's tab in landscape, on the tab picked there.
+        this.show(this.menuData.section ?? "Crops")
 
         // Also when the server refuses a level-up, or adds a finished run's XP.
         watchOnline(this, () => this.refreshCrops())

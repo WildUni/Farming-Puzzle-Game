@@ -44,6 +44,11 @@ import {
     eventDescription,
     activeEffectText,
     shownEffects,
+    runningLines,
+    farmNews,
+    newsEntryText,
+    stackUpgrades,
+    WIDE_INVENTORY_SECTIONS,
     ordersFrozen,
     eventBannerText,
     rushBannerText,
@@ -642,6 +647,12 @@ describe("power-up text", () => {
     })
 })
 
+describe("landscape text", () => {
+    it("the Store is the last tab of the Inventory's column", () => {
+        expect(WIDE_INVENTORY_SECTIONS).toEqual(["Crops", "Power-ups", "Store"])
+    })
+})
+
 describe("event text", () => {
     const run = (overrides: Partial<RunEvent>): RunEvent => ({
         id: "frost",
@@ -687,6 +698,44 @@ describe("event text", () => {
         expect(scarecrowText(s)).toBe("Scarecrow 46s")
         expect(scarecrowText({ ...s, tick: 551 })).toBeNull()
         expect(scarecrowText(game("survival"))).toBeNull()
+    })
+
+    it("farmNews logs each event once, newest first, when its warning starts", () => {
+        const frost = run({ announcedAt: 0, warnAt: 100, startsAt: 150, endsAt: 230 })
+        expect(farmNews([], at(99, frost))).toEqual([])
+        const first = farmNews([], at(100, frost))
+        expect(first).toEqual([{ id: "frost", announcedAt: 0, startsAt: 150 }])
+        expect(farmNews(first, at(160, frost))).toBe(first)
+        expect(farmNews(first, at(240, null))).toBe(first)
+        const again = run({ announcedAt: 400, warnAt: 400, startsAt: 450, endsAt: 530 })
+        expect(farmNews(first, at(400, again)).map((e) => e.announcedAt)).toEqual([400, 0])
+    })
+
+    it("newsEntryText follows the banner while the event is on, then says when it came", () => {
+        const frost = run({ warnAt: 100, startsAt: 150, endsAt: 230 })
+        const [entry] = farmNews([], at(100, frost))
+        expect(newsEntryText(entry, at(100, frost))).toEqual({ line: "Frost in 5s", live: true })
+        const over = { line: "Frost · at 0:15", live: false }
+        expect(newsEntryText(entry, at(240, null))).toEqual(over)
+        const next = run({ announcedAt: 300, warnAt: 300, startsAt: 350, endsAt: 430 })
+        expect(newsEntryText(entry, at(310, next))).toEqual(over)
+    })
+
+    it("runningLines lists power-up effects, then Scarecrow", () => {
+        const s = { ...game("survival"), tick: 100, scarecrowUntil: 551 }
+        const freeze: ActiveEffect = {
+            source: "orderFreeze",
+            effect: { kind: "orderRate", pct: 0 },
+            startedAt: 90,
+            endsAt: 160,
+            exclude: [],
+            only: null
+        }
+        expect(runningLines({ ...s, activeEffects: [freeze] })).toEqual([
+            "Order freeze 6s",
+            "Scarecrow 46s"
+        ])
+        expect(runningLines(game("survival"))).toEqual([])
     })
 
     it("raccoonText shows the seconds left while a raccoon works, rounding up", () => {
@@ -1167,6 +1216,11 @@ describe("shop text", () => {
 
         const fake = { ...own("bigTips", "rare"), fakeOrdersLeft: 3 }
         expect(ownedUpgradeText(fake)).toBe("Big tips (Rare) FAKE")
+        // A fake copy isn't counted with the real ones.
+        const tips = own("bigTips", "rare")
+        const copies = [tips, own("richSoil", "rare", 1), tips, own("richSoil", "rare", 2), fake]
+        expect(stackUpgrades(copies).map((s) => s.count)).toEqual([2, 1, 1, 1])
+        expect(stackUpgrades([])).toEqual([])
         const owning = shopState({ upgrades: [fake] })
         expect(sellRefundText(owning, 0)).toBe("Fake: 3 orders left")
         const last = shopState({ upgrades: [{ ...fake, fakeOrdersLeft: 1 }] })

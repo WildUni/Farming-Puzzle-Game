@@ -17,6 +17,7 @@ import {
 } from "../format"
 import { online, takeGoogleError, watchOnline } from "../online"
 import { accountOpen, needsName, openAccount } from "../views/AccountView"
+import { H, W, isWide, placeColumn } from "../wide"
 import { Button } from "../views/Button"
 import type { ButtonStyle } from "../views/Button"
 
@@ -63,7 +64,7 @@ export class Preloader extends Scene {
     }
 
     init() {
-        const { width, height } = this.scale
+        const [width, height] = [W, H]
         this.loaded = 0
         this.done = false
         this.failed = false
@@ -74,7 +75,9 @@ export class Preloader extends Scene {
         this.entering = false
 
         const bg = this.add.image(width / 2, height / 2, "loading-bg")
-        bg.setScale(Math.max(width / bg.width, height / bg.height))
+        bg.setScale(Math.max(width / bg.width, height / bg.height)).setVisible(!isWide())
+        // In landscape the Backdrop's farm shows instead.
+        placeColumn(this, "middle", () => bg.setVisible(!isWide()))
 
         const title = this.add.image(width / 2, 250, "loading-title").setScale(0.98)
         this.tweens.add({

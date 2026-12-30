@@ -23,6 +23,21 @@ The web build is also the phone version, so every screen has to work by touch in
 - Nothing needs hovering: what a mouse shows on hover, a finger shows by holding (see Power-ups).
 - A 390 px wide phone shows the canvas at about half size, so 14 px text is about 7 px there. Text in a card with room to spare is drawn as big as fits (`largestFont` in `views/fitText.ts`): stock cards 18 to 14 px, upgrade pick cards 21 to 17 px, order titles 19 to 15 px (17 to 13 px on narrow tickets).
 
+## Landscape (`wide.ts`, `layoutRule.ts`)
+
+The game has two layouts, picked by the window's shape: portrait (720 × 1280) and landscape (2276 × 1280, three 720 px columns with a strip of farm at each side). The rules, scoring and saves are the same in both.
+
+- `fitsWide({ w, h, phone })`: landscape when the window is at least 1.3 times wider than tall, and never on a phone. `isPhone(touch, screenW, screenH)`: a touch screen whose shorter side is under 500 px.
+- Every page draws on its own 720 × 1280 whatever the layout; `placeColumn` puts its camera in a column (the left, middle or right). Code must not use `scene.scale.width`, `pointer.x` / `pointer.y` or `scene.add.dom` directly for a page's own positions: use `W` / `H`, `localPoint` and `addField`.
+- Behind the columns the Backdrop scene draws one wide farm picture.
+- **Hub:** Profile on the left, the hub (mode select) in the middle, the Inventory on the right, all at once and with no bottom tab bar. The side pages have a title plank over their board. The Inventory's tabs gain a third, **Store** (`WIDE_INVENTORY_SECTIONS`), which opens the Store page in the same column with the same tabs on top. The trophy, logo, meta currency and settings stay over the middle; there is no name pill, as Profile shows the player. Pop-ups and the pre-run sheet cover only their own column, so the crops stay in view while picking.
+- **During a run** the middle column is the portrait play screen, unchanged. The side pages give way to two panels (`scenes/RunPanels.ts`):
+    - Left, **Your upgrades**: each owned upgrade with what it does, alike copies counted together (`stackUpgrades`), and **Working now**: lasting power-up effects and Scarecrow with their seconds left (`runningLines`).
+    - Right, **Storage**: how full it is, a row for each crop in the run (and Fertilizer when it can be made or is held), and **Farm news**: the last 6 events, newest first. An event is added when its warning starts, not during its hint in the ticker (`farmNews`); its line is the banner's text while it is on, then `Frost · at 1:05` (`newsEntryText`).
+    - The panels only show what portrait shows elsewhere, and nothing on them can be used, so neither layout has an edge on the shared leaderboards. The shop still opens in the middle and stops the clock.
+- When the window changes shape the hub is redrawn in the new layout. A run (and its shop) carries on, and only the panels come and go. While a text field is being typed in on a touch screen the layout waits, because the keyboard shrinks the window.
+- A phone held sideways shows `TURN_PHONE_TEXT` over everything, and a run is paused.
+
 ## Lists (`views/ScrollList.ts`)
 
 Every list that can grow past its space scrolls inside a fixed window instead of running off the board: the in-run shop's storage rows, target picks and Your upgrades; the Inventory's crop rows and power-up cards (and the all-skins pop-up); each Store tab's grid; Profile's run history; and the pre-run sheet's crop and power-up pages.
@@ -195,6 +210,7 @@ A tour of the main tabs, drawn over the real pages. `TUTORIAL_STEPS` (`format.ts
 - It starts by itself the first time a player reaches the hub on a device (`tutorialSeen` in the save is off), after any username pop-up. **Show me around** on the How to play screen starts it again.
 - Everything is dark but the spot and the page's nav tile, both ringed in yellow. The page takes no taps meanwhile. The card sits under or over the spot, whichever has more room, with the step count and two buttons (`tutorialButtons`): **Back** and **Next** on the steps between.
 - Next and Back open the step's page. The hub's selected mode survives the trip.
+- In landscape the pages are already side by side: the step's card and spot show in its own column and the others are only dimmed. The Store steps swap it in for the Inventory.
 - Skip, Done, How to play, the × or Esc ends it and sets `tutorialSeen`. Left and Right arrows also page. A tour cut short by a log out or a reload starts over; Reset save data brings it back.
 
 ## How to play (HowTo scene)
@@ -502,6 +518,7 @@ Three sections, top to bottom:
 - Storage, selling, fertilizer and reroll text: see the "Screen text" tests in [economy.md](economy.md). `sellButtonText` shows Premium produce's boosted price, and a Price crash's lower one while it works.
 - `miracleGrowText` reads `ready` with no recharge left (and on `miracleReadyAt` itself), and the time left otherwise.
 - Shop: `shopItemText` for an upgrade, Promotion, a power-up and a life slot (and `Lives full`); `shopPriceText` follows `itemPrice` (with Discount card) and shows `SOLD` and `Maxed`; `sellRefundText` follows `sellRefund` and gives each refusal's label; `restockText` shows `free` with the count left while a free restock is banked, else the price; `freeRestockText` counts the orders left, and says full when the bank is; `shopButtonText` shows the banked count; `promotionTargetText` shows the tier now and after. (`shopTimerText` went with the running shop.)
+- `farmNews` logs an event once, from its warning on, newest first; `newsEntryText` follows the banner, then gives the time; `runningLines`; `stackUpgrades` counts alike copies, keeping other targets and fakes apart; `WIDE_INVENTORY_SECTIONS` ends with Store.
 - `shopItemText` adds `FAKE` to a fake card only with Keen eye; `ownedUpgradeText` adds `FAKE` to a fake copy; `sellRefundText` shows the orders left on a fake copy.
 - `raccoonText` gives the text and seconds left, rounding up, while a raccoon works, and `null` before it starts and on its `endsAt`.
 - `modeBestText`, `hubBestText`, `bestScoreText` (new best, not, debugged) and `soundButtonText`.
@@ -516,6 +533,11 @@ Three sections, top to bottom:
 - `cropStatsText` lists grow time, yield, order value and the fertilizer rate; `INVENTORY_SECTIONS` is Crops, Power-ups; `LOCKED_HUB_ROWS` is Daily Challenge then Puzzle.
 - `modeRulesText` gives two lines for each mode, Timed with its run length; `sellAllText` pays for everything held; `compostText` gives the rate, or that the upgrade is needed; the ticker's idle line and the reset button's two steps.
 
+## Tests (`layoutRule.test.ts`)
+
+- `fitsWide`: true for wide computer and tablet windows, false for tall or squarish ones and always false on a phone.
+- `isPhone`: a touch screen with a short side, held either way; not a tablet, and not a small computer window.
+
 ## Tests (`cues.test.ts`)
 
 - `cues`: a harvested plot gives `harvest` with the crop that was picked; a plot that went from `ready` to `growing` (Moles) does not; a score rise gives `score` with the one filled order's id, or `null` when two orders were filled; a lost life in Survival gives `lifeLost`; two equal states give no cues.
@@ -526,7 +548,8 @@ Three sections, top to bottom:
 
 - [x] Garlic uses its own art everywhere: growth stages on the plots, and an icon and crop-bar picture made from its harvested picture in orders, storage, the crop bar and the Inventory. The round menu portrait is no longer used.
 - [ ] A use for garlic's growth-and-harvest strip.
-- [ ] Phones: try it on a real iPhone and Android phone. The smallest hub text (13 to 16 px, such as the XP bars and Profile's labels) is still small there, and a phone held sideways shows the game very small.
+- [ ] Phones: try it on a real iPhone and Android phone. The smallest hub text (13 to 16 px, such as the XP bars and Profile's labels) is still small there.
+- [ ] Landscape: try it on a real tablet. Text entry in the account pop-up has not been tried there.
 - [ ] Not built from the UI plan yet: the Daily Challenge (locked until its fixed modifiers and shared seed are decided), Boosted runs in local high scores (a Classic run with pre-loaded power-ups still counts for the Classic best; the online boards do split them), the crop detail sheet, equipping skins (the farm banner doesn't show equipped skins yet), the run detail and Play this seed, the first-launch how-to-play prompt, the music toggle (the game has no music yet), the store's buying flow, rotating loading tips and the sprout animation, the new-best glow on the hub, and the angled front view for plot art.
 - [ ] Mode cards show the best score only: the longest run (Survival) and best combo (Timed) need saves to record them.
 - [x] UI plan, section 6: one-row header, news ticker under it, up to 15 plots in rows of 3, bottom bar with Storage, Drawer and Shop, and a two-tab shop page with storage under the stock.

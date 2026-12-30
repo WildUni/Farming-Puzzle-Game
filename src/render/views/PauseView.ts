@@ -5,6 +5,7 @@ import { GameObjects, Scene } from "phaser"
 import { COLORS, light } from "../theme"
 import { Slice } from "../art"
 import { Button } from "./Button"
+import { H, W } from "../wide"
 
 type PauseHandlers = {
     onToggle: () => void // the corner button and Resume
@@ -28,7 +29,7 @@ export class PauseView {
 
     constructor(scene: Scene, handlers: PauseHandlers) {
         const { onToggle, onRestart, onQuit } = handlers
-        const { width, height } = scene.scale
+        const [width, height] = [W, H]
 
         this.shade = scene.add
             .rectangle(0, 0, width, height, COLORS.shade, 0.45)

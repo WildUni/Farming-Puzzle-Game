@@ -42,7 +42,7 @@ import { openAccount } from "../views/AccountView"
 import { body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { BoardTabs } from "../views/BoardTabs"
-import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
+import { CONTENT, addPageFrame, addToast, redrawHub } from "../views/HubTabBar"
 import { Popup } from "../views/Popup"
 import { ScrollList } from "../views/ScrollList"
 import { addSpinner } from "../views/Spinner"
@@ -104,7 +104,7 @@ export class Profile extends Scene {
         const showToast = addToast(this)
         this.addHeader(() => {
             if (online === null) showToast(NAME_SOON_TEXT)
-            else openAccount(this, online, () => this.scene.restart(this.menuData))
+            else openAccount(this, online, () => redrawHub(this, this.menuData))
         })
 
         this.tabs = new BoardTabs(this, PROFILE_SECTIONS, CX, TABS_Y, CW, (s) => this.show(s), 22)

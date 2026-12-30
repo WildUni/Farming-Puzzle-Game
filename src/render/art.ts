@@ -285,9 +285,8 @@ function fitIcon(image: GameObjects.Image, key: string, size: number): GameObjec
     return image.setScale(size / Math.max(image.width, image.height))
 }
 
-// An image scaled to cover the whole canvas, keeping its aspect ratio.
-function addCover(scene: Scene, key: string): GameObjects.Image {
-    const { width, height } = scene.scale
+// An image scaled to cover a page (or the size given), keeping its aspect ratio.
+function addCover(scene: Scene, key: string, width = 720, height = 1280): GameObjects.Image {
     const bg = scene.add.image(width / 2, height / 2, key)
     return bg.setScale(Math.max(width / bg.width, height / bg.height))
 }

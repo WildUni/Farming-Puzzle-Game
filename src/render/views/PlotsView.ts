@@ -251,6 +251,7 @@ export class PlotsView {
             delay: 70,
             repeat: 3,
             callback: () => {
+                if (!coin.active) return // on a slow device the tween below can end first
                 frame = Math.min(4, frame + 1)
                 coin.setTexture(`fx-coin-pop-frame${frame}`)
             }

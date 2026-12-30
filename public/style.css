@@ -32,3 +32,23 @@ body {
     user-select: text;
     -webkit-user-select: text;
 }
+
+/* Covers the game while a phone is held sideways (render/wide.ts). */
+#turn-phone {
+    display: none;
+}
+
+#turn-phone.shown {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 24px;
+    box-sizing: border-box;
+    text-align: center;
+    font: bold 24px Arial, sans-serif;
+    color: #3b2410;
+    background-color: #fff2d4;
+}

@@ -8,8 +8,10 @@ import {
     debugText,
     OFFLINE_RUN_TEXT,
     runOutcomeText,
-    xpGainText
+    xpGainText,
+    farmNews
 } from "../format"
+import type { NewsEntry } from "../format"
 import { awardXp, boardFor, cropLevels, recordScore } from "../../app/saves"
 import { runXp } from "../../sim/crop_levels"
 import { finalScore } from "../../sim/scoring"
@@ -20,6 +22,7 @@ import type { RunTicket } from "../../app/online"
 import { seenIn } from "../../app/almanac"
 import { DEBUG_TEXT, MARGIN, light } from "../theme"
 import { addCover } from "../art"
+import { isWide, onSideways, placeColumn } from "../wide"
 import { PLAY } from "../views/layout"
 import { OrdersView } from "../views/OrdersView"
 import { StatsView } from "../views/StatsView"
@@ -42,6 +45,7 @@ import { cues } from "../cues"
 import type { Cue } from "../cues"
 
 const MS_PER_TICK = 1000 / TICKS_PER_SECOND
+const PANELS = ["RunLeft", "RunRight"]
 const MAX_CATCH_UP_TICKS = 5 // a background tab doesn't jump ahead when it comes back
 const GAP = 12
 const SHAKE_MS = 280
@@ -59,6 +63,7 @@ export class Game extends Scene {
     private ticket: RunTicket | null // set when the server started this run and will check it
     private restarting = false // waiting for the server to start the next run
     private state: GameState
+    private news: NewsEntry[] = [] // the events so far, for landscape's Farm news
     private shown: GameState | null // the state last drawn, for working out the juice cues
     private log: LogEntry[]
     private elapsed: number
@@ -102,6 +107,10 @@ export class Game extends Scene {
     }
 
     create() {
+        placeColumn(this, "middle", () => this.showPanels())
+        this.showPanels()
+        // A phone turned sideways hides the game.
+        onSideways(this, () => !this.paused && this.togglePause())
         addCover(this, "bg-run-farm")
 
         // Only the crops brought on the pre-run sheet: the crop bar shows them and orders ask
@@ -115,6 +124,7 @@ export class Game extends Scene {
         )
         // The saved crop levels come along; a Standard run ignores them. A run the server
         // started uses exactly the config the server will replay it with.
+        this.news = []
         this.state = createGame(
             this.seed,
             this.ticket?.config ?? {
@@ -174,6 +184,7 @@ export class Game extends Scene {
         this.events.once("shutdown", () => {
             this.debugPanel?.destroy()
             this.scene.stop("Shop")
+            for (const panel of PANELS) this.scene.stop(panel)
         })
         this.gameOver = new GameOverView(
             this,
@@ -230,7 +241,17 @@ export class Game extends Scene {
         this.render()
     }
 
+    // The panels beside the play screen, in landscape only. They read `state`, `crops` and
+    // `news`.
+    private showPanels(): void {
+        for (const panel of PANELS) {
+            if (isWide()) this.scene.launch(panel)
+            else this.scene.stop(panel)
+        }
+    }
+
     private render(): void {
+        this.news = farmNews(this.news, this.state)
         // Drop target mode once nothing can be targeted (the last growing crop turned ready).
         if (this.choosingSlot !== null && this.targets() === null) this.choosingSlot = null
         if (this.fertilizing && fertilizerTargets(this.state).length === 0) this.fertilizing = false

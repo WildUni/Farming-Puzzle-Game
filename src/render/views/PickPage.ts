@@ -7,11 +7,11 @@
 import type { GameObjects, Scene } from "phaser"
 import { Slice, addIcon } from "../art"
 import { body, ink } from "../theme"
+import { H, W } from "../wide"
 import { Button } from "./Button"
 import type { ButtonStyle } from "./Button"
 import { ScrollList } from "./ScrollList"
 
-const W = 720
 const BOARD_TOP = 110
 const BOARD_BOTTOM = 1250
 const FRAME_SCALE = 0.32
@@ -70,7 +70,7 @@ export class PickPage {
         const { scene } = this
         const d = this.depth
         const shade = scene.add
-            .rectangle(0, 0, W, scene.scale.height, 0x000000, 0.5)
+            .rectangle(0, 0, W, H, 0x000000, 0.5)
             .setOrigin(0)
             .setDepth(d)
             .setInteractive()

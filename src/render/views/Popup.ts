@@ -4,10 +4,10 @@
 // without those ways out. See specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
 import { Slice, addIcon } from "../art"
+import { H, W } from "../wide"
 import { Button } from "./Button"
 import { ScrollList } from "./ScrollList"
 
-const W = 720
 const DEPTH = 40
 const FRAME_SCALE = 0.32
 
@@ -36,7 +36,7 @@ export class Popup {
         this.left = this.cx - w / 2
         this.top = y - h / 2
         const shade = scene.add
-            .rectangle(0, 0, W, scene.scale.height, 0x000000, 0.45)
+            .rectangle(0, 0, W, H, 0x000000, 0.45)
             .setOrigin(0)
             .setDepth(DEPTH)
             .setInteractive()

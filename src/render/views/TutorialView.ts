@@ -1,7 +1,8 @@
 // The tutorial: a tour of the hub pages, one step at a time (TUTORIAL_STEPS in format.ts). Each
 // step dims its page except the spot it is about and the page's nav tile, with a card beside
 // the spot. It starts by itself the first time a player reaches the hub, and again from How to
-// play. The step is kept in the registry, so the tour carries on from page to page. See
+// play. The step is kept in the registry, so the tour carries on from page to page. In landscape
+// the pages are side by side: each shows the steps about it and is dimmed for the others. See
 // specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
 import { setTutorialSeen } from "../../app/saves"
@@ -13,11 +14,13 @@ import { ART, COLORS, body, ink } from "../theme"
 import { accountOpen } from "./AccountView"
 import { Button } from "./Button"
 import type { ButtonOptions } from "./Button"
+import { H, W, isWide, whileUp } from "../wide"
 import { TAB_SCENES, navTile } from "./HubTabBar"
 import type { Rect } from "./HubTabBar"
 
 const STEP_KEY = "tutorial-step"
-const W = 720
+const STEP_EVENT = "plot-rush-tutorial" // landscape: the step in the registry changed
+
 const DEPTH = 200 // over everything on the page
 const SHADE = 0.6
 const CARD_W = 600
@@ -41,16 +44,25 @@ function addTutorial(
 ): void {
     let step = scene.registry.get(STEP_KEY) as number | undefined
     // A tour cut short (the player was logged out) starts over.
-    if (step !== undefined && TUTORIAL_STEPS[step].page !== page) step = undefined
+    if (step !== undefined && !isWide() && TUTORIAL_STEPS[step].page !== page) step = undefined
     if (step === undefined && page === "hub" && !getSave(scene).tutorialSeen) step = 0
     if (step === undefined) scene.registry.remove(STEP_KEY)
     // An account without a username picks one first; the page then restarts.
-    else if (!accountOpen()) new TutorialView(scene, page, spots, data).show(step)
+    else if (accountOpen()) return
+    if (step === undefined && !isWide()) return
+    const view = new TutorialView(scene, page, spots, data)
+    if (step !== undefined) view.show(step)
+    if (isWide()) {
+        whileUp(scene, STEP_EVENT, () => view.follow())
+        // The pages beside this one may be up already.
+        if (step !== undefined) scene.game.events.emit(STEP_EVENT)
+    }
 }
 
 class TutorialView {
     private parts: { destroy(): void }[] = []
     private step = 0
+    private shown: number | null = null // the step whose card is up
 
     constructor(
         private scene: Scene,
@@ -64,18 +76,31 @@ class TutorialView {
         keys?.on("keydown-ESC", () => this.isOpen && this.finish())
     }
 
+    // Showing a step's card (not just dimmed for another page's).
     private get isOpen(): boolean {
-        return this.parts.length > 0
+        return this.shown !== null
+    }
+
+    // Landscape: catches up with the step in the registry.
+    follow(): void {
+        const step = this.scene.registry.get(STEP_KEY) as number | undefined
+        if (step === undefined) this.clear()
+        else if (step !== this.shown) this.show(step)
     }
 
     show(step: number): void {
         this.clear()
         this.step = step
         this.scene.registry.set(STEP_KEY, step)
-        const { spot, title, body: text } = TUTORIAL_STEPS[step]
+        const { page, spot, title, body: text } = TUTORIAL_STEPS[step]
+        if (page !== this.page) {
+            this.addShade([])
+            return
+        }
+        this.shown = step
         const { scene } = this
         const hole = spot === null ? null : this.spots[spot]
-        this.addShade(hole === null ? [] : [hole, navTile(this.page)])
+        this.addShade(hole === null ? [] : isWide() ? [hole] : [hole, navTile(this.page)])
 
         const heading = this.add(scene.add.text(W / 2, 0, title, ink(32)).setOrigin(0.5, 0), 2)
         const lines = this.add(
@@ -116,7 +141,7 @@ class TutorialView {
     private cardTop(hole: Rect | null, h: number): number {
         if (hole === null) return CARD_MID - h / 2
         const below = hole.top + hole.h + GAP
-        const roomBelow = navTile(this.page).top - below
+        const roomBelow = (isWide() ? H : navTile(this.page).top) - below
         return roomBelow >= hole.top ? below : Math.max(GAP, hole.top - GAP - h)
     }
 
@@ -124,7 +149,6 @@ class TutorialView {
     // beside another). It swallows every tap on the page.
     private addShade(holes: Rect[]): void {
         const { scene } = this
-        const height = scene.scale.height
         const shade = this.add(scene.add.graphics(), 0)
         shade.fillStyle(COLORS.shade, SHADE)
         let y = 0
@@ -134,12 +158,12 @@ class TutorialView {
             shade.fillRect(hole.left + hole.w, hole.top, W - hole.left - hole.w, hole.h)
             y = hole.top + hole.h
         }
-        shade.fillRect(0, y, W, height - y)
+        shade.fillRect(0, y, W, H - y)
         shade.lineStyle(6, ART.yellow, 1)
         for (const { left, top, w, h } of holes) {
             shade.strokeRoundedRect(left - 1, top - 1, w + 2, h + 2, 16)
         }
-        this.add(scene.add.zone(0, 0, W, height).setOrigin(0).setInteractive(), 0)
+        this.add(scene.add.zone(0, 0, W, H).setOrigin(0).setInteractive(), 0)
     }
 
     private add<T extends GameObjects.GameObject>(object: T, above: number): T {
@@ -185,7 +209,25 @@ class TutorialView {
             return
         }
         this.scene.registry.set(STEP_KEY, step)
-        this.scene.scene.start(TAB_SCENES[page], this.data())
+        if (!isWide()) {
+            this.scene.scene.start(TAB_SCENES[page], this.data())
+            return
+        }
+        // The Inventory and the Store share a column, so the page may have to be opened.
+        if (page === "inventory" || page === "store") {
+            const other = page === "store" ? "inventory" : "store"
+            if (this.scene.scene.isActive(TAB_SCENES[other])) {
+                this.scene.scene.stop(TAB_SCENES[other])
+                this.scene.scene.launch(TAB_SCENES[page], this.data())
+            }
+        }
+        this.tellPages()
+    }
+
+    // Next tick, so the key press or tap that moved the tour can't reach the next page's card too.
+    private tellPages(): void {
+        const { events } = this.scene.game
+        this.scene.time.delayedCall(0, () => events.emit(STEP_EVENT))
     }
 
     // Done or skipped: it doesn't start by itself again.
@@ -193,11 +235,13 @@ class TutorialView {
         this.clear()
         this.scene.registry.remove(STEP_KEY)
         putSave(this.scene, setTutorialSeen(getSave(this.scene)))
+        if (isWide()) this.tellPages()
     }
 
     private clear(): void {
         for (const part of this.parts) part.destroy()
         this.parts = []
+        this.shown = null
     }
 }
 

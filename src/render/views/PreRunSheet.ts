@@ -42,6 +42,7 @@ import {
 import { OWNED_POWER_UPS } from "../placeholders"
 import { ART, COLORS, body, ink } from "../theme"
 import { Slice, addIcon, cropIcon, fitIcon, powerUpIcon } from "../art"
+import { addField } from "../wide"
 import { Button } from "./Button"
 import { PickPage } from "./PickPage"
 import type { PickRow } from "./PickPage"
@@ -181,7 +182,7 @@ export class PreRunSheet {
                 .setDepth(DEPTH + 1)
         )
         this.field = this.makeSeedField()
-        this.fieldDom = scene.add.dom(W / 2 + 60, seedY, this.field)
+        this.fieldDom = addField(scene, W / 2 + 60, seedY, this.field)
         this.error = this.text(W / 2, seedY + 52, "", body(17, { color: "#c0281e" }))
         this.error.setOrigin(0.5)
 

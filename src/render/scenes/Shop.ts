@@ -42,6 +42,7 @@ import {
 } from "../format"
 import { ART, COLORS, MARGIN, body, ink, light } from "../theme"
 import { Bar, Slice, addIcon, cropIcon, powerUpIcon, upgradeIcon } from "../art"
+import { H, W, placeColumn } from "../wide"
 import { largestFont } from "../views/fitText"
 import { Button } from "../views/Button"
 import type { ButtonStyle } from "../views/Button"
@@ -117,7 +118,8 @@ export class Shop extends Scene {
     }
 
     create() {
-        const { width, height } = this.scale
+        placeColumn(this)
+        const [width, height] = [W, H]
         // Covers the play screen and swallows its clicks.
         this.add.rectangle(0, 0, width, height, ART.page).setOrigin(0).setInteractive()
 
@@ -240,7 +242,7 @@ export class Shop extends Scene {
     // The stock cards, COLS to a row in slot order (upgrades, then power-ups, then the life),
     // then Restock and the progress to the next free restock.
     private showStock(state: GameState): void {
-        const { width } = this.scale
+        const width = W
         const stock = state.shop.stock ?? []
         const step = CARD_W + CARD_GAP
         stock.forEach((_, slot) => {
@@ -374,7 +376,7 @@ export class Shop extends Scene {
 
     // Second step for a targeted buy: one button per target, then Back.
     private showTargets(state: GameState, slot: number): void {
-        const { width } = this.scale
+        const width = W
         const item = state.shop.stock![slot]
         if (item.kind !== "upgrade" || item.sold) {
             this.choosing = null
@@ -446,7 +448,7 @@ export class Shop extends Scene {
     // The storage bar and the fertilizer held, then a row per crop: how many are held, Sell 1,
     // Sell all and Compost (make one fertilizer).
     private showStorage(state: GameState): void {
-        const { width } = this.scale
+        const width = W
         const crops = this.data_.crops
         const full = isStorageFull(state)
         const crate = addIcon(this, "ui-icon-storage-crate", MARGIN + 30, STORAGE_Y, 60)
@@ -525,7 +527,7 @@ export class Shop extends Scene {
     // Your upgrades section
 
     private showUpgrades(state: GameState): void {
-        const { width } = this.scale
+        const width = W
         if (state.upgrades.length === 0) {
             this.addText(width / 2, TOP + 60, "No upgrades yet", 24)
             return

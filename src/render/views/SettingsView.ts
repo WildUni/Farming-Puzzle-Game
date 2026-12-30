@@ -10,9 +10,9 @@ import { getSave, putSave } from "../saves"
 import { applyOnlineProgress } from "../online"
 import { COLORS, body, ink, light } from "../theme"
 import { Slice, addIcon } from "../art"
+import { H, W } from "../wide"
 import { Button } from "./Button"
 
-const W = 720
 const DEPTH = 100
 const PANEL_W = 540
 const PANEL_H = 380
@@ -30,7 +30,6 @@ export class SettingsView {
 
     // `onReset` runs after the save is cleared, so the page can redraw what it showed.
     constructor(scene: Scene, onReset: () => void = () => {}) {
-        const H = scene.scale.height
         const cy = H / 2 - 60
         const top = cy - PANEL_H / 2
 

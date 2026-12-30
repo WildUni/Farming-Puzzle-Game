@@ -513,6 +513,12 @@ function comboText(state: GameState): string {
 
 // The sections the Inventory page's toggle switches between.
 const INVENTORY_SECTIONS = ["Crops", "Power-ups"] as const
+// In landscape the Store shares the Inventory's column, as one more tab.
+const WIDE_INVENTORY_SECTIONS = [...INVENTORY_SECTIONS, "Store"] as const
+
+const TURN_PHONE_TEXT = "Turn your phone upright to play"
+
+export { WIDE_INVENTORY_SECTIONS, TURN_PHONE_TEXT }
 
 // The crop pop-up's stat table: each stat in a Classic run (with the crop's level bonus) and in
 // a Standard run (base values). Grow time is cut the way the sim cuts it (scalePct).
@@ -966,6 +972,39 @@ function scarecrowText(state: GameState): string | null {
     return `Scarecrow ${secondsUntil(state.scarecrowUntil, state.tick)}s`
 }
 
+// Everything lasting the player has going, a line each: power-ups' effects and Scarecrow.
+function runningLines(state: GameState): string[] {
+    const lines = shownEffects(state).map((a) => activeEffectText(a, state.tick))
+    const scarecrow = scarecrowText(state)
+    return scarecrow === null ? lines : [...lines, scarecrow]
+}
+
+// The events the player has been told about this run, newest first (landscape's Farm news).
+type NewsEntry = { id: string; announcedAt: number; startsAt: number }
+
+// Adds the current event to the log once its warning names it. The news before that only hints
+// at it, so it isn't logged yet.
+function farmNews(log: NewsEntry[], state: GameState): NewsEntry[] {
+    const { event } = state
+    if (event === null || eventBannerText(state) === null) return log
+    if (log.some((e) => e.announcedAt === event.announcedAt)) return log
+    const { id, announcedAt, startsAt } = event
+    return [{ id, announcedAt, startsAt }, ...log]
+}
+
+// One line of the log: the banner's text while the event is on, then its name and when it came.
+function newsEntryText(entry: NewsEntry, state: GameState): { line: string; live: boolean } {
+    const banner = eventBannerText(state)
+    if (banner !== null && state.event?.announcedAt === entry.announcedAt) {
+        return { line: banner, live: true }
+    }
+    const { name } = EVENTS.events[entry.id]
+    return { line: `${name} · at ${formatClock(entry.startsAt)}`, live: false }
+}
+
+export { runningLines, farmNews, newsEntryText }
+export type { NewsEntry }
+
 // True when the banner's event is a good one, for its colour.
 function eventIsGood(state: GameState): boolean {
     return state.event !== null && EVENTS.events[state.event.id].kind === "good"
@@ -1132,6 +1171,20 @@ function ownedUpgradeText(copy: OwnedUpgrade): string {
     if (copy.fakeOrdersLeft !== undefined) return `${name} FAKE`
     return copy.target === null ? name : `${name} · ${targetText(copy.target)}`
 }
+
+// Owned copies with alike ones (same name, tier and target) counted together, in pick order.
+function stackUpgrades(upgrades: OwnedUpgrade[]): { copy: OwnedUpgrade; count: number }[] {
+    const stacks = new Map<string, { copy: OwnedUpgrade; count: number }>()
+    for (const copy of upgrades) {
+        const key = ownedUpgradeText(copy)
+        const stack = stacks.get(key)
+        if (stack === undefined) stacks.set(key, { copy, count: 1 })
+        else stack.count++
+    }
+    return [...stacks.values()]
+}
+
+export { stackUpgrades }
 
 // Label on an owned copy's sell button: the refund, or why it can't be sold.
 function sellRefundText(state: GameState, index: number): string {

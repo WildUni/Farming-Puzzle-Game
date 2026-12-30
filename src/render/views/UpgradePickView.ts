@@ -22,6 +22,7 @@ import { ART, COLORS, body, ink, light } from "../theme"
 import { Slice, addIcon, upgradeIcon } from "../art"
 import { largestFont } from "./fitText"
 import { Button } from "./Button"
+import { H, W } from "../wide"
 
 const CARD_W = 212
 const CARD_H = 350
@@ -56,7 +57,7 @@ export class UpgradePickView {
         this.crops = crops
         this.onPick = onPick
         this.onReroll = onReroll
-        const { width, height } = scene.scale
+        const [width, height] = [W, H]
 
         this.shade = scene.add
             .rectangle(0, 0, width, height, COLORS.shade, 0.55)
@@ -99,7 +100,7 @@ export class UpgradePickView {
     private showCards(state: GameState, offer: readonly OfferCard[]): void {
         this.clear()
         this.title.setText("Choose an upgrade")
-        const { width, height } = this.scene.scale
+        const [width, height] = [W, H]
         const step = CARD_W + CARD_GAP
         const x0 = width / 2 - ((offer.length - 1) * step) / 2
         const cy = height / 2
@@ -197,7 +198,7 @@ export class UpgradePickView {
         const def = UPGRADES.upgrades[card.id]
         this.title.setText(targetTitle(def))
         const targets = validTargets(state.upgrades, card.id, state.plots.length, this.crops)
-        const { width, height } = this.scene.scale
+        const [width, height] = [W, H]
         const cols = Math.max(1, Math.min(3, targets.length))
         const step = BUTTON_W + BUTTON_GAP
         const x0 = width / 2 - ((cols - 1) * step) / 2

@@ -2,12 +2,16 @@
 // with the Plot Rush logo at the top, the player's name in the top-left corner, the meta
 // currency and the settings gear in the top-right, one framed parchment board, and the wooden
 // nav bar of four tiles (Hub, Inventory, Store, Profile). Only what's inside the board changes
-// from page to page. Also a short toast message. See specs/ui.md.
+// from page to page. Also a short toast message. In landscape the hub shows three of these pages
+// side by side, so a page draws only its board: under the logo and corners for the hub, under a
+// title plank for the others, and there is no nav bar. See specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
 import { HUB_TABS } from "../format"
 import type { TutorialPage } from "../format"
 import { Slice, addCover, addIcon } from "../art"
-import { ink } from "../theme"
+import { ink, light } from "../theme"
+import { W, isWide, placeColumn, whileUp } from "../wide"
+import type { Column } from "../wide"
 import { PLAYER, formatCount } from "../placeholders"
 import { getSave } from "../saves"
 import { onlineName, watchOnline } from "../online"
@@ -19,12 +23,12 @@ type HubTab = TutorialPage
 type PageObject = { visible?: boolean; depth?: number }
 type Rect = { left: number; top: number; w: number; h: number }
 
-const W = 720
 const CORNER_Y = 46 // the name pill, currency pill and gear
 const LOGO_Y = 138
 const BOARD_LEFT = 12
 const BOARD_TOP = 214
 const BOARD_BOTTOM = 1128
+const WIDE_BOARD_BOTTOM = 1250 // in landscape, with no nav bar under it
 const FRAME_SCALE = 0.32 // the board frame's corners: 80 file px -> ~26 px
 const FRAME = 26 // how thick the frame draws
 const PADDING = 14
@@ -35,12 +39,21 @@ const TILE_H = 108
 const TOAST_DEPTH = 60
 const PAGE_DEPTH = 10 // a page's own objects are drawn below this
 
-// The part of the board the page fills in: inside the frame and its padding.
+const REFRESH_EVENT = "plot-rush-hub-refresh" // the saved currency changed
+
+function boardBottom(): number {
+    return isWide() ? WIDE_BOARD_BOTTOM : BOARD_BOTTOM
+}
+
+// The part of the board the page fills in: inside the frame and its padding. Its bottom depends
+// on the layout, so read it while drawing, not into a constant.
 const CONTENT = {
     left: BOARD_LEFT + FRAME + PADDING,
     right: W - BOARD_LEFT - FRAME - PADDING,
     top: BOARD_TOP + FRAME + PADDING,
-    bottom: BOARD_BOTTOM - FRAME - PADDING,
+    get bottom(): number {
+        return boardBottom() - FRAME - PADDING
+    },
     get width(): number {
         return this.right - this.left
     },
@@ -68,6 +81,15 @@ const TAB_SCENES: Record<HubTab, string> = {
     profile: "Profile"
 }
 
+// In landscape: each page's column, and what the plank over its board says.
+const COLUMNS: Record<HubTab, Column> = {
+    profile: "left",
+    hub: "middle",
+    inventory: "right",
+    store: "right"
+}
+const PLANK_Y = 138
+
 let lastPage: HubTab | null = null // the hub page shown before this one
 
 // Where a page's tile sits on the nav bar.
@@ -77,31 +99,77 @@ function navTile(tab: HubTab): Rect {
     return { left, top: NAV_Y - TILE_H / 2, w: TILE_W, h: TILE_H }
 }
 
-// Draws the whole frame for `selected`'s page. Returns the Settings pop-up (so a page can tell
-// whether it is open) and `refresh`, which shows the saved currency again. Call it first in
+// Opens a hub page again from the start: in landscape that is all three.
+function redrawHub(scene: Scene, data: object): void {
+    const page = isWide() ? scene.scene.get(TAB_SCENES.hub) : scene
+    page.scene.restart(data)
+}
+
+// The framed parchment board, on its own.
+function addBoard(scene: Scene): void {
+    new Slice(
+        scene,
+        "ui-frame",
+        W / 2,
+        (BOARD_TOP + boardBottom()) / 2,
+        W - 2 * BOARD_LEFT,
+        boardBottom() - BOARD_TOP,
+        FRAME_SCALE
+    )
+}
+
+// A side column's title, on a wooden plank over its board.
+function addPlank(scene: Scene, title: string): void {
+    new Slice(scene, "ui-frame-wood", W / 2, PLANK_Y, 400, 92)
+    scene.add.text(W / 2, PLANK_Y, title, light(40, "#4a2a10")).setOrigin(0.5)
+}
+
+// The hub in landscape brings the pages beside it, and takes them along when it goes.
+function addSidePages(scene: Scene, data: object): void {
+    scene.scene.launch(TAB_SCENES.profile, data)
+    scene.scene.launch(TAB_SCENES.inventory, data)
+    scene.events.once("shutdown", () => {
+        for (const page of ["profile", "inventory", "store"] as const) {
+            scene.scene.stop(TAB_SCENES[page])
+        }
+    })
+}
+
+// Draws the whole frame for `selected`'s page. Returns `refresh`, which shows the saved currency
+// again. Call it first in
 // create(): what the page adds after it slides in when coming from another page. Tapping another tile opens its page, handing it `data()` (so the
 // hub's selected mode survives a round trip); resetting the save reopens this page.
 function addPageFrame(
     scene: Scene,
     selected: HubTab,
     data: () => object = () => ({})
-): { settings: SettingsView; refresh: () => void } {
+): { refresh: () => void } {
+    // A window that changes shape shows the hub again, in its new layout.
+    placeColumn(scene, COLUMNS[selected], () => {
+        if (selected === "hub") scene.scene.restart(data())
+        // Turning portrait, the hub that brought this page takes it away.
+        else if (isWide()) scene.scene.start(TAB_SCENES.hub, data())
+    })
+    const refresh = () => void scene.game.events.emit(REFRESH_EVENT)
+    if (isWide()) {
+        lastPage = null
+        addBoard(scene)
+        if (selected === "hub") {
+            addLogo(scene)
+            addSidePages(scene, data())
+            addAccountGate(scene, () => scene.scene.restart(data()))
+            addCorners(scene, data)
+        } else addPlank(scene, selected === "profile" ? "Profile" : "Inventory")
+        return { refresh }
+    }
     addCover(scene, "bg-farm-portrait")
     addLogo(scene)
-    new Slice(
-        scene,
-        "ui-frame",
-        W / 2,
-        (BOARD_TOP + BOARD_BOTTOM) / 2,
-        W - 2 * BOARD_LEFT,
-        BOARD_BOTTOM - BOARD_TOP,
-        FRAME_SCALE
-    )
+    addBoard(scene)
     const from = lastPage
     lastPage = selected
     addNavBar(scene, selected, from, data)
     addAccountGate(scene, () => scene.scene.restart(data()))
-    const corners = addCorners(scene, data)
+    addCorners(scene, data)
 
     const frame = new Set(scene.children.list)
     const direction = from === null ? 0 : TAB_KEYS.indexOf(selected) - TAB_KEYS.indexOf(from)
@@ -112,7 +180,7 @@ function addPageFrame(
         )
         slideIn(scene, page, Math.sign(direction))
     })
-    return corners
+    return { refresh }
 }
 
 // The Plot Rush logo over the farm, bobbing gently.
@@ -179,10 +247,34 @@ function addNavBar(scene: Scene, selected: HubTab, from: HubTab | null, data: ()
 
 // The player's avatar and name in the top-left corner (opens the Profile page), the meta
 // currency and the gear in the top-right. The gear opens the Settings pop-up.
-function addCorners(
-    scene: Scene,
-    data: () => object
-): { settings: SettingsView; refresh: () => void } {
+function addCorners(scene: Scene, data: () => object): void {
+    // In landscape the Profile page beside the hub shows the player.
+    const setName = isWide() ? () => {} : addNamePill(scene, data)
+    const y = CORNER_Y
+    new Slice(scene, "ui-button-yellow", 532, y, 170, 56)
+    addIcon(scene, "ui-icon-meta", 472, y, 40)
+    const meta = scene.add.text(546, y, formatCount(getSave(scene).meta), ink(26)).setOrigin(0.5)
+    const refresh = () => {
+        setName()
+        meta.setText(formatCount(getSave(scene).meta))
+    }
+    watchOnline(scene, refresh)
+    whileUp(scene, REFRESH_EVENT, refresh)
+
+    const settings = new SettingsView(scene, () => scene.scene.restart(data()))
+    const gear = addIcon(scene, "ui-icon-settings", 672, y, 60)
+    const scale = gear.scale
+    gear.setInteractive({ useHandCursor: true })
+        .on("pointerdown", () => {
+            gear.setScale(scale * 0.92)
+            settings.open()
+        })
+        .on("pointerup", () => gear.setScale(scale))
+        .on("pointerout", () => gear.setScale(scale))
+}
+
+// The avatar and name. Returns the function that shows the name again.
+function addNamePill(scene: Scene, data: () => object): () => void {
     const y = CORNER_Y
     new Slice(scene, "ui-pill-parchment", 158, y, 280, 60)
     addIcon(scene, PLAYER.avatar, 50, y, 50)
@@ -199,27 +291,7 @@ function addCorners(
             .setInteractive({ useHandCursor: true })
             .on("pointerdown", () => scene.scene.start("Profile", data()))
     }
-
-    new Slice(scene, "ui-button-yellow", 532, y, 170, 56)
-    addIcon(scene, "ui-icon-meta", 472, y, 40)
-    const meta = scene.add.text(546, y, formatCount(getSave(scene).meta), ink(26)).setOrigin(0.5)
-    const refresh = () => {
-        setName()
-        meta.setText(formatCount(getSave(scene).meta))
-    }
-    watchOnline(scene, refresh)
-
-    const settings = new SettingsView(scene, () => scene.scene.restart(data()))
-    const gear = addIcon(scene, "ui-icon-settings", 672, y, 60)
-    const scale = gear.scale
-    gear.setInteractive({ useHandCursor: true })
-        .on("pointerdown", () => {
-            gear.setScale(scale * 0.92)
-            settings.open()
-        })
-        .on("pointerup", () => gear.setScale(scale))
-        .on("pointerout", () => gear.setScale(scale))
-    return { settings, refresh }
+    return setName
 }
 
 // A message that shows just above the board's bottom edge, over any pop-up, and fades out.
@@ -241,5 +313,5 @@ function addToast(scene: Scene): (text: string) => void {
     }
 }
 
-export { addPageFrame, addToast, navTile, CONTENT, NAV_TOP, TAB_SCENES }
+export { addPageFrame, addBoard, addPlank, redrawHub, addToast, navTile, CONTENT, TAB_SCENES }
 export type { HubTab, Rect }

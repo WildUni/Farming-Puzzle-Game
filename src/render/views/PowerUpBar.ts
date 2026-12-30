@@ -8,7 +8,7 @@ import { GameObjects, Input, Scene } from "phaser"
 import type { GameState } from "../../sim/types"
 import { modifiersFor } from "../../sim/upgrades"
 import { POWER_UPS, canUsePowerUp, powerUpTargets } from "../../sim/powerups"
-import { activeEffectText, powerUpButtonText, scarecrowText, shownEffects } from "../format"
+import { powerUpButtonText, runningLines } from "../format"
 import { ART, light } from "../theme"
 import { Slice, addIcon, fitIcon, powerUpIcon } from "../art"
 import { PLAY } from "./layout"
@@ -87,11 +87,8 @@ export class PowerUpBar {
             slot.zone.input!.cursor = slot.enabled ? "pointer" : "default"
         })
 
-        const lines = shownEffects(state).map((a) => activeEffectText(a, state.tick))
-        const scarecrow = scarecrowText(state)
-        if (scarecrow !== null) lines.push(scarecrow)
         // Shown even with power-ups off, since Scarecrow is an event.
-        this.effectsLine = lines.join("   ")
+        this.effectsLine = runningLines(state).join("   ")
         this.refreshCaption()
     }
 
