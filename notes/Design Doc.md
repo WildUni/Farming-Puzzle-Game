@@ -252,7 +252,7 @@ Paid coins, bought with real money, carry over between runs and are separate fro
 
 ## Backend (draft)
 
-Vercel serves the game as a static site, and Supabase holds everything else: player identity, submitted runs, leaderboards, the daily seed and, later, the coin balance. No game logic runs on Vercel. Accounts, checked runs and leaderboards are built (Dec 2026, `specs/online.md`) but not deployed; the Daily Challenge and purchases are not built.
+Vercel serves the game as a static site, and Supabase holds everything else: player identity, submitted runs, leaderboards, the daily seed and, later, the coin balance. No game logic runs on Vercel. Accounts, checked runs and leaderboards are built (Dec 2026, `specs/online.md`) and running on Supabase; putting the website on Vercel is described in `notes/Deploy.md`; the Daily Challenge and purchases are not built.
 
 | Piece | Runs on | What it does |
 | --- | --- | --- |

@@ -40,7 +40,7 @@ The game opens on http://localhost:8080.
 
 ## Online features
 
-Copy `.env.example` to `.env.local` and fill in the Supabase project URL and publishable key. See [specs/online.md](specs/online.md). Deploy the website and the functions together: both carry a version of the game rules, and runs only count when they match.
+Copy `.env.example` to `.env.local` and fill in the Supabase project URL and publishable key. See [specs/online.md](specs/online.md). To put the game online, follow [notes/Deploy.md](notes/Deploy.md). Deploy the website and the functions together: both carry a version of the game rules, and runs only count when they match.
 
 ## License
 
