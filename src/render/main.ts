@@ -9,7 +9,6 @@ import { Preloader } from "./scenes/Preloader"
 import { Profile } from "./scenes/Profile"
 import { Store } from "./scenes/Store"
 import { Shop } from "./scenes/Shop"
-import { RunLeft, RunRight } from "./scenes/RunPanels"
 import { LandingLeft, LandingRight } from "./scenes/LandingPanels"
 import { Veil } from "./scenes/Veil"
 
@@ -36,8 +35,6 @@ const config: Phaser.Types.Core.GameConfig = {
         Profile,
         HowTo,
         MainGame,
-        RunLeft,
-        RunRight,
         Shop,
         LandingLeft,
         LandingRight,

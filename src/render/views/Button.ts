@@ -172,6 +172,14 @@ export class Button {
         return this
     }
 
+    resize(w: number, h: number): this {
+        if (w === this.bg.w && h === this.bg.h) return this
+        this.bg.resize(w, h)
+        this.zone.setSize(w, h)
+        this.zone.input!.hitArea.setSize(w, h)
+        return this
+    }
+
     moveTo(x: number, y: number): this {
         this.bg.setPosition(x, y)
         this.zone.setPosition(x, y)

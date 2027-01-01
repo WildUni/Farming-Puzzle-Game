@@ -9,21 +9,17 @@ import { statRows } from "../format"
 import { lowTimePulse } from "../cues"
 import { ART, ink, light } from "../theme"
 import { Slice, addIcon, fitIcon } from "../art"
-import { PLAY } from "./layout"
+import { playLayout } from "./layout"
 
-const Y = PLAY.hudY
 const HEART = 34
 const MAX_HEART_ICONS = 6
-const FILLED_X = 186 // the orders-completed chip's icon
-const SCORE_X = 344 // centre of the Score pill
-const COINS_X = 528 // centre of the Coins pill
-const COMBO_X = 646 // centre of the Timed combo chip, on the ticker row
-const COMBO_W = 132
+const COMBO_W = 132 // the Timed combo chip, at the right end of the ticker row
 const URGENT_COLOR = "#ff5a4a"
 
 export class StatsView {
     private scene: Scene
     private crops: CropTable
+    private at = playLayout()
     private hearts: GameObjects.Image[] = []
     private heartCount: GameObjects.Text
     private timeIcon: GameObjects.Image
@@ -38,50 +34,50 @@ export class StatsView {
     constructor(scene: Scene, crops: CropTable) {
         this.scene = scene
         this.crops = crops
+        const { left, right, hudH, hudY: Y, hud, tickerY, tickerH } = this.at
+        const comboX = right - COMBO_W / 2 - 8
         new Slice(
             scene,
             "ui-frame-wood",
-            PLAY.width / 2,
-            PLAY.hudH / 2 - 8,
-            PLAY.width + 24,
-            PLAY.hudH + 16
+            (left + right) / 2,
+            hudH / 2 - 8,
+            right - left + 24,
+            hudH + 16
         )
 
         this.heartCount = scene.add.text(0, Y, "", light(26)).setOrigin(0, 0.5)
-        this.timeIcon = addIcon(scene, "ui-icon-time", 36, Y, 42)
-        this.time = scene.add.text(62, Y, "", light(30)).setOrigin(0, 0.5)
+        this.timeIcon = addIcon(scene, "ui-icon-time", hud.lives + 6, Y, 42)
+        this.time = scene.add.text(hud.lives + 32, Y, "", light(30)).setOrigin(0, 0.5)
 
-        addIcon(scene, "ui-icon-check", FILLED_X, Y, 34)
-        this.filled = scene.add.text(FILLED_X + 22, Y, "", light(28)).setOrigin(0, 0.5)
+        addIcon(scene, "ui-icon-check", hud.filled, Y, 34)
+        this.filled = scene.add.text(hud.filled + 22, Y, "", light(28)).setOrigin(0, 0.5)
 
-        new Slice(scene, "ui-pill-parchment", SCORE_X, Y, 180, 52)
-        addIcon(scene, "stat-icon-score", SCORE_X - 66, Y, 38)
-        this.score = scene.add.text(SCORE_X + 14, Y, "", ink(27)).setOrigin(0.5)
+        new Slice(scene, "ui-pill-parchment", hud.score, Y, hud.scoreW, 52)
+        addIcon(scene, "stat-icon-score", hud.score - hud.scoreW / 2 + 24, Y, 38)
+        this.score = scene.add.text(hud.score + 14, Y, "", ink(27)).setOrigin(0.5)
 
-        new Slice(scene, "ui-button-yellow", COINS_X, Y, 150, 52)
-        addIcon(scene, "ui-icon-coin", COINS_X - 50, Y, 36)
-        this.coins = scene.add.text(COINS_X + 14, Y, "", ink(27)).setOrigin(0.5)
+        new Slice(scene, "ui-button-yellow", hud.coins, Y, hud.coinsW, 52)
+        addIcon(scene, "ui-icon-coin", hud.coins - hud.coinsW / 2 + 25, Y, 36)
+        this.coins = scene.add.text(hud.coins + 14, Y, "", ink(27)).setOrigin(0.5)
 
         this.comboChip = new Slice(
             scene,
             "ui-pill-parchment",
-            COMBO_X,
-            PLAY.tickerY,
+            comboX,
+            tickerY,
             COMBO_W,
-            PLAY.tickerH
+            tickerH
         ).setDepth(41)
-        this.comboIcon = addIcon(scene, "stat-icon-combo", COMBO_X - 46, PLAY.tickerY, 28).setDepth(
-            42
-        )
+        this.comboIcon = addIcon(scene, "stat-icon-combo", comboX - 46, tickerY, 28).setDepth(42)
         this.combo = scene.add
-            .text(COMBO_X + 12, PLAY.tickerY, "", ink(18))
+            .text(comboX + 12, tickerY, "", ink(18))
             .setOrigin(0.5)
             .setDepth(42)
     }
 
     // Y coordinate just below the header.
     get bottom(): number {
-        return PLAY.hudH
+        return this.at.hudH
     }
 
     // Centre of the Score value, where a floating score with no order card starts.
@@ -118,11 +114,12 @@ export class StatsView {
 
     // Full and empty hearts up to the cap; past MAX_HEART_ICONS, one heart and a count.
     private drawHearts(lives: number | null, max: number): void {
+        const { left, hud, hudY } = this.at
         const icons = lives === null ? 0 : max > MAX_HEART_ICONS ? 1 : max
         // Squeeze the hearts so they stay clear of the orders-completed chip.
-        const pitch = Math.min(HEART + 2, (FILLED_X - 40 - HEART / 2) / Math.max(1, icons))
+        const pitch = Math.min(HEART + 2, (hud.filled - left - 40 - HEART / 2) / Math.max(1, icons))
         while (this.hearts.length < icons) {
-            this.hearts.push(addIcon(this.scene, "ui-icon-heart", 0, Y, HEART))
+            this.hearts.push(addIcon(this.scene, "ui-icon-heart", 0, hudY, HEART))
         }
         this.hearts.forEach((h, i) => {
             h.setVisible(i < icons)
@@ -131,11 +128,11 @@ export class StatsView {
                     h,
                     icons === 1 || i < lives ? "ui-icon-heart" : "ui-icon-heart-empty",
                     pitch < HEART ? pitch : HEART
-                ).setX(30 + i * pitch)
+                ).setX(hud.lives + i * pitch)
             }
         })
         this.heartCount.setVisible(lives !== null && icons === 1)
-        if (lives !== null && icons === 1) this.heartCount.setText(`x${lives}`).setX(54)
+        if (lives !== null && icons === 1) this.heartCount.setText(`x${lives}`).setX(hud.lives + 24)
     }
 }
 
@@ -144,4 +141,4 @@ function hasComboChip(state: GameState): boolean {
     return state.mode === "timed"
 }
 
-export { COMBO_X, COMBO_W, hasComboChip }
+export { COMBO_W, hasComboChip }

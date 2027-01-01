@@ -12,7 +12,7 @@ import type { GameState } from "../../sim/types"
 import { TICKER_IDLE_TEXT, eventBannerText, eventIsGood, newsText, rushBannerText } from "../format"
 import { ink } from "../theme"
 import { Slice, addIcon, eventIcon, fitIcon } from "../art"
-import { PLAY } from "./layout"
+import { playLayout } from "./layout"
 import { COMBO_W, hasComboChip } from "./StatsView"
 
 const SIDE = 12
@@ -26,16 +26,17 @@ export class NewsTicker {
     private paper: Slice
     private icon: GameObjects.Image
     private label: GameObjects.Text
+    private at = playLayout()
 
     constructor(scene: Scene) {
-        const y = PLAY.tickerY
+        const { left, right, tickerY: y, tickerH } = this.at
         this.paper = new Slice(
             scene,
             "ui-news-banner",
-            PLAY.width / 2,
+            (left + right) / 2,
             y,
-            PLAY.width - 2 * SIDE,
-            PLAY.tickerH
+            right - left - 2 * SIDE,
+            tickerH
         ).setDepth(DEPTH)
         this.icon = addIcon(scene, "ui-icon-news", 0, y, ICON).setDepth(DEPTH + 1)
         this.label = scene.add
@@ -60,17 +61,19 @@ export class NewsTicker {
             tint = eventIsGood(state) ? GOOD_TINT : BAD_TINT
         }
 
-        const right = hasComboChip(state) ? PLAY.width - SIDE - COMBO_W - 8 : PLAY.width - SIDE
-        const w = right - SIDE
-        this.paper.resize(w, PLAY.tickerH).setX(SIDE + w / 2)
+        const { tickerY, tickerH } = this.at
+        const start = this.at.left + SIDE
+        const end = this.at.right - SIDE - (hasComboChip(state) ? COMBO_W + 8 : 0)
+        const w = end - start
+        this.paper.resize(w, tickerH).setX(start + w / 2)
         if (tint === null) this.paper.clearTint()
         else this.paper.setTint(tint)
 
         this.label.setText(lines.length > 0 ? lines.join("   ·   ") : TICKER_IDLE_TEXT)
         this.label.setAlpha(lines.length > 0 ? 1 : 0.6)
         const total = ICON + 10 + this.label.width
-        const left = Math.max(SIDE + 14, SIDE + w / 2 - total / 2)
-        fitIcon(this.icon, icon, ICON).setPosition(left + ICON / 2, PLAY.tickerY)
+        const left = Math.max(start + 14, start + w / 2 - total / 2)
+        fitIcon(this.icon, icon, ICON).setPosition(left + ICON / 2, tickerY)
         this.label.setX(left + ICON + 10)
     }
 }

@@ -23,13 +23,10 @@ import { Slice, addIcon, upgradeIcon } from "../art"
 import { largestFont } from "./fitText"
 import { Button } from "./Button"
 import { addShade } from "./shade"
-import { H, W } from "../wide"
+import { H, W, isWide } from "../wide"
 
-const CARD_W = 212
-const CARD_H = 350
+const WIDE_SCALE = 1.4 // how much bigger it all is in landscape
 const CARD_GAP = 14
-const BUTTON_W = 180
-const BUTTON_H = 70
 const BUTTON_GAP = 14
 const DEPTH = 150 // above the board, below the pause shade and game over
 const STAT_COLOR = "#2f6b1f" // the before → after line: dark green, readable on parchment
@@ -47,6 +44,11 @@ export class UpgradePickView {
     private crops: CropTable
     private onPick: OnPick
     private onReroll: () => void
+    private scale = isWide() ? WIDE_SCALE : 1
+    private cardW = 212 * this.scale
+    private cardH = 350 * this.scale
+    private buttonW = 180 * this.scale
+    private buttonH = 70 * this.scale
     private shade: GameObjects.Rectangle
     private plank: Slice
     private title: GameObjects.Text
@@ -61,12 +63,13 @@ export class UpgradePickView {
         const [width, height] = [W, H]
 
         this.shade = addShade(scene, DEPTH, 0.55)
-        const titleY = height / 2 - CARD_H / 2 - 70
-        this.plank = new Slice(scene, "ui-frame-wood", width / 2, titleY, 500, 84).setDepth(
+        const k = this.scale
+        const titleY = height / 2 - this.cardH / 2 - 70 * k
+        this.plank = new Slice(scene, "ui-frame-wood", width / 2, titleY, 500 * k, 84 * k).setDepth(
             DEPTH + 1
         )
         this.title = scene.add
-            .text(width / 2, titleY, "Choose an upgrade", light(36, "#4a2a10"))
+            .text(width / 2, titleY, "Choose an upgrade", light(36 * k, "#4a2a10"))
             .setOrigin(0.5)
             .setDepth(DEPTH + 2)
 
@@ -98,7 +101,8 @@ export class UpgradePickView {
         this.clear()
         this.title.setText("Choose an upgrade")
         const [width, height] = [W, H]
-        const step = CARD_W + CARD_GAP
+        const { scale: k, cardW: CARD_W, cardH: CARD_H } = this
+        const step = CARD_W + CARD_GAP * k
         const x0 = width / 2 - ((offer.length - 1) * step) / 2
         const cy = height / 2
         const top = cy - CARD_H / 2
@@ -113,9 +117,9 @@ export class UpgradePickView {
             const description = this.scene.add
                 .text(
                     x,
-                    top + 176,
+                    top + 176 * k,
                     upgradeDescription(def, card.tier),
-                    body(21, { align: "center", wordWrap: { width: CARD_W - 28 } })
+                    body(21 * k, { align: "center", wordWrap: { width: CARD_W - 28 * k } })
                 )
                 .setOrigin(0.5, 0)
                 .setDepth(d + 1) // made before the parchment, so it needs to sit above it
@@ -124,7 +128,7 @@ export class UpgradePickView {
                     x,
                     description.y,
                     stats,
-                    ink(19, {
+                    ink(19 * k, {
                         align: "center",
                         color: STAT_COLOR,
                         wordWrap: { width: CARD_W - 16 }
@@ -133,10 +137,10 @@ export class UpgradePickView {
                 .setOrigin(0.5, 0)
                 .setDepth(d + 1)
             // As big as fits above the copy count.
-            largestFont(21, 17, (size) => {
+            largestFont(21 * k, 17 * k, (size) => {
                 description.setFontSize(size)
-                statText.setFontSize(size - 2).setY(description.y + description.height + 10)
-                return statText.y + statText.height <= top + CARD_H - 42
+                statText.setFontSize(size - 2 * k).setY(description.y + description.height + 10)
+                return statText.y + statText.height <= top + CARD_H - 42 * k
             })
             const ring = this.scene.add
                 .graphics()
@@ -146,21 +150,21 @@ export class UpgradePickView {
                 .setVisible(false)
             this.parts.push(
                 new Slice(this.scene, "ui-card-parchment", x, cy, CARD_W, CARD_H).setDepth(d),
-                new Slice(this.scene, "ui-card-band", x, top + 30, CARD_W - 20, 40)
+                new Slice(this.scene, "ui-card-band", x, top + 30 * k, CARD_W - 20 * k, 40 * k)
                     .setTint(COLORS.tier[card.tier])
                     .setDepth(d),
                 fitWidth(
                     this.scene.add
-                        .text(x, top + 30, name, light(19, "#3b2410"))
+                        .text(x, top + 30 * k, name, light(19 * k, "#3b2410"))
                         .setOrigin(0.5)
                         .setDepth(d + 1),
-                    CARD_W - 40
+                    CARD_W - 40 * k
                 ),
-                addIcon(this.scene, upgradeIcon(card.id), x, top + 112, 100).setDepth(d),
+                addIcon(this.scene, upgradeIcon(card.id), x, top + 112 * k, 100 * k).setDepth(d),
                 description,
                 statText,
                 this.scene.add
-                    .text(x, top + CARD_H - 26, copies, ink(18))
+                    .text(x, top + CARD_H - 26 * k, copies, ink(18 * k))
                     .setOrigin(0.5)
                     .setDepth(d),
                 ring,
@@ -180,7 +184,7 @@ export class UpgradePickView {
         // rerolling, so the button's state is fixed for this build.
         const reroll = this.addButton(
             width / 2,
-            cy + CARD_H / 2 + 30 + BUTTON_H / 2,
+            cy + CARD_H / 2 + 30 * k + this.buttonH / 2,
             rerollText(state).replace("\n", " · "),
             () => this.onReroll(),
             "yellow",
@@ -197,12 +201,13 @@ export class UpgradePickView {
         const targets = validTargets(state.upgrades, card.id, state.plots.length, this.crops)
         const [width, height] = [W, H]
         const cols = Math.max(1, Math.min(3, targets.length))
-        const step = BUTTON_W + BUTTON_GAP
+        const { scale: k, buttonH } = this
+        const step = this.buttonW + BUTTON_GAP
         const x0 = width / 2 - ((cols - 1) * step) / 2
         targets.forEach((target, i) => {
             this.addButton(
                 x0 + (i % cols) * step,
-                height / 2 - 60 + Math.floor(i / cols) * (BUTTON_H + BUTTON_GAP),
+                height / 2 - 60 * k + Math.floor(i / cols) * (buttonH + BUTTON_GAP),
                 targetText(target),
                 () => this.onPick(card.id, target),
                 "neutral"
@@ -211,7 +216,7 @@ export class UpgradePickView {
         const rows = Math.ceil(targets.length / cols)
         this.addButton(
             width / 2,
-            height / 2 - 60 + rows * (BUTTON_H + BUTTON_GAP) + 40,
+            height / 2 - 60 * k + rows * (buttonH + BUTTON_GAP) + 40 * k,
             "Back",
             () => this.showCards(state, offer),
             "neutral",
@@ -231,15 +236,15 @@ export class UpgradePickView {
             this.scene,
             x,
             y,
-            icon === undefined ? BUTTON_W : 280,
-            BUTTON_H,
+            icon === undefined ? this.buttonW : 280 * this.scale,
+            this.buttonH,
             text,
             onClick,
             {
                 style,
                 icon,
-                iconSize: 44,
-                fontSize: text.includes("\n") ? 17 : 22,
+                iconSize: 44 * this.scale,
+                fontSize: (text.includes("\n") ? 17 : 22) * this.scale,
                 depth: DEPTH + 2
             }
         )

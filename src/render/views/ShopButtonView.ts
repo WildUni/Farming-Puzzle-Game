@@ -1,4 +1,5 @@
-// The play screen's Shop button, at the right end of the bottom bar: a market stall, Shop, and
+// The play screen's Shop button, at the right end of the bottom bar (on the board beside the field
+// in landscape): a market stall, Shop, and
 // the free restocks banked. Clicking it opens the shop page. Disabled while an upgrade offer is
 // open (the pick comes first), while paused, and after the run ends. Hidden in Puzzle.
 // See specs/ui.md.
@@ -7,26 +8,28 @@ import type { GameState } from "../../sim/types"
 import { canOpenShop } from "../../sim/shop"
 import { shopButtonText } from "../format"
 import { Button } from "./Button"
-import { BUTTON_H, BUTTON_W, SHOP_X } from "./DrawerView"
-import { PLAY } from "./layout"
+import { isWide } from "../wide"
+import { playLayout } from "./layout"
 
 export class ShopButtonView {
     private button: Button
+    private wide = isWide()
 
     constructor(scene: Scene, onClick: () => void) {
-        this.button = new Button(scene, SHOP_X, PLAY.barY, BUTTON_W, BUTTON_H, "Shop", onClick, {
+        const { x, y, w, h } = playLayout().shop
+        this.button = new Button(scene, x, y, w, h, "Shop", onClick, {
             style: "yellow",
             icon: "ui-icon-shop-stall",
-            iconSize: 52,
-            fontSize: 22
+            iconSize: this.wide ? 68 : 52,
+            fontSize: this.wide ? 30 : 22
         })
     }
 
     update(state: GameState, paused: boolean): void {
         this.button.setVisible(state.mode !== "puzzle")
-        const text = shopButtonText(state)
+        const text = this.wide ? shopButtonText(state).replace("\n", " · ") : shopButtonText(state)
         this.button
-            .setFontSize(text.includes("\n") ? 18 : 22)
+            .setFontSize(this.wide ? 30 : text.includes("\n") ? 18 : 22)
             .setText(text)
             .setEnabled(!paused && canOpenShop(state))
     }

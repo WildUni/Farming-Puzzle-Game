@@ -1,6 +1,6 @@
-// The landscape layout: three columns side by side on a wider canvas. A page still draws on its
-// own 720 x 1280, and its camera puts that in a column (a little smaller at the sides), so a page is the same code in
-// both layouts. The layout follows the window's shape and can change at any time. See
+// The landscape layout, on a wider canvas. A page still draws on its own 720 x 1280, and its
+// camera puts that in a column (the landing page; a little smaller at the sides), or sees the whole
+// window around it (a hub page or a run). The layout follows the window's shape and can change at any time. See
 // specs/ui.md, "Landscape".
 import { Scene } from "phaser"
 import type { Game, GameObjects, Input } from "phaser"
@@ -26,8 +26,19 @@ const COLUMNS: Record<Column, { x: number; w: number; zoom: number }> = {
 const MENU_BOARD = { left: 30, w: 440 }
 const PAGE_BOARD = { left: 500, w: WIDE_W - 530 }
 const PAGE_CX = PAGE_BOARD.left + PAGE_BOARD.w / 2
-// The camera is centred on the page's board, and wide enough to see the whole window.
-const PLACES = { ...COLUMNS, page: { x: 0, w: 2 * PAGE_CX, zoom: 1 } }
+// During a run there is a board on each side, with the field between them.
+const RUN_BOARDS = [
+    { left: 30, w: 560 },
+    { left: WIDE_W - 590, w: 560 }
+]
+const PAGE_MIDDLE = WIDE_W / 2 // where the middle of a run's own 720 x 1280 is
+// Both cameras see the whole window: a hub page's is centred on the page's board, a run's on the
+// window.
+const PLACES = {
+    ...COLUMNS,
+    page: { x: 0, w: 2 * PAGE_CX, zoom: 1 },
+    run: { x: 0, w: WIDE_W, zoom: 1 }
+}
 type Place = keyof typeof PLACES
 const BLEED = 60 // how far a side column's camera sees past the page's edges, rounded up
 
@@ -182,10 +193,13 @@ function localPoint(scene: Scene, pointer: Input.Pointer): { x: number; y: numbe
 export {
     W,
     H,
+    WIDE_W,
     SIDE_W,
     COLUMNS,
     MENU_BOARD,
     PAGE_BOARD,
+    RUN_BOARDS,
+    PAGE_MIDDLE,
     BLEED,
     isWide,
     initLayout,

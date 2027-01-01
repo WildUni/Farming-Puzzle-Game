@@ -11,13 +11,12 @@ import { POWER_UPS, canUsePowerUp, powerUpTargets } from "../../sim/powerups"
 import { powerUpButtonText, runningLines } from "../format"
 import { ART, light } from "../theme"
 import { Slice, addIcon, fitIcon, powerUpIcon } from "../art"
-import { PLAY } from "./layout"
+import { W } from "../wide"
+import { playLayout } from "./layout"
 
 const SLOT = 66
 const SLOT_GAP = 12
 const HEADER = 50
-const TAB_X = PLAY.sideTabW / 2 - 6
-const SLOT_X = TAB_X + 6 // the visible middle of the tab
 
 // A touch held this long only reads the slot's text; a shorter one uses the power-up.
 const HOLD_MS = 300
@@ -41,14 +40,17 @@ export class PowerUpBar {
     private choosing: number | null = null
     private effects: GameObjects.Text
     private effectsLine = ""
+    private at = playLayout()
+    private slotX = this.at.sideTabLeft + this.at.sideTabW / 2 // the visible middle of the tab
 
     constructor(scene: Scene, onClick: (slot: number) => void) {
         this.scene = scene
         this.onClick = onClick
-        this.tab = new Slice(scene, "ui-side-tab-left", TAB_X, PLAY.sideTop, PLAY.sideTabW, 200)
-        this.header = addIcon(scene, "ui-icon-powerups", SLOT_X, PLAY.sideTop + 30, 42)
+        const { sideTop, sideTabW, effects } = this.at
+        this.tab = new Slice(scene, "ui-side-tab-left", this.slotX - 6, sideTop, sideTabW, 200)
+        this.header = addIcon(scene, "ui-icon-powerups", this.slotX, sideTop + 30, 42)
         this.effects = scene.add
-            .text(PLAY.width / 2, PLAY.effectsY, "", light(20, "#3b2410", { align: "center" }))
+            .text(W / 2, effects.y, "", light(effects.size, "#3b2410", { align: "center" }))
             .setOrigin(0.5)
             .setDepth(30)
     }
@@ -108,12 +110,13 @@ export class PowerUpBar {
             s.ring.destroy()
             s.zone.destroy()
         })
+        const { sideTop, sideTabW } = this.at
         const height = HEADER + count * (SLOT + SLOT_GAP) + 20
-        this.tab.resize(PLAY.sideTabW, height).setY(PLAY.sideTop + height / 2)
-        this.header.setY(PLAY.sideTop + 30)
+        this.tab.resize(sideTabW, height).setY(sideTop + height / 2)
+        this.header.setY(sideTop + 30)
         this.slots = Array.from({ length: count }, (_, i) => {
-            const x = SLOT_X
-            const y = PLAY.sideTop + HEADER + 8 + i * (SLOT + SLOT_GAP) + SLOT / 2
+            const x = this.slotX
+            const y = sideTop + HEADER + 8 + i * (SLOT + SLOT_GAP) + SLOT / 2
             const slot: Slot = {
                 enabled: false,
                 text: "",

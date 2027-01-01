@@ -8,9 +8,11 @@
 // Regular orders arrive one at a time, so the board often holds fewer than its most: while one
 // is on its way, the next free spot says when (nextArrivalText), and the Sneak peek ticket adds
 // the wait under its order. Mixed orders list one row per crop, like a Giant order.
-// Up to 3 orders sit in one row of wide tickets. Past that (a rush wave), tickets narrow to 4 a
+// In portrait up to 3 orders sit in one row of wide tickets. Past that (a rush wave), tickets narrow to 4 a
 // row and list their crops side by side, and the rows stack down. A ticket grows when it lists
 // more crops (a Giant order); the row takes the height of its tallest ticket.
+// Landscape hangs them on the wooden board left of the field: one column of big tickets, then two
+// of smaller ones once that is full, then two of narrow ones.
 // Tickets slide: a new order's ticket comes in from the left, one that left slides out to the
 // left (green when filled, red when failed), and tickets that move glide there.
 import { GameObjects, Scene, Tweens } from "phaser"
@@ -28,65 +30,89 @@ import {
     ordersFrozen
 } from "../format"
 import { orderChanges } from "../cues"
-import { ART, body, ink } from "../theme"
+import { ART, body, ink, light } from "../theme"
 import { Slice, addIcon, cropIcon, fitIcon } from "../art"
-import { PLAY } from "./layout"
+import { W, WIDE_W, isWide } from "../wide"
+import { playLayout } from "./layout"
+import type { Edges } from "./layout"
 import { largestFont } from "./fitText"
 
 const SIDE = 16
 const GAP = 10
-const WIDE_COLS = 3
-const NARROW_COLS = 4
 const PEG = 24 // room for the peg at the top of the ticket
 const TITLE_H = 22
 const ROW_H = 38
-const COMPACT_ROW_H = 32
 const FOOT_H = 26
 const BAR_H = 14
 const PAD = 12
 const SLIDE_MS = 260
 const GLIDE_MS = 180
 
-function colsFor(count: number): number {
-    return count <= WIDE_COLS ? WIDE_COLS : NARROW_COLS
-}
+// How tickets are laid out: so many a row, their text this much bigger, and with crops side by
+// side (compact) or one a line.
+type Look = { cols: number; scale: number; compact: boolean }
 
-function widthFor(count: number): number {
-    const cols = colsFor(count)
-    return (PLAY.width - 2 * SIDE - (cols - 1) * GAP) / cols
-}
+const PORTRAIT_LOOKS: Look[] = [
+    { cols: 3, scale: 1, compact: false },
+    { cols: 4, scale: 1, compact: true }
+]
+// On landscape's tall board, the first that fits.
+const WIDE_LOOKS: Look[] = [
+    { cols: 1, scale: 1.4, compact: false },
+    { cols: 2, scale: 1.1, compact: false },
+    { cols: 2, scale: 1, compact: true }
+]
+const NEXT_ROOM = 130 // kept free under landscape's one column for the next order
 
 // Lines of crops on a ticket: one per crop, or two per line on a narrow ticket.
 function cropLines(crops: number, compact: boolean): number {
     return compact ? Math.ceil(crops / 2) : crops
 }
 
-function ticketHeight(crops: number, compact: boolean): number {
-    const rows = cropLines(crops, compact) * (compact ? COMPACT_ROW_H : ROW_H)
-    return PEG + TITLE_H + rows + FOOT_H + BAR_H + PAD + 8
+// The heights of a ticket's parts that grow with its text.
+function partsOf({ compact, scale }: Look): { title: number; row: number; foot: number } {
+    return { title: TITLE_H * scale, row: (compact ? 32 : ROW_H) * scale, foot: FOOT_H * scale }
 }
 
-// Top-left corner of ticket `i` given every ticket's height: rows of colsFor(count), each row
-// as tall as its tallest ticket. Wide rows are centred when they hold fewer tickets.
-function slot(i: number, heights: number[]): { x: number; y: number } {
-    const count = heights.length
-    const cols = colsFor(count)
-    const w = widthFor(count)
+function ticketHeight(crops: number, look: Look): number {
+    const { title, row, foot } = partsOf(look)
+    return PEG + title + cropLines(crops, look.compact) * row + foot + BAR_H + PAD + 8
+}
+
+function ticketWidth(area: Edges, cols: number): number {
+    return (area.right - area.left - (cols - 1) * GAP) / cols
+}
+
+// Top-left corner of ticket `i` given every ticket's height: rows of `cols`, each row as tall as
+// its tallest ticket.
+function slot(i: number, heights: number[], area: Edges, cols: number): { x: number; y: number } {
+    const w = ticketWidth(area, cols)
     const row = Math.floor(i / cols)
-    let y = PLAY.ordersTop
+    let y = area.top
     for (let r = 0; r < row; r++) {
         y += Math.max(...heights.slice(r * cols, (r + 1) * cols)) + GAP
     }
-    return { x: SIDE + (i % cols) * (w + GAP), y }
+    return { x: area.left + (i % cols) * (w + GAP), y }
 }
 
 // Bottom of the last row of tickets.
-function stackBottom(heights: number[]): number {
-    if (heights.length === 0) return PLAY.ordersTop
+function stackBottom(heights: number[], area: Edges, cols: number): number {
+    if (heights.length === 0) return area.top
     const last = heights.length - 1
-    const cols = colsFor(heights.length)
     const rowStart = Math.floor(last / cols) * cols
-    return slot(last, heights).y + Math.max(...heights.slice(rowStart))
+    return slot(last, heights, area, cols).y + Math.max(...heights.slice(rowStart))
+}
+
+// The look for these orders (by how many crops each asks for), and its tickets' heights.
+function lookFor(crops: number[], area: Edges, wide: boolean): { look: Look; heights: number[] } {
+    const looks = wide ? WIDE_LOOKS : PORTRAIT_LOOKS
+    const tried = looks.map((look) => ({ look, heights: crops.map((n) => ticketHeight(n, look)) }))
+    const fits = ({ look, heights }: (typeof tried)[number]) =>
+        wide
+            ? stackBottom(heights, area, look.cols) + (look.cols === 1 ? NEXT_ROOM : 0) <=
+              area.bottom
+            : crops.length <= look.cols
+    return tried.find(fits) ?? tried[tried.length - 1]
 }
 
 type Rect = { x: number; y: number; w: number; h: number }
@@ -94,7 +120,6 @@ type Rect = { x: number; y: number; w: number; h: number }
 type CropRow = {
     icon: GameObjects.Image
     amount: GameObjects.Text
-    amountSize: number
     have: GameObjects.Text
 }
 
@@ -108,6 +133,7 @@ type Card = {
     ring: GameObjects.Graphics
     title: GameObjects.Text
     titleFor: string // the title and width the title was last sized for
+    textSize: number // what the rows and the foot were last sized for
     rows: CropRow[]
     coin: GameObjects.Image
     value: GameObjects.Text
@@ -124,7 +150,11 @@ export class OrdersView {
     private shownIds: number[] = [] // order id on each visible ticket, by ticket index
     private shownOrders: Order[] = [] // the orders the tickets showed last update
     private left = new Map<number, Rect>() // tickets of orders that left on the last update
-    private bottomY: number = PLAY.ordersTop
+    private wide = isWide()
+    private area = playLayout().orders
+    // Where tickets slide to and from: the window's left edge.
+    private edge = this.wide ? -(WIDE_W - W) / 2 : 0
+    private bottomY = this.area.top
     private peek: Slice
     private peekLabel: GameObjects.Text
     private arrivalLabel: GameObjects.Text
@@ -132,10 +162,24 @@ export class OrdersView {
     constructor(scene: Scene, onClick: (orderId: number) => void) {
         this.scene = scene
         this.onClick = onClick
+        // Landscape's tickets hang on a board of their own.
+        if (this.wide) {
+            const { left, right, top } = this.area
+            scene.add
+                .text((left + right) / 2, top - 38, "Orders", light(36, "#4a2a10"))
+                .setOrigin(0.5)
+        }
         this.peek = new Slice(scene, "ui-order-ticket", 0, 0, 200, 120).setAlpha(0.55)
-        this.peekLabel = scene.add.text(0, 0, "", body(17, { align: "center" })).setOrigin(0.5, 0)
+        this.peekLabel = scene.add
+            .text(0, 0, "", body(this.wide ? 22 : 17, { align: "center" }))
+            .setOrigin(0.5, 0)
         this.arrivalLabel = scene.add
-            .text(0, 0, "", ink(18, { align: "center" }))
+            .text(
+                0,
+                0,
+                "",
+                this.wide ? light(26, "#3b2410", { align: "center" }) : ink(18, { align: "center" })
+            )
             .setOrigin(0.5)
             .setAlpha(0.8)
             .setDepth(4)
@@ -167,11 +211,14 @@ export class OrdersView {
         this.shownIds = state.orders.map((o) => o.id)
 
         const count = state.orders.length
-        const compact = count > WIDE_COLS
-        const w = widthFor(count)
-        const heights = state.orders.map((o) =>
-            ticketHeight(Object.keys(o.required).length, compact)
+        const { area } = this
+        const { look, heights } = lookFor(
+            state.orders.map((o) => Object.keys(o.required).length),
+            area,
+            this.wide
         )
+        const { cols } = look
+        const w = ticketWidth(area, cols)
         const frozen = ordersFrozen(state)
         const fog = isFogged(state)
 
@@ -180,12 +227,12 @@ export class OrdersView {
             card.root.setVisible(order !== undefined)
             card.zone.input!.enabled = order !== undefined
             if (order === undefined) return
-            const { x, y } = slot(i, heights)
+            const { x, y } = slot(i, heights, area, cols)
             const h = heights[i]
             const from = before.get(order.id)
             card.layout = { x, y, w, h }
-            this.fill(card, order, state, compact)
-            if (added.has(order.id)) this.slideFrom(card, -(x + w + SIDE), 0, SLIDE_MS)
+            this.fill(card, order, state, look)
+            if (added.has(order.id)) this.slideFrom(card, this.edge - (x + w + SIDE), 0, SLIDE_MS)
             else if (from !== undefined && (from.x !== x || from.y !== y))
                 this.slideFrom(card, from.x - x, from.y - y, GLIDE_MS)
             this.place(card)
@@ -219,27 +266,29 @@ export class OrdersView {
         this.peek.setVisible(peeking)
         this.peekLabel.setVisible(peeking)
         this.arrivalLabel.setVisible(!peeking && arrival !== null)
-        let bottom = stackBottom(heights)
+        let bottom = stackBottom(heights, area, cols)
         // The free spot after the tickets: in the last row's free place, or under the tickets
         // when that row is full.
-        const cols = colsFor(count)
         const free =
             count === 0
-                ? { x: SIDE, y: PLAY.ordersTop }
+                ? { x: area.left, y: area.top }
                 : count % cols !== 0
-                  ? { x: SIDE + (count % cols) * (w + GAP), y: slot(count - 1, heights).y }
-                  : { x: SIDE, y: bottom + GAP }
+                  ? {
+                        x: area.left + (count % cols) * (w + GAP),
+                        y: slot(count - 1, heights, area, cols).y
+                    }
+                  : { x: area.left, y: bottom + GAP }
         if (peeking) {
             const wait = arrival === null ? "" : `\n${arrival.replace("Next order ", "")}`
             this.peekLabel.setText(nextOrderText(preview) + wait)
             const ph = PEG + this.peekLabel.height + PAD
-            const pw = Math.min(w, 220)
+            const pw = this.wide ? w : Math.min(w, 220)
             this.peek.resize(pw, ph).setPosition(free.x + pw / 2, free.y + ph / 2)
             this.peekLabel.setPosition(free.x + pw / 2, free.y + PEG)
             bottom = Math.max(bottom, free.y + ph)
         } else if (arrival !== null) {
             // Centred where the next ticket will go, at the height of the row's first ticket.
-            const rowH = count % cols !== 0 ? heights[count - 1] : 60
+            const rowH = count % cols !== 0 ? heights[count - 1] : this.wide ? 90 : 60
             this.arrivalLabel
                 .setText(arrival.replace(" in ", "\nin "))
                 .setPosition(free.x + w / 2, free.y + rowH / 2)
@@ -255,7 +304,9 @@ export class OrdersView {
     }
 
     // Writes an order onto a ticket and lays its parts out for the ticket's size.
-    private fill(card: Card, order: Order, state: GameState, compact: boolean): void {
+    private fill(card: Card, order: Order, state: GameState, look: Look): void {
+        const { scale, compact } = look
+        const parts = partsOf(look)
         const { w, h } = card.layout
         card.ticket.resize(w, h).setPosition(w / 2, h / 2)
         card.zone.setPosition(w / 2, h / 2).setSize(w, h)
@@ -267,18 +318,30 @@ export class OrdersView {
         if (card.titleFor !== titleFor) {
             card.titleFor = titleFor
             // One line, as big as fits; at the smallest size a long title wraps.
-            const size = largestFont(compact ? 17 : 19, compact ? 13 : 15, (s) => {
-                card.title.setStyle(ink(s, { wordWrap: { width: 0 } })).setText(title)
-                return card.title.width <= w - 16
-            })
+            const size = largestFont(
+                (compact ? 17 : 19) * scale,
+                (compact ? 13 : 15) * scale,
+                (s) => {
+                    card.title.setStyle(ink(s, { wordWrap: { width: 0 } })).setText(title)
+                    return card.title.width <= w - 16
+                }
+            )
             card.title.setStyle(ink(size, { align: "center", wordWrap: { width: w - 16 } }))
         }
 
         const rows = orderCropRows(order, state)
-        while (card.rows.length < rows.length) card.rows.push(this.makeRow(card.root))
-        const rowH = compact ? COMPACT_ROW_H : ROW_H
-        const iconSize = compact ? 26 : 32
-        const top = PEG + TITLE_H
+        while (card.rows.length < rows.length)
+            card.rows.push(this.makeRow(card.root, card.textSize))
+        const rowH = parts.row
+        const iconSize = (compact ? 26 : 32) * scale
+        const top = PEG + parts.title
+        const textSize = (compact ? 18 : 22) * scale
+        if (card.textSize !== textSize) {
+            card.textSize = textSize
+            for (const row of card.rows) this.sizeRow(row, textSize)
+            for (const text of [card.value, card.time]) text.setStyle(ink(18 * scale))
+            fitIcon(card.coin, "ui-icon-coin", 22 * scale)
+        }
         card.rows.forEach((row, i) => {
             const shown = i < rows.length
             for (const part of [row.icon, row.amount, row.have]) part.setVisible(shown)
@@ -292,11 +355,6 @@ export class OrdersView {
                 x + iconSize / 2 + 2,
                 y
             )
-            const amountSize = compact ? 18 : 22
-            if (row.amountSize !== amountSize) {
-                row.amountSize = amountSize
-                row.amount.setStyle(ink(amountSize))
-            }
             row.amount.setText(rows[i].amount).setPosition(x + iconSize + 6, y)
             row.have
                 .setVisible(!compact)
@@ -304,10 +362,10 @@ export class OrdersView {
                 .setPosition(w - PAD, y)
         })
 
-        const footY = top + cropLines(rows.length, compact) * rowH + FOOT_H / 2
+        const footY = top + cropLines(rows.length, compact) * rowH + parts.foot / 2
         const foot = orderFooterText(order, state)
-        card.coin.setPosition(PAD + 10, footY)
-        card.value.setText(foot.value).setPosition(PAD + 24, footY)
+        card.coin.setPosition(PAD + 10 * scale, footY)
+        card.value.setText(foot.value).setPosition(PAD + 24 * scale, footY)
         card.time.setText(foot.time).setPosition(w - PAD, footY)
         const barY = h - PAD - BAR_H / 2
         card.track.resize(w - 2 * PAD, BAR_H).setPosition(w / 2, barY)
@@ -352,7 +410,7 @@ export class OrdersView {
             .setDepth(6)
         this.scene.tweens.add({
             targets: [ghost, label],
-            x: `-=${x + w + SIDE}`,
+            x: `-=${x + w + SIDE - this.edge}`,
             alpha: 0,
             duration: SLIDE_MS,
             ease: "Cubic.In",
@@ -363,13 +421,18 @@ export class OrdersView {
         })
     }
 
-    private makeRow(root: GameObjects.Container): CropRow {
+    private sizeRow(row: CropRow, size: number): void {
+        row.amount.setStyle(ink(size))
+        row.have.setStyle(body(size * 0.82))
+    }
+
+    private makeRow(root: GameObjects.Container, size: number): CropRow {
         const row = {
             icon: this.scene.add.image(0, 0, "ui-icon-coin"),
             amount: this.scene.add.text(0, 0, "", ink(22)).setOrigin(0, 0.5),
-            amountSize: 22,
             have: this.scene.add.text(0, 0, "", body(18)).setOrigin(1, 0.5)
         }
+        this.sizeRow(row, size)
         root.add([row.icon, row.amount, row.have])
         return row
     }
@@ -405,6 +468,7 @@ export class OrdersView {
             ring,
             title,
             titleFor: "",
+            textSize: 22,
             rows: [],
             coin,
             value,

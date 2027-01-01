@@ -20,18 +20,17 @@ import { growthRingFrame, isFogged, plotOverlays } from "../format"
 import type { PlotOverlay } from "../format"
 import { ART, light } from "../theme"
 import { PLOT_TILES, cropHarvest, cropStage, eventIcon, fitIcon, plotTile } from "../art"
-import { fieldEdges, fieldRows } from "./layout"
+import { fieldEdges, fieldRows, fieldScale } from "./layout"
 
 const MAX_ROWS = MAX_PLOTS / PLOT_COLUMNS // 5
-const LOCK = 34 // the lock on a locked plot
-const FULL_FARM = fieldRows(MAX_ROWS)
+const LOCK_SIZE = 34 // the lock on a locked plot
 const TILE_W = 0.88 // a tile's width, as a share of its column on the patch
 const TILE_H = 0.86 // a tile's height, as a share of its row
 const EDGE_ROOM = 0.05 // the patch's width left clear at each side, as a share
 const CROP_BASE = 210 // a tile this wide draws its crop at 95% of the crop art's size
 const TOP_Y = PLOT_TILES.top / 2 - 0.5 // the tile's flat top's centre, from the tile's centre
-const RING = 32 // the growth ring's size
-const BADGE = 30
+const RING_SIZE = 32 // the growth ring
+const BADGE_SIZE = 30
 const CRITTER_MS = 320 // a critter's two frames swap this often
 
 // Badges along the top of the bed, in this order.
@@ -81,6 +80,8 @@ export class PlotsView {
     private locks: GameObjects.Container[] = [] // the locked ones
     private builtFor = "" // the plot count and top the grid was laid out for
     private frame = 0
+    private rows = fieldRows(MAX_ROWS)
+    private scale = fieldScale()
 
     constructor(scene: Scene, onClick: (plot: number) => void) {
         this.scene = scene
@@ -113,6 +114,8 @@ export class PlotsView {
             this.build(state.plots.length, top)
         }
 
+        const BADGE = BADGE_SIZE * this.scale
+        const RING = RING_SIZE * this.scale
         const overlays = plotOverlays(state)
         const fog = isFogged(state)
         state.plots.forEach((plot, i) => {
@@ -275,6 +278,8 @@ export class PlotsView {
         this.locks.forEach((l) => l.destroy())
         this.locks = []
 
+        const FULL_FARM = this.rows
+        const LOCK = LOCK_SIZE * this.scale
         const cols = PLOT_COLUMNS
         const shift = Math.max(0, top - (FULL_FARM[0].y - FULL_FARM[0].h / 2))
 
@@ -317,6 +322,7 @@ export class PlotsView {
         row: number,
         soil: GameObjects.Image
     ): Square {
+        const RING = RING_SIZE * this.scale
         const s = w / CROP_BASE
         const glow = this.scene.add.image(0, 4, "fx-ready-glow").setScale(s * 1.12)
         // The crop stands on the middle of the tile's flat top.
@@ -331,7 +337,7 @@ export class PlotsView {
             h / 2 - RING / 2 - 2,
             "fx-progress-ring-1"
         )
-        const fog = this.scene.add.text(0, -6, "?", light(44)).setOrigin(0.5)
+        const fog = this.scene.add.text(0, -6, "?", light(44 * this.scale)).setOrigin(0.5)
         // The tap area runs from the tile's foot up through its crop, a row's height (so it
         // stops where the row behind starts).
         const zone = this.scene.add

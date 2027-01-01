@@ -20,10 +20,10 @@ import { beginRun, discover, online, watchScene } from "../online"
 import type { GameData } from "../online"
 import type { RunTicket } from "../../app/online"
 import { seenIn } from "../../app/almanac"
-import { DEBUG_TEXT, MARGIN, light } from "../theme"
+import { DEBUG_TEXT, light } from "../theme"
 import { addCover } from "../art"
-import { addSidePanels, onSideways, placeColumn } from "../wide"
-import { PLAY } from "../views/layout"
+import { isWide, onSideways, placeColumn } from "../wide"
+import { playLayout } from "../views/layout"
 import { OrdersView } from "../views/OrdersView"
 import { StatsView } from "../views/StatsView"
 import { PlotsView } from "../views/PlotsView"
@@ -35,6 +35,7 @@ import { PowerUpBar } from "../views/PowerUpBar"
 import { NewsTicker } from "../views/NewsTicker"
 import { DebugPanel } from "../views/DebugPanel"
 import { DrawerView } from "../views/DrawerView"
+import { FarmBoardView } from "../views/FarmBoardView"
 import { RaccoonView } from "../views/RaccoonView"
 import { ShopButtonView } from "../views/ShopButtonView"
 import type { ShopData } from "./Shop"
@@ -84,6 +85,7 @@ export class Game extends Scene {
     private drawer: DrawerView
     private raccoon: RaccoonView
     private shopButton: ShopButtonView
+    private farmBoard: FarmBoardView
     private debugPanel: DebugPanel | null // dev builds only
     private debugged: boolean // the debug menu changed this run, so its log won't replay
     private seen: Set<string> // the almanac so far
@@ -106,12 +108,14 @@ export class Game extends Scene {
     }
 
     create() {
-        placeColumn(this)
-        // In landscape only. They read `state`, `crops` and `news`.
-        addSidePanels(this, ["RunLeft", "RunRight"])
+        // The run carries on when the window changes shape, on a screen made anew.
+        placeColumn(this, "run", () => {
+            this.clearViews()
+            this.makeViews()
+            this.render()
+        })
         // A phone turned sideways hides the game.
         onSideways(this, () => !this.paused && this.togglePause())
-        addCover(this, "bg-run-farm")
 
         // Only the crops brought on the pre-run sheet: the crop bar shows them and orders ask
         // for them alone.
@@ -146,12 +150,41 @@ export class Game extends Scene {
         this.debugged = false
         this.seen = new Set(getSave(this).seen)
         this.bestLine = null
+        this.selectedCrop = Object.keys(this.crops).sort()[0]
 
+        this.debugPanel = import.meta.env.DEV
+            ? new DebugPanel(this.crops, (change) => this.applyDebug(change))
+            : null
+        this.events.once("shutdown", () => {
+            this.debugPanel?.destroy()
+            this.scene.stop("Shop")
+        })
+        this.makeViews()
+
+        const keys = this.input.keyboard!
+        keys.on("keydown-P", () => this.togglePause())
+        keys.on("keydown-ESC", () => {
+            if (this.choosingSlot !== null || this.fertilizing || this.miracling)
+                this.stopChoosing()
+            else this.togglePause()
+        })
+        if (import.meta.env.DEV) {
+            keys.on("keydown-R", () => this.scene.restart(this.runData(this.seed)))
+            keys.on("keydown-L", () => this.printLog())
+            keys.on("keydown-BACKTICK", () => this.debugPanel?.toggle())
+        }
+
+        this.render()
+    }
+
+    // Everything on the screen, for the layout the window has now (playLayout). In landscape the
+    // Backdrop scene draws the field behind it.
+    private makeViews(): void {
+        if (!isWide()) addCover(this, "bg-run-farm")
         this.orders = new OrdersView(this, (id) => this.onOrderClick(id))
         this.stats = new StatsView(this, this.crops)
         this.plots = new PlotsView(this, (i) => this.onPlotClick(i))
         this.cropBar = new CropBar(this, this.crops, (cropId) => this.onCropPick(cropId))
-        this.selectedCrop = this.cropBar.first
         this.stats.update(this.state) // builds the table so its height is known
         this.upgradePick = new UpgradePickView(
             this,
@@ -172,18 +205,12 @@ export class Game extends Scene {
             () => this.toggleMiracle()
         )
         this.shopButton = new ShopButtonView(this, () => this.openShop())
+        this.farmBoard = new FarmBoardView(this)
         this.raccoon = new RaccoonView(this, () => this.act({ type: "shooRaccoon" }))
         this.pause = new PauseView(this, {
             onToggle: () => this.togglePause(),
             onRestart: () => this.restartNewSeed(),
             onQuit: () => this.scene.start("MainMenu", this.menuData())
-        })
-        this.debugPanel = import.meta.env.DEV
-            ? new DebugPanel(this.crops, (change) => this.applyDebug(change))
-            : null
-        this.events.once("shutdown", () => {
-            this.debugPanel?.destroy()
-            this.scene.stop("Shop")
         })
         this.gameOver = new GameOverView(
             this,
@@ -192,26 +219,18 @@ export class Game extends Scene {
         )
         this.debug = import.meta.env.DEV
             ? this.add
-                  .text(MARGIN, PLAY.barTop - 4, "", DEBUG_TEXT)
+                  .text(playLayout().debug.x, playLayout().debug.y, "", DEBUG_TEXT)
                   .setOrigin(0, 1)
                   .setAlpha(0.7)
                   .setDepth(1000)
             : null
+    }
 
-        const keys = this.input.keyboard!
-        keys.on("keydown-P", () => this.togglePause())
-        keys.on("keydown-ESC", () => {
-            if (this.choosingSlot !== null || this.fertilizing || this.miracling)
-                this.stopChoosing()
-            else this.togglePause()
-        })
-        if (import.meta.env.DEV) {
-            keys.on("keydown-R", () => this.scene.restart(this.runData(this.seed)))
-            keys.on("keydown-L", () => this.printLog())
-            keys.on("keydown-BACKTICK", () => this.debugPanel?.toggle())
-        }
-
-        this.render()
+    private clearViews(): void {
+        this.tweens.killAll()
+        this.time.removeAllEvents()
+        this.farmBoard.destroy()
+        for (const object of [...this.children.list]) object.destroy()
     }
 
     // Fixed-tick loop: step() once per MS_PER_TICK of real time. Paused, or while an
@@ -261,7 +280,9 @@ export class Game extends Scene {
             aiming === "order" ? this.targets() : null
         )
         this.stats.update(this.state)
-        this.plots.update(this.state, null, plotTargets, this.orders.bottom + GAP)
+        // Landscape's tickets are beside the field, not above it.
+        const top = isWide() ? 0 : this.orders.bottom + GAP
+        this.plots.update(this.state, null, plotTargets, top)
         // The crop bar and the drawer are off while something covers the board.
         const boardFree =
             !this.paused &&
@@ -269,9 +290,10 @@ export class Game extends Scene {
             this.state.upgradeOffer === null &&
             !isShopOpen(this.state)
         this.drawer.update(this.state, boardFree, this.fertilizing, this.miracling)
-        this.cropBar.update(this.selectedCrop, boardFree, !this.drawer.isOpen)
+        this.cropBar.update(this.state.inventory, this.selectedCrop, boardFree, !this.drawer.isOpen)
         this.raccoon.update(this.state, boardFree)
         this.shopButton.update(this.state, this.paused)
+        this.farmBoard.update(this.state, this.news)
         this.powerUpBar.update(this.state, this.choosingSlot)
         this.ticker.update(this.state)
         this.pause.update(this.paused)

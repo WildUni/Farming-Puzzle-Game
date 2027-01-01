@@ -1,12 +1,13 @@
 // The farm behind the whole landscape layout (the landing page has its own), with framed wooden
-// boards on it: one in the middle of the space on each side for the landing page's and a run's
-// panels, or the hub's menu and the wide one for its page. Always running under every other scene.
+// boards on it: one in the middle of the space on each side for the landing page's panels, the hub's
+// menu and the wide one for its page, or a run's field with a board on each side. Always running under every other scene.
 // Shows nothing in portrait, where each page draws its own background. The boards are drawn here
 // rather than loaded.
 import { Scene } from "phaser"
 import type { GameObjects } from "phaser"
 import { addCover } from "../art"
-import { H, MENU_BOARD, PAGE_BOARD, SIDE_W, isWide, onLayout } from "../wide"
+import { H, MENU_BOARD, PAGE_BOARD, RUN_BOARDS, SIDE_W, isWide, onLayout } from "../wide"
+import { FIELD_SCALE, FIELD_TOP } from "../views/layout"
 
 const KEY = "wood-board" // and its width
 const GAP_X = 30 // the farm left in view around a board
@@ -19,6 +20,7 @@ const FRAME = 18 // the border's thickness
 const PLANK_W = 120 // about
 const WOOD = ["#b9753a", "#c17d40", "#b06c33", "#bb7940", "#a9662f", "#c48246"]
 const GRAIN = "rgba(98, 52, 18, 0.28)"
+const FADE = 0.05 // how much of the field picture fades out at each side
 const SEAM = "#6d3b16"
 const EDGE = "#4b260e"
 const LIGHT = "rgba(255, 214, 150, 0.35)"
@@ -121,6 +123,8 @@ const HUB_PAGES = ["MainMenu", "Inventory", "Store", "Profile"]
 export class Backdrop extends Scene {
     private sides: GameObjects.Image[] = []
     private hub: GameObjects.Image[] = []
+    private run: GameObjects.Image[] = [] // the boards beside a run's field
+    private field: GameObjects.Image | null = null
     private landing: GameObjects.Image | null = null
 
     constructor() {
@@ -131,7 +135,9 @@ export class Backdrop extends Scene {
         onLayout(this, () => this.scene.restart())
         this.sides = []
         this.hub = []
+        this.run = []
         this.landing = null
+        this.field = null
         if (!isWide()) return
         const { width } = this.scale
         this.cameras.main.setViewport(0, 0, width, H)
@@ -141,6 +147,7 @@ export class Backdrop extends Scene {
             this.addBoard(left, SIDE_BOARD_W)
         )
         this.hub = [MENU_BOARD, PAGE_BOARD].map(({ left, w }) => this.addBoard(left, w))
+        this.run = RUN_BOARDS.map(({ left, w }) => this.addBoard(left, w))
         this.update()
     }
 
@@ -154,11 +161,45 @@ export class Backdrop extends Scene {
         return this.add.image(left + w / 2, H / 2, key)
     }
 
-    // How to play has no panels, so no empty boards beside it.
+    // bg-run-farm with its side edges faded out, so it has no seam where it meets the wide farm.
+    private fadedField(): string {
+        const key = "run-farm-faded"
+        if (this.textures.exists(key)) return key
+        const farm = this.textures.get("bg-run-farm").getSourceImage() as HTMLImageElement
+        const { width, height } = farm
+        const faded = this.textures.createCanvas(key, width, height)!
+        const ctx = faded.getContext()
+        ctx.drawImage(farm, 0, 0)
+        const edge = ctx.createLinearGradient(0, 0, width, 0)
+        edge.addColorStop(0, "transparent")
+        edge.addColorStop(FADE, "#000")
+        edge.addColorStop(1 - FADE, "#000")
+        edge.addColorStop(1, "transparent")
+        ctx.globalCompositeOperation = "destination-in"
+        ctx.fillStyle = edge
+        ctx.fillRect(0, 0, width, height)
+        faded.refresh()
+        return key
+    }
+
+    // How to play has no panels, so no empty boards beside it. A run is paused while its shop is
+    // open, and still shows.
     update() {
+        if (this.run.length === 0) return // portrait
         const hub = HUB_PAGES.some((key) => this.scene.isActive(key))
-        const sides = !hub && !this.scene.isActive("HowTo")
+        const run = this.scene.isActive("Game") || this.scene.isPaused("Game")
+        const sides = !hub && !run && !this.scene.isActive("HowTo")
         for (const board of this.hub) board.setVisible(hub)
+        // Its picture isn't loaded yet when this scene starts. Its side edges are under the boards.
+        if (run && this.field === null) {
+            this.field = this.add
+                .image(this.scale.width / 2, FIELD_TOP, this.fadedField())
+                .setOrigin(0.5, 0)
+                .setScale(FIELD_SCALE)
+            this.children.moveBelow(this.field as GameObjects.GameObject, this.run[0])
+        }
+        this.field?.setVisible(run)
+        for (const board of this.run) board.setVisible(run)
         for (const board of this.sides) board.setVisible(sides)
         this.landing?.setVisible(this.scene.isActive("Preloader"))
     }

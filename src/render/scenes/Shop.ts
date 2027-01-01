@@ -6,7 +6,9 @@
 // checked by the sim and logged. Two tabs (UI plan, section 6): Shop (the 6 stock cards in 2 rows
 // of 3, Restock, then storage: selling crops and making fertilizer) and Your upgrades (selling
 // copies back). The storage rows, a targeted buy's targets and Your upgrades are scrolling
-// lists (ScrollList), so any number of crops or copies fits. See specs/ui.md.
+// lists (ScrollList), so any number of crops or copies fits. Landscape has no tabs: the stock is on
+// the left half of a wide page over the shaded farm, storage and the upgrades on the right.
+// See specs/ui.md.
 import { GameObjects, Scene } from "phaser"
 import type { Action, CropTable, GameState, UpgradeTarget } from "../../sim/types"
 import {
@@ -42,7 +44,8 @@ import {
 } from "../format"
 import { ART, COLORS, MARGIN, body, ink, light } from "../theme"
 import { Bar, Slice, addIcon, cropIcon, powerUpIcon, upgradeIcon } from "../art"
-import { H, W, placeColumn } from "../wide"
+import { H, W, isWide, placeColumn } from "../wide"
+import { addShade } from "../views/shade"
 import { largestFont } from "../views/fitText"
 import { Button } from "../views/Button"
 import type { ButtonStyle } from "../views/Button"
@@ -69,17 +72,14 @@ const TABS_Y = 146
 const TAB_W = 320
 const TAB_H = 62
 const TOP = 192 // where a tab's content starts
+const WIDE_W = 1500 // the page in landscape, in two halves
 const CLOSE_Y = 1210
 const BUTTON_W = 220
 const BUTTON_H = 66
 const COLS = 3 // stock cards per row
 const CARD_W = 220
-const CARD_H = 262
 const CARD_GAP = 12
 const BUY_H = 46
-const RESTOCK_Y = 786
-const STORAGE_Y = 850 // the storage bar's line
-const CROP_TOP = 890 // the storage list's top
 const CROP_H = 70
 const CROP_GAP = 8
 const ROW_H = 88 // one owned copy in Your upgrades
@@ -87,6 +87,37 @@ const ROW_GAP = 8
 const LIST_BOTTOM = CLOSE_Y - 56 // lists end above Back to farm
 const TARGETS_TOP = TOP + 110
 const TARGETS_BOTTOM = LIST_BOTTOM - 84 // above the targets' Back button
+
+// Where the two layouts differ. `stockX` and `sideX` move the stock, and storage and the
+// upgrades, off the page's middle.
+const PORTRAIT = {
+    stockX: 0,
+    sideX: 0,
+    stockTop: TOP + 8,
+    cardH: 262,
+    picture: { y: 68, size: 58 }, // from the card's top
+    textY: 102,
+    text: 18, // at most
+    restockY: 786,
+    storageY: 850, // the storage bar's line
+    cropTop: 890, // the storage list's top
+    cropBottom: LIST_BOTTOM,
+    upgradesTop: TOP
+}
+const WIDE: typeof PORTRAIT = {
+    stockX: -WIDE_W / 4,
+    sideX: WIDE_W / 4,
+    stockTop: 128,
+    cardH: 404,
+    picture: { y: 102, size: 112 },
+    textY: 172,
+    text: 22,
+    restockY: 1002,
+    storageY: 160,
+    cropTop: 206,
+    cropBottom: 522,
+    upgradesTop: 604
+}
 
 // Ribbon colour on a stock card: the tier for an upgrade, purple for a power-up, red for a life.
 const POWER_UP_BAND = ART.purple
@@ -97,6 +128,8 @@ export class Shop extends Scene {
     private data_!: ShopData
     private section: Section = "shop"
     private choosing: number | null = null // stock slot whose target is being chosen
+    private wide = false
+    private at = PORTRAIT
     private coins!: GameObjects.Text
     private cropList!: ScrollList // storage: a row per crop
     private targetList!: ScrollList // a targeted buy's targets
@@ -118,23 +151,28 @@ export class Shop extends Scene {
     }
 
     create() {
-        placeColumn(this)
-        const [width, height] = [W, H]
+        placeColumn(this, "run", () => this.scene.restart(this.data_))
+        this.wide = isWide()
+        this.at = this.wide ? WIDE : PORTRAIT
+        const width = W
         // Covers the play screen and swallows its clicks.
-        this.add.rectangle(0, 0, width, height, ART.page).setOrigin(0).setInteractive()
+        if (this.wide) addShade(this, 0, 0.55)
+        const pageW = this.wide ? WIDE_W : W
+        const [left, right] = [(W - pageW) / 2, (W + pageW) / 2]
+        this.add.rectangle(left, 0, pageW, H, ART.page).setOrigin(0).setInteractive()
 
         // Header: Shop and the paused sign, the coins held, and a close button.
-        new Slice(this, "ui-frame-wood", width / 2, HEADER_H / 2 - 8, width + 24, HEADER_H + 16)
-        this.add.text(MARGIN + 4, TITLE_Y, "Shop", light(42, "#4a2a10")).setOrigin(0, 0.5)
-        addIcon(this, "ui-icon-paused", MARGIN + 160, TITLE_Y - 2, 50)
-        new Slice(this, "ui-button-yellow", 488, TITLE_Y, 190, 58)
-        addIcon(this, "ui-icon-coin", 418, TITLE_Y, 42)
-        this.coins = this.add.text(504, TITLE_Y, "", ink(28)).setOrigin(0.5)
-        const closeIcon = addIcon(this, "ui-icon-close", width - 52, TITLE_Y, 64)
+        new Slice(this, "ui-frame-wood", width / 2, HEADER_H / 2 - 8, pageW + 24, HEADER_H + 16)
+        this.add.text(left + MARGIN + 4, TITLE_Y, "Shop", light(42, "#4a2a10")).setOrigin(0, 0.5)
+        addIcon(this, "ui-icon-paused", left + MARGIN + 160, TITLE_Y - 2, 50)
+        new Slice(this, "ui-button-yellow", right - 232, TITLE_Y, 190, 58)
+        addIcon(this, "ui-icon-coin", right - 302, TITLE_Y, 42)
+        this.coins = this.add.text(right - 216, TITLE_Y, "", ink(28)).setOrigin(0.5)
+        const closeIcon = addIcon(this, "ui-icon-close", right - 52, TITLE_Y, 64)
         closeIcon.setInteractive({ useHandCursor: true }).on("pointerdown", () => this.close())
 
         const step = TAB_W + 12
-        this.tabs = SECTIONS.map(
+        this.tabs = (this.wide ? [] : SECTIONS).map(
             ([section, name], i) =>
                 new Button(
                     this,
@@ -152,15 +190,21 @@ export class Shop extends Scene {
             fontSize: 32
         })
         const listW = width - 2 * MARGIN
-        const area = (top: number, bottom: number) => ({
-            left: MARGIN,
+        const { stockX, sideX, cropTop, cropBottom, upgradesTop } = this.at
+        const area = (x: number, top: number, bottom: number) => ({
+            left: MARGIN + x,
             top,
             width: listW,
             height: bottom - top
         })
-        this.cropList = new ScrollList(this, area(CROP_TOP, LIST_BOTTOM))
-        this.targetList = new ScrollList(this, area(TARGETS_TOP, TARGETS_BOTTOM))
-        this.upgradeList = new ScrollList(this, area(TOP, LIST_BOTTOM))
+        this.cropList = new ScrollList(this, area(sideX, cropTop, cropBottom))
+        this.targetList = new ScrollList(this, area(stockX, TARGETS_TOP, TARGETS_BOTTOM))
+        this.upgradeList = new ScrollList(this, area(sideX, upgradesTop, LIST_BOTTOM))
+        if (this.wide) {
+            this.add
+                .text(sideX + MARGIN, upgradesTop - 32, "Your upgrades", ink(25))
+                .setOrigin(0, 0.5)
+        }
         this.input.keyboard!.on("keydown-ESC", () => {
             if (this.choosing !== null) this.back()
             else this.close()
@@ -220,20 +264,20 @@ export class Shop extends Scene {
         this.parts.forEach((p) => p.destroy())
         this.parts = []
         for (const list of [this.cropList, this.targetList, this.upgradeList]) list.clear()
-        if (this.section === "shop") {
+        const shop = this.section === "shop" // always, in landscape
+        if (shop) {
             if (this.choosing !== null) this.showTargets(state, this.choosing)
-            else {
-                this.showStock(state)
-                this.showStorage(state)
-            }
-        } else {
-            this.showUpgrades(state)
+            else this.showStock(state)
         }
         // A target pick can fall back to the stock, so this follows what was drawn.
-        const stock = this.section === "shop" && this.choosing === null
-        this.cropList.setVisible(stock)
-        this.targetList.setVisible(this.section === "shop" && this.choosing !== null)
-        this.upgradeList.setVisible(this.section === "upgrades")
+        const stock = shop && this.choosing === null
+        const storage = this.wide || stock
+        const upgrades = this.wide || !shop
+        if (storage) this.showStorage(state)
+        if (upgrades) this.showUpgrades(state)
+        this.cropList.setVisible(storage)
+        this.targetList.setVisible(shop && this.choosing !== null)
+        this.upgradeList.setVisible(upgrades)
     }
 
     // ------------------------------------------------------------------------------------------
@@ -242,20 +286,20 @@ export class Shop extends Scene {
     // The stock cards, COLS to a row in slot order (upgrades, then power-ups, then the life),
     // then Restock and the progress to the next free restock.
     private showStock(state: GameState): void {
-        const width = W
+        const { stockX, stockTop, cardH, restockY } = this.at
         const stock = state.shop.stock ?? []
         const step = CARD_W + CARD_GAP
         stock.forEach((_, slot) => {
             const row = Math.floor(slot / COLS)
             const inRow = Math.min(COLS, stock.length - row * COLS)
-            const x = width / 2 + ((slot % COLS) - (inRow - 1) / 2) * step
-            const y = TOP + 8 + CARD_H / 2 + row * (CARD_H + CARD_GAP)
+            const x = stockX + W / 2 + ((slot % COLS) - (inRow - 1) / 2) * step
+            const y = stockTop + cardH / 2 + row * (cardH + CARD_GAP)
             this.card(state, slot, x, y)
         })
 
         this.addButton(
-            MARGIN + 160,
-            RESTOCK_Y,
+            stockX + MARGIN + 160,
+            restockY,
             300,
             64,
             restockText(state).replace("\n", " · "),
@@ -265,13 +309,13 @@ export class Shop extends Scene {
             "green",
             "ui-icon-restock"
         )
-        this.addText(width - MARGIN - 170, RESTOCK_Y, freeRestockText(state), 19)
+        this.addText(stockX + W - MARGIN - 170, restockY, freeRestockText(state), 19)
     }
 
     // One stock card centred at (x, y): the ribbon, the picture, the text and its Buy button.
     private card(state: GameState, slot: number, x: number, y: number): void {
         const item = state.shop.stock![slot]
-        const h = CARD_H
+        const { cardH: h, picture: pic, textY, text: textSize } = this.at
         const top = y - h / 2
         const band =
             item.kind === "upgrade"
@@ -303,7 +347,7 @@ export class Shop extends Scene {
             .setOrigin(0.5)
             .setAlpha(faded)
         title.setScale(Math.min(1, (CARD_W - 40) / Math.max(1, title.width)))
-        const icon = addIcon(this, picture, x, top + 68, 58).setAlpha(faded)
+        const icon = addIcon(this, picture, x, top + pic.y, pic.size).setAlpha(faded)
         // Description first, then the stat line, then the rest (copy count, FAKE, Power-up).
         const style = body(14, {
             align: "center",
@@ -311,7 +355,7 @@ export class Shop extends Scene {
             wordWrap: { width: CARD_W - 20 }
         })
         const label = this.add
-            .text(x, top + 102, rest[0] ?? "", style)
+            .text(x, top + textY, rest[0] ?? "", style)
             .setOrigin(0.5, 0)
             .setAlpha(faded)
         const stats = this.add
@@ -336,7 +380,7 @@ export class Shop extends Scene {
             .setOrigin(0.5, 0)
             .setAlpha(faded)
         // As big as fits between the picture and the button.
-        largestFont(18, 14, (size) => {
+        largestFont(textSize, 14, (size) => {
             for (const text of [label, stats, tail]) text.setFontSize(size)
             stats.setY(label.y + label.height + 2)
             tail.setY(stats.y + (statLines.length > 0 ? stats.height + 2 : 0))
@@ -376,7 +420,7 @@ export class Shop extends Scene {
 
     // Second step for a targeted buy: one button per target, then Back.
     private showTargets(state: GameState, slot: number): void {
-        const width = W
+        const cx = this.at.stockX + W / 2
         const item = state.shop.stock![slot]
         if (item.kind !== "upgrade" || item.sold) {
             this.choosing = null
@@ -385,12 +429,7 @@ export class Shop extends Scene {
         }
         const def = UPGRADES.upgrades[item.id]
         const promote = def.kind === "instant"
-        this.addText(
-            width / 2,
-            TOP + 60,
-            promote ? "Choose an upgrade to promote" : targetTitle(def),
-            30
-        )
+        this.addText(cx, TOP + 60, promote ? "Choose an upgrade to promote" : targetTitle(def), 30)
         const crops = this.data_.crops
         const targets = buyTargets(state, slot, crops).filter((t) => canBuy(state, slot, t, crops))
         const cols = 3
@@ -400,7 +439,7 @@ export class Shop extends Scene {
         const list = this.targetList
         targets.forEach((target: UpgradeTarget, i) => {
             const n = Math.min(cols, targets.length)
-            const x = width / 2 - ((n - 1) * stepX) / 2 + (i % cols) * stepX
+            const x = cx - ((n - 1) * stepX) / 2 + (i % cols) * stepX
             const y = 10 + BUTTON_H / 2 + Math.floor(i / cols) * rowStep
             const text = promote
                 ? promotionTargetText(state.upgrades[target as number])
@@ -429,7 +468,7 @@ export class Shop extends Scene {
         })
         list.setContentHeight(20 + Math.ceil(targets.length / cols) * rowStep)
         this.addButton(
-            width / 2,
+            cx,
             TARGETS_BOTTOM + 44,
             BUTTON_W,
             BUTTON_H,
@@ -448,36 +487,38 @@ export class Shop extends Scene {
     // The storage bar and the fertilizer held, then a row per crop: how many are held, Sell 1,
     // Sell all and Compost (make one fertilizer).
     private showStorage(state: GameState): void {
-        const width = W
+        const left = this.at.sideX + MARGIN
+        const end = this.at.sideX + W - MARGIN
+        const { storageY } = this.at
         const crops = this.data_.crops
         const full = isStorageFull(state)
-        const crate = addIcon(this, "ui-icon-storage-crate", MARGIN + 30, STORAGE_Y, 60)
+        const crate = addIcon(this, "ui-icon-storage-crate", left + 30, storageY, 60)
         const storage = full ? `${storageText(state)}  FULL` : storageText(state)
-        const label = this.add.text(MARGIN + 70, STORAGE_Y - 14, storage, ink(21)).setOrigin(0, 0.5)
-        const bar = new Bar(this, MARGIN + 70, STORAGE_Y + 14, 330, 16).set(
+        const label = this.add.text(left + 70, storageY - 14, storage, ink(21)).setOrigin(0, 0.5)
+        const bar = new Bar(this, left + 70, storageY + 14, 330, 16).set(
             storageFill(state),
             full ? ART.red : ART.green
         )
-        const fertIcon = addIcon(this, "ui-icon-fertilizer", width - MARGIN - 200, STORAGE_Y, 44)
+        const fertIcon = addIcon(this, "ui-icon-fertilizer", end - 200, storageY, 44)
         const fert = this.add
-            .text(width - MARGIN - 170, STORAGE_Y, `Fertilizer ${state.fertilizer}`, ink(21))
+            .text(end - 170, storageY, `Fertilizer ${state.fertilizer}`, ink(21))
             .setOrigin(0, 0.5)
         this.parts.push(crate, label, bar, fertIcon, fert)
 
         const allowed = fertilizerAllowed(state)
         const list = this.cropList
         // Room on the right for the list's scroll bar.
-        const listW = width - 2 * MARGIN - 14
-        const right = MARGIN + listW - 12
+        const listW = end - left - 14
+        const right = left + listW - 12
         const ids = Object.keys(crops).sort()
         ids.forEach((id, i) => {
             const crop = crops[id]
             const held = state.inventory[id] ?? 0
             const y = CROP_H / 2 + i * (CROP_H + CROP_GAP)
-            const box = new Slice(this, "ui-card-parchment", MARGIN + listW / 2, y, listW, CROP_H)
-            const icon = addIcon(this, cropIcon(id), MARGIN + 38, y, 52)
+            const box = new Slice(this, "ui-card-parchment", left + listW / 2, y, listW, CROP_H)
+            const icon = addIcon(this, cropIcon(id), left + 38, y, 52)
             const name = this.add
-                .text(MARGIN + 74, y, `${cropName(crop)}\n${held} held`, body(17))
+                .text(left + 74, y, `${cropName(crop)}\n${held} held`, body(17))
                 .setOrigin(0, 0.5)
             list.add(box, icon, name)
             this.addButton(
@@ -527,26 +568,26 @@ export class Shop extends Scene {
     // Your upgrades section
 
     private showUpgrades(state: GameState): void {
-        const width = W
+        const left = this.at.sideX + MARGIN
         if (state.upgrades.length === 0) {
-            this.addText(width / 2, TOP + 60, "No upgrades yet", 24)
+            this.addText(this.at.sideX + W / 2, this.at.upgradesTop + 60, "No upgrades yet", 24)
             return
         }
         const list = this.upgradeList
         // Room on the right for the list's scroll bar.
-        const listW = width - 2 * MARGIN - 14
+        const listW = W - 2 * MARGIN - 14
         const sellW = 220
         state.upgrades.forEach((copy, index) => {
             const y = ROW_H / 2 + index * (ROW_H + ROW_GAP)
-            const box = new Slice(this, "ui-card-parchment", MARGIN + listW / 2, y, listW, ROW_H)
+            const box = new Slice(this, "ui-card-parchment", left + listW / 2, y, listW, ROW_H)
             const strip = this.add
-                .rectangle(MARGIN + 6, y, 10, ROW_H - 18, COLORS.tier[copy.tier])
+                .rectangle(left + 6, y, 10, ROW_H - 18, COLORS.tier[copy.tier])
                 .setOrigin(0, 0.5)
-            const icon = addIcon(this, upgradeIcon(copy.id), MARGIN + 52, y, 56)
+            const icon = addIcon(this, upgradeIcon(copy.id), left + 52, y, 56)
             const def = UPGRADES.upgrades[copy.id]
             const name = this.add
                 .text(
-                    MARGIN + 92,
+                    left + 92,
                     y,
                     `${ownedUpgradeText(copy)}\n${upgradeDescription(def, copy.tier)}`,
                     body(17, { lineSpacing: 2, wordWrap: { width: listW - sellW - 110 } })
@@ -554,7 +595,7 @@ export class Shop extends Scene {
                 .setOrigin(0, 0.5)
             list.add(box, strip, icon, name)
             this.addButton(
-                MARGIN + listW - sellW / 2 - 10,
+                left + listW - sellW / 2 - 10,
                 y,
                 sellW,
                 ROW_H - 20,

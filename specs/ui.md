@@ -28,9 +28,9 @@ The web build is also the phone version, so every screen has to work by touch in
 The game has two layouts, picked by the window's shape: portrait (720 × 1280) and landscape (2276 × 1280, a 720 px middle column with a 778 px space on each side). The rules, scoring and saves are the same in both.
 
 - `fitsWide({ w, h, phone })`: landscape when the window is at least 1.3 times wider than tall, and never on a phone. `isPhone(touch, screenW, screenH)`: a touch screen whose shorter side is under 500 px.
-- Every page draws on its own 720 × 1280 whatever the layout; `placeColumn` puts its camera in a column (the left, middle or right), or for a hub page around the page's wooden board (`page`), where it sees the whole window. Code must not use `scene.scale.width`, `pointer.x` / `pointer.y` or `scene.add.dom` directly for a page's own positions: use `W` / `H`, `localPoint` and `addField`.
-- The Backdrop scene draws one wide farm (`bg-farm-landscape`) behind everything, and a wooden board with a rounded wooden border in the middle of each side space, with the farm in view all around it. On the hub pages there are two other boards instead: the menu's on the left and a wide one for the page (`MENU_BOARD`, `PAGE_BOARD`). The boards are drawn in code. Behind the landing page it shows `plot-rush-background-landscape.webp` instead (this one has no PNG source). How to play has no side pages, so it hides them.
-- A side panel is centred on its board and drawn a little smaller (`SIDE_ZOOM`, 93%), so the wood shows around it. The landing page and How to play stand on the wide background; the play screen keeps its own portrait background in the middle column.
+- Every page draws on its own 720 × 1280 whatever the layout; `placeColumn` puts its camera in a column (the left, middle or right), or for a hub page around the page's wooden board (`page`) and for a run around the window's middle (`run`), where it sees the whole window. Code must not use `scene.scale.width`, `pointer.x` / `pointer.y` or `scene.add.dom` directly for a page's own positions: use `W` / `H`, `localPoint` and `addField`.
+- The Backdrop scene draws one wide farm (`bg-farm-landscape`) behind everything, and a wooden board with a rounded wooden border in the middle of each side space, with the farm in view all around it. On the hub pages there are two other boards instead: the menu's on the left and a wide one for the page (`MENU_BOARD`, `PAGE_BOARD`), and during a run one on each side of the field (`RUN_BOARDS`). The boards are drawn in code. Behind the landing page it shows `plot-rush-background-landscape.webp` instead (this one has no PNG source). How to play has no side pages, so it hides them.
+- A side panel is centred on its board and drawn a little smaller (`SIDE_ZOOM`, 93%), so the wood shows around it. The landing page and How to play stand on the wide background.
 - **Shades:** a pop-up's shade darkens the whole window, not just its own column, and nothing behind it can be used. Shades are made with `addShade` (`views/shade.ts`; `spreadShade` for one drawn another way), and the Veil scene, on top of every other, covers the columns the shade's own page can't reach. A tap there counts as a tap on the shade.
 - **Hub pages:** one page at a time, as in portrait, with a menu on the left instead of the nav bar.
     - The menu, top to bottom: the logo, a tile for each page (`WIDE_HUB_TABS`: **Play**, **Inventory**, **Store**, **Profile**; the open one yellow), then **Leaderboards** (`LEADERBOARDS_TEXT`, with the trophy) and **How to play** (`HOW_TO_TEXT`), which work from every page.
@@ -40,11 +40,13 @@ The game has two layouts, picked by the window's shape: portrait (720 × 1280) a
     - **Store:** one board across the page. The tabs and the paid coins share a row, and the cards are 4 to a row, taller when a tab has only one row.
     - **Profile:** the header card and the stats on the left board, always up; on the right one the tabs, without Stats: **Run history** (shown first) and **Almanac** (6 to a row).
     - `contentArea(page, board)` gives the edges of a page's content on its `left`, `right` or `full` board. In portrait each is the one board.
-- **During a run** the middle column is the portrait play screen, unchanged. The side pages give way to two panels (`scenes/RunPanels.ts`):
-    - Left, **Your upgrades**: each owned upgrade with what it does, alike copies counted together (`stackUpgrades`), and **Working now**: lasting power-up effects and Scarecrow with their seconds left (`runningLines`).
-    - Right, **Storage**: how full it is, a row for each crop in the run (and Fertilizer when it can be made or is held), and **Farm news**: the last 6 events, newest first. An event is added when its warning starts, not during its hint in the ticker (`farmNews`); its line is the banner's text while it is on, then `Frost · at 1:05` (`newsEntryText`).
-    - The panels only show what portrait shows elsewhere, and nothing on them can be used, so neither layout has an edge on the shared leaderboards. The shop still opens in the middle and stops the clock.
-- When the window changes shape the hub is redrawn in the new layout. A run (and its shop) carries on, and only the panels come and go. While a text field is being typed in on a touch screen the layout waits, because the keyboard shrinks the window.
+- **During a run** the Game scene sees the whole window (place `run`) and lays the same views out anew (`playLayout` in `views/layout.ts` holds both layouts' positions):
+    - Middle, top to bottom: the header, the ticker, the field, the effects line and the crop bar, with the power-up tab on the field's left. The field is portrait's background and plots, `FIELD_SCALE` (1.6) times bigger; the Backdrop scene draws its picture, faded out at the sides (under the boards). The crop bar's tiles are bigger and also say how many are held (`7 held`).
+    - Left, a wooden board with the **Orders**: one column of big tickets, then two columns once those don't fit, then two of narrow tickets (`WIDE_LOOKS`). However many there are, the field stays where it is.
+    - Right, a wooden board (`RUN_BOARDS`), top to bottom: the Storage pill (the raccoon covers it), the **Shop** button, **Fertilize** and, once owned, **Miracle grow** (portrait's drawer, always open here, so there is no Drawer button), then two read-only lists (`views/FarmBoardView.ts`): **Your upgrades**, each with what it does, alike copies counted together (`stackUpgrades`), and **Farm news**, the last 6 events, newest first. An event is added when its warning starts, not during its hint in the ticker (`farmNews`); its line is the banner's text while it is on, then `Frost · at 1:05` (`newsEntryText`).
+    - The upgrade pick is 1.4 times bigger. The shop is one page without tabs over the darkened farm: the stock and Restock (or a targeted buy's targets) on the left half, storage and Your upgrades on the right.
+    - Both layouts show the same facts and offer the same moves, and the shop and the upgrade pick stop the clock in both, since they share the leaderboards. Landscape saves opening the drawer, and nothing more.
+- When the window changes shape the hub is redrawn in the new layout. A run carries on where it was with its screen made anew (`clearViews` and `makeViews` in the Game scene), and an open shop reopens on its stock. While a text field is being typed in on a touch screen the layout waits, because the keyboard shrinks the window.
 - A phone held sideways shows `TURN_PHONE_TEXT` over everything, and a run is paused.
 
 ## Lists (`views/ScrollList.ts`)
@@ -238,7 +240,7 @@ Four panels, one at a time, from `HOW_TO_PANELS` (`{ title, body }[]`, in `forma
 
 ## Play screen layout
 
-UI plan, section 6 (`views/layout.ts` holds the positions), top to bottom, over the farm background (`bg-run-farm` in the cartoon art's Section 4: sky, a barn and hills, a wooden fence across, then grass with a ploughed soil patch painted on it, a trapezoid narrower at the back; drawn to cover the screen, it matches 720 × 1280):
+This is portrait; for landscape see Landscape, "During a run". UI plan, section 6 (`views/layout.ts` holds the positions), top to bottom, over the farm background (`bg-run-farm` in the cartoon art's Section 4: sky, a barn and hills, a wooden fence across, then grass with a ploughed soil patch painted on it, a trapezoid narrower at the back; drawn to cover the screen, it matches 720 × 1280):
 
 - **Header**, one wooden row (`StatsView`): lives as hearts (Survival) or the time left (Timed), orders completed, the Score pill, the Coins pill, and the pause button.
 - **News ticker** (`NewsTicker`) under the header.
@@ -272,7 +274,7 @@ Small animations that follow the state. They never change it: every one is worke
 
 Orders slide (`orderChanges(prev, next)`, in `cues.ts`, gives `added` ids and `removed` `{ id, failed }`; an order is failed when it left after its `expiresAt` tick):
 
-- A new order's ticket slides in from the left edge.
+- A new order's ticket slides in from the window's left edge.
 - An order that left slides out to the left and fades: a green-tinted `Filled!` ticket when filled, a red-tinted `Failed` one when failed.
 - Tickets that move because one before them left glide to their new place.
 
@@ -342,7 +344,7 @@ A row of wooden crop tiles on the play screen, always visible while the run is o
 
 ## Drawer (DrawerView)
 
-A parchment sheet that opens over the crop bar, above the bottom bar, and never pauses the clock. It starts closed; the blue **Drawer** button in the bottom bar opens it and folds it away again (the button is yellow while it is open). The crop bar is hidden, and takes no clicks, while the drawer is open. It holds the actions that need the board:
+In landscape its buttons are always on the board beside the field instead. In portrait, a parchment sheet that opens over the crop bar, above the bottom bar, and never pauses the clock. It starts closed; the blue **Drawer** button in the bottom bar opens it and folds it away again (the button is yellow while it is open). The crop bar is hidden, and takes no clicks, while the drawer is open. It holds the actions that need the board:
 
 - **Storage pill** in the bottom bar, always shown: a crate, `Storage`, the count from `storageText` (`12 / 25`) and a small bar filled by `storageFill`. It turns red and the count adds `FULL` when `isStorageFull`.
 - **Fertilize** (`fertilizeText`: how many are held) starts choosing a plot: the plots in `fertilizerTargets` are outlined and the rest dimmed, as for a plot power-up, and the button says `Cancel`. Clicking a highlighted plot sends `useFertilizer`; clicking anything else, Esc, or starting a power-up cancels. Disabled with no fertilizer or nothing to fertilize.
@@ -436,7 +438,7 @@ Timed only.
     - While any rush order is open: `Rush wave! 2 left`.
     - Not shown otherwise, in Survival and once the run has ended.
 - **Tickets:** a rush order's ticket is tinted orange and has `RUSH` after its number (`Order #5  RUSH`, or `Order #5  RUSH SMALL`).
-- **Layout:** up to 3 open orders sit in one row of wide tickets. With more, tickets narrow to 4 a row and list their crops two to a line, and the rows stack down; the plot grid starts below them. Rush orders sit outside the regular cap, and later waves bring more (2, 3, then 4), so the last wave can stack 7 tickets in two rows.
+- **Layout** (portrait): up to 3 open orders sit in one row of wide tickets. With more, tickets narrow to 4 a row and list their crops two to a line, and the rows stack down; the plot grid starts below them. Rush orders sit outside the regular cap, and later waves bring more (2, 3, then 4), so the last wave can stack 7 tickets in two rows.
 
 ## Sneak peek (OrdersView)
 

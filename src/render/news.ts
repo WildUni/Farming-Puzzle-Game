@@ -15,7 +15,8 @@ const NEWS_ITEMS: NewsItem[] = [
         updates: [
             "On a wide screen, a menu on the left opens one page at a time.",
             "Pick a mode, your crops and power-ups on one page, and start from there.",
-            "See a crop's stats and skins beside your crops, and your runs beside your records."
+            "See a crop's stats and skins beside your crops, and your runs beside your records.",
+            "A run fills the whole wide screen: a bigger field, with orders and your farm beside it."
         ],
         fixes: []
     },

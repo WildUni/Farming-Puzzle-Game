@@ -7,6 +7,7 @@ import { Slice } from "../art"
 import { Button } from "./Button"
 import { addShade } from "./shade"
 import { H, W } from "../wide"
+import { playLayout } from "./layout"
 
 type PauseHandlers = {
     onToggle: () => void // the corner button and Resume
@@ -14,8 +15,6 @@ type PauseHandlers = {
     onQuit: () => void
 }
 
-const CORNER_X = 674
-const CORNER_Y = 40
 const DEPTH = 200 // above the board and the drawer
 const PANEL_W = 440
 const PANEL_H = 470
@@ -31,6 +30,7 @@ export class PauseView {
     constructor(scene: Scene, handlers: PauseHandlers) {
         const { onToggle, onRestart, onQuit } = handlers
         const [width, height] = [W, H]
+        const { hud, hudY } = playLayout()
 
         this.shade = addShade(scene, DEPTH)
 
@@ -43,7 +43,7 @@ export class PauseView {
                 .setDepth(DEPTH + 1)
         ]
 
-        new Button(scene, CORNER_X, CORNER_Y, 66, 58, "", onToggle, {
+        new Button(scene, hud.pause, hudY, 66, 58, "", onToggle, {
             style: "neutral",
             icon: "ui-icon-pause",
             iconSize: 40,
