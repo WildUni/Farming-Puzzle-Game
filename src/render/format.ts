@@ -252,10 +252,10 @@ function gameOverTitle(state: GameState): string {
 // Modes the menu offers, in order. Puzzle joins once it has levels.
 const PLAYABLE_MODES: GameMode[] = ["survival", "timed"]
 
-// The mode's name; a Standard run's is "Standard Survival" or "Standard Timed".
+// The mode's name; a Classic run's is "Classic Survival" or "Classic Timed".
 function modeName(mode: GameMode, standard = false): string {
     const name = mode === "survival" ? "Survival" : mode === "timed" ? "Timed" : "Puzzle"
-    return standard && mode !== "puzzle" ? `Standard ${name}` : name
+    return standard && mode !== "puzzle" ? `Classic ${name}` : name
 }
 
 // Mode-picker button: the name, then a one-line description.
@@ -275,16 +275,16 @@ function modeDescription(mode: GameMode): string {
     return modeButtonText(mode).split("\n")[1]
 }
 
-// The pre-run sheet's two lines of rules for a mode, and a third for a Standard run.
+// The pre-run sheet's two lines of rules for a mode, and a third for a Classic run.
 function modeRulesText(mode: GameMode, standard = false): string {
     const rules = baseRulesText(mode)
     return standard
         ? `${rules}
-${STANDARD_RULES_TEXT}`
+${CLASSIC_RULES_TEXT}`
         : rules
 }
 
-const STANDARD_RULES_TEXT = "Standard: no power-ups and no crop level bonuses."
+const CLASSIC_RULES_TEXT = "Classic: no power-ups and no crop level bonuses."
 
 function baseRulesText(mode: GameMode): string {
     switch (mode) {
@@ -302,15 +302,15 @@ function baseRulesText(mode: GameMode): string {
 const LOCKED_HUB_ROWS = ["Daily Challenge", "Puzzle"] as const
 
 // The pre-run sheet's note under the seed field, and its error when no crop is picked.
-// The note above Start on the pre-run sheet, for a Classic or a Standard run.
+// The note above Start on the pre-run sheet, for a Buffed or a Classic run.
 function runKindNote(standard: boolean): string {
     return standard
-        ? "Standard runs keep their own high scores"
-        : "Crop levels and power-ups help in Classic runs"
+        ? "Classic runs keep their own high scores"
+        : "Crop levels and power-ups help in Buffed runs"
 }
 // The power-up slots' caption on the pre-run sheet.
 function powerUpSlotsNote(standard: boolean): string {
-    return standard ? "Not in Standard" : `Tap a slot · bring up to ${MAX_START_POWER_UPS}`
+    return standard ? "Not in Classic" : `Tap a slot · bring up to ${MAX_START_POWER_UPS}`
 }
 
 // How many crops a run brings: picked on the pre-run sheet's crop page.
@@ -377,7 +377,7 @@ const LEADERBOARD_SOON_TEXT = "Leaderboards coming soon"
 // The hub's bottom tabs, in order. Only Hub has a page so far.
 const HUB_TABS = ["Hub", "Inventory", "Store", "Profile"] as const
 // The same pages in the landscape menu, and the buttons under them.
-const WIDE_HUB_TABS = ["Play", "Inventory", "Store", "Profile"] as const
+const WIDE_HUB_TABS = ["Play", "Inventory", "Store", "Profile", "Leaderboards"] as const
 const LEADERBOARDS_TEXT = "Leaderboards"
 const HOW_TO_TEXT = "How to play"
 
@@ -394,10 +394,11 @@ function modeBestText(best: number | undefined): string {
     return best === undefined ? "No best yet" : `Best ${best}`
 }
 
-// A hub mode card's best line: the Classic best, then the Standard one when there is one.
+// A hub mode card's best line: the Buffed best, then the Classic one when there is one.
 function hubBestText(best: number | undefined, standardBest: number | undefined): string {
     if (standardBest === undefined) return modeBestText(best)
-    return `Best ${best ?? 0} · Standard ${standardBest}`
+    const classic = `Classic ${standardBest}`
+    return best === undefined ? classic : `Buffed ${best} · ${classic}`
 }
 
 // Last line of the end-of-run summary. A debugged run is not saved, so it shows nothing.
@@ -547,8 +548,8 @@ const TURN_PHONE_TEXT = "Turn your phone upright to play"
 
 export { TURN_PHONE_TEXT }
 
-// The crop pop-up's stat table: each stat in a Classic run (with the crop's level bonus) and in
-// a Standard run (base values). Grow time is cut the way the sim cuts it (scalePct).
+// The crop pop-up's stat table: each stat in a Buffed run (with the crop's level bonus) and in
+// a Classic run (base values). Grow time is cut the way the sim cuts it (scalePct).
 type CropRunStat = { label: string; classic: string; standard: string }
 
 function cropRunStats(crop: Crop, level: number): CropRunStat[] {
@@ -591,7 +592,7 @@ function cropXpText(progress: CropProgress): string {
     return need === null ? "Max level" : `${progress.xp} / ${need} XP`
 }
 
-// What a crop's level does in a Classic run.
+// What a crop's level does in a Buffed run.
 function levelBonusText(level: number): string {
     const { growthPct, extraCrops } = levelBonus(level)
     if (growthPct === 100 && extraCrops === 0) return "No level bonus yet"
@@ -674,7 +675,7 @@ export { heartsText, gameOverText, gameOverTitle }
 export { tierName, upgradeDescription, upgradeCardText, upgradeStatLines, STAT_LABELS }
 export { targetTitle, targetText }
 export { PLAYABLE_MODES, modeName, modeButtonText, modeBestText, bestScoreText, soundButtonText }
-export { hubBestText, runKindNote, powerUpSlotsNote, STANDARD_RULES_TEXT }
+export { hubBestText, runKindNote, powerUpSlotsNote, CLASSIC_RULES_TEXT }
 export { cropLevelText, cropXpText, levelBonusText, levelUpText, LEVEL_UP_SHORT_TEXT, xpGainText }
 export { cropRunStats, equipSkinText, NO_POWER_UPS_TEXT }
 export type { CropRunStat }
@@ -696,10 +697,10 @@ function filterRuns(runs: PlayedRun[], filter: HistoryFilter): PlayedRun[] {
     return filter === "All" ? runs : runs.filter((r) => r.mode === filter.toLowerCase())
 }
 
-// A run history row's detail line: "4:12 · 31 orders", with "Standard" in front for one.
+// A run history row's detail line: "4:12 · 31 orders", with "Classic" in front for one.
 function runDetailText(run: PlayedRun): string {
     const orders = `${run.filled} ${run.filled === 1 ? "order" : "orders"}`
-    return `${run.standard ? "Standard · " : ""}${formatClock(run.ticks)} · ${orders}`
+    return `${run.standard ? "Classic · " : ""}${formatClock(run.ticks)} · ${orders}`
 }
 
 const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")
@@ -763,7 +764,7 @@ const TUTORIAL_STEPS: TutorialStep[] = [
         page: "inventory",
         spot: "tabs",
         title: "Inventory: power-ups",
-        body: `The Power-ups tab shows what you own. Bring up to ${MAX_START_POWER_UPS} into a Classic run.`
+        body: `The Power-ups tab shows what you own. Bring up to ${MAX_START_POWER_UPS} into a Buffed run.`
     },
     {
         page: "store",
@@ -1284,12 +1285,22 @@ function growthRingFrame(p: number): number {
 // ---------------------------------------------------------------------------------------------
 // Online: accounts, checked runs and leaderboards
 
-const STARTING_RUN_TEXT = "Starting..."
+const STARTING_RUN_TEXT = "Getting the farm ready..."
+// On the loading screen before a run, in turn.
+const RUN_TIPS = [
+    "Harvest crops to fill orders.",
+    "Crops past your storage limit are lost.",
+    "Sell crops you don't need in the shop.",
+    "Tap crows and raccoons to chase them off.",
+    "Rarer upgrades are stronger. Coins reroll the offer."
+]
 const OFFLINE_TEXT = "Can't reach the server"
 const CHECKING_RUN_TEXT = "Checking your run..."
 const OFFLINE_RUN_TEXT = "Played offline: no XP or ranking"
+const CUSTOM_SEED_TEXT = "Custom seed: no XP or ranking"
+const CUSTOM_SEED_NOTE = "Runs on a seed you type earn no XP and aren't ranked"
 
-const BOARD_NAMES: Record<RankBoard, string> = { standard: "Standard", boosted: "Boosted" }
+const BOARD_NAMES: Record<RankBoard, string> = { standard: "Classic", boosted: "Buffed" }
 
 // The last summary line once the server answered (null: the run waits on the device).
 function runOutcomeText(outcome: RunOutcome | null, profile: OnlineProfile | null): string {
@@ -1299,7 +1310,7 @@ function runOutcomeText(outcome: RunOutcome | null, profile: OnlineProfile | nul
             ? "Not ranked: the game was updated"
             : "Not ranked: the run couldn't be checked"
     }
-    if (outcome.board === null) return "Checked. Typed seeds don't rank"
+    if (outcome.board === null) return "Run checked"
     if (profile === null || profile.guest) return "Checked. Add an account to be ranked"
     if (profile.name === null) return "Checked. Pick a name to be ranked"
     return `On the ${BOARD_NAMES[outcome.board]} leaderboard`
@@ -1323,6 +1334,7 @@ function nameResultText(result: NameResult): string {
 }
 
 export { STARTING_RUN_TEXT, OFFLINE_TEXT, CHECKING_RUN_TEXT, OFFLINE_RUN_TEXT, BOARD_NAMES }
+export { CUSTOM_SEED_TEXT, CUSTOM_SEED_NOTE, RUN_TIPS }
 const MIN_PASSWORD = 8
 
 // What's wrong with a typed email address or password, or null when both look fine.

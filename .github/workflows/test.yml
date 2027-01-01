@@ -4,6 +4,9 @@ on:
     push:
     pull_request:
 
+permissions:
+    contents: read
+
 jobs:
     test:
         runs-on: ubuntu-latest
@@ -51,3 +54,57 @@ jobs:
 
             - name: Build
               run: npm run build
+
+    # Puts main online, server first: the functions, then the website. Vercel publishes the
+    # `release` branch, which only this job moves, so nothing goes live when a test fails or the
+    # functions can't be deployed. See notes/Deploy.md.
+    release:
+        needs: [test, check]
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        concurrency: release
+        permissions:
+            contents: write
+        env:
+            SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+            PROJECT: lwsgjppdyygwddthfpaz
+            SUPABASE: npx --yes supabase@3.8.0
+
+        steps:
+            - name: Check the setup
+              run: |
+                  if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+                      echo "::error::Not released: add the secret SUPABASE_ACCESS_TOKEN (notes/Deploy.md)."
+                      exit 1
+                  fi
+
+            - name: Check out code
+              uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci
+
+            # Changes to the live database stay a decision for a person.
+            - name: Check that the database is up to date
+              run: |
+                  $SUPABASE db push --remote=$PROJECT --dry-run < /dev/null | tee plan.txt
+                  if ! grep -q '"upToDate":true' plan.txt; then
+                      echo "::error::Not released: the live database needs an update first (npx supabase db push --remote)."
+                      exit 1
+                  fi
+
+            - name: Deploy the functions
+              run: |
+                  npm run build-functions
+                  $SUPABASE functions deploy --remote=$PROJECT --yes
+
+            - name: Release the website
+              run: git push origin HEAD:refs/heads/release

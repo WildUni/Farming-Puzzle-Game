@@ -1,4 +1,4 @@
-// Local saves: high score per board (each mode, and its Standard version), the sound setting,
+// Local saves: high score per board (each mode, and its Classic version), the sound setting,
 // the meta currency and each crop's level and XP, kept in localStorage under one key.
 // No Phaser here, so it can be unit tested. Every storage call is wrapped in try/catch:
 // localStorage can be missing, blocked (private browsing, some iframes) or full, and the
@@ -13,7 +13,7 @@ type KeyValueStore = {
     setItem(key: string, value: string): void
 }
 
-// A high-score board: each mode, plus Standard Survival and Standard Timed.
+// A high-score board: each mode, plus Classic Survival and Classic Timed.
 type ScoreBoard = GameMode | "standardSurvival" | "standardTimed"
 
 type SaveData = {
@@ -51,7 +51,7 @@ function defaultSave(): SaveData {
     }
 }
 
-// The board a run's score goes on: the mode, or its Standard version.
+// The board a run's score goes on: the mode, or its Classic version.
 function boardFor(mode: GameMode, standard: boolean): ScoreBoard {
     if (!standard || mode === "puzzle") return mode
     return mode === "survival" ? "standardSurvival" : "standardTimed"

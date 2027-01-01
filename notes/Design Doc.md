@@ -24,16 +24,16 @@ The game has three modes built on the same loop, plus shared systems for events,
 - **Upgrades:** available in both Survival and Timed. Every few orders the player picks 1 of 3 for free. Paying in-run coins rerolls the 3 choices, as many times as the player can afford. Each reroll of the same pick costs more than the last, and the price goes back to its base on the next pick.
 - **Shop:** a second upgrade system where players spend in-run coins on the specific upgrades they want, so they can build toward a plan instead of relying on the free picks. It shows 6 items at a time (2 rows of 3) and also sells power-ups and, in Survival, lives. Players can also sell an owned upgrade back for coins. The shop can be opened at any time, and opening it pauses the clock in both modes. The stock only changes when the player restocks, so an item they are saving up for never disappears. Filling orders earns free restocks: one for every 7 filled orders (the number is per mode in config), banked up to 2; while the bank is full, filled orders don't count toward the next one. Free restocks are always used first; with none banked, a restock costs a fixed price in coins (it doesn't rise, and paid restocks aren't capped). The first stock is drawn the first time the shop is opened. The shop can't be opened while a free upgrade pick is waiting: the pick comes first. How prices rise is an open question. See Screen layout below.
 - **Buying lives:** the price rises each time, or scales with elapsed time, depending on mode.
-- **Power-ups:** available in both Survival and Timed. Dropped randomly from harvests or bought with coins. Can also be pre-loaded before a run from the pre-run sheet, which makes the run a Boosted run (see Leaderboards); which currency buys them is TBD.
+- **Power-ups:** available in both Survival and Timed. Dropped randomly from harvests or bought with coins. Can also be pre-loaded before a run from the pre-run sheet, which makes the run a Buffed run (see Leaderboards); which currency buys them is TBD.
 - **Currencies:** in-run coins have three uses during a run: the shop, rerolling the free upgrade pick, and lives (Survival only). They reset when the run ends. Meta currency (earned from finished runs) and paid coins (bought with real money) carry over between runs.
 - **Plots:** limited, so players must choose what to plant. A farm has at most 15 plots, in 5 rows of 3. A run starts with 6 (2 rows); more unlock only through the Extra plot upgrade, a full row of 3 at a time, and a plot stays hidden until it is unlocked.
 - **Storage:** a limit on how many harvested crops the player can hold. Storage upgrades raise it. When storage is full, the player can't harvest until they free up space: sell crops for coins, turn some crops into fertilizer, or raise their storage. Selling crops and making fertilizer happen in the storage part of the shop page's Shop tab; using fertilizer on a plot happens from the drawer on the play screen. Fertilizer speeds up growth for one crop on one plot. Each crop has its own fertilizer rate: how many of that crop make one fertilizer, so a pumpkin is worth more fertilizer than a garlic. Making and using fertilizer needs the Compost upgrade (epic, not tiered); a config switch can make it a basic action instead. Each mode has its own storage limit.
 - **Events:** bad events (hindrances such as weeds, crows, picky customers and blocked plots) and good events. Every event gives a warning before it hits; some are announced by a news broadcast or newspaper. See Events (draft) below. Events with tradeoffs are planned (TBD).
 - **Crops:** players earn points to unlock new crops with different tradeoffs. Before a run, players pick which crops to bring, and orders only ask for those crops.
 - **Daily Challenge:** fixed modifiers (starting upgrades, boosts, selected crops), no power-ups, and a shared random seed so every player gets the same run. Has its own leaderboard.
-- **Standard modes:** Standard Survival and Standard Timed play like Survival and Timed, but power-ups never drop, can't be pre-loaded, and crop level bonuses don't apply. They are the pure-skill modes, picked with the Classic | Standard switch on the pre-run sheet, and keep their own high scores.
-- **Crop levels:** each crop has a level from 1 to 9, kept between runs. Each level above 1 cuts the crop's growth time (4% a level for now), and every 3 levels add one crop per harvest. Crops earn XP from runs: for each crop, 10 XP per filled order it was delivered in, plus 1 XP per 100 points of the run's final score if it was delivered at least once (Standard runs earn XP too). Levels can also be bought with meta currency on the Inventory page. Level bonuses apply only in Classic runs. Crop skins will give bonuses as well (later).
-- **Leaderboards:** high scores per mode, split into Standard and Boosted boards. Standard boards hold the Standard modes; a Classic run counts there too when it brings no pre-loaded power-ups and no levelled crops, and is Boosted otherwise. The Daily Challenge has its own board. All boards open from the leaderboard pop-up on the hub.
+- **Classic modes:** Classic Survival and Classic Timed play like Survival and Timed, but power-ups never drop, can't be pre-loaded, and crop level bonuses don't apply. They are the pure-skill modes, picked with the Buffed | Classic switch on the pre-run sheet, and keep their own high scores.
+- **Crop levels:** each crop has a level from 1 to 9, kept between runs. Each level above 1 cuts the crop's growth time (4% a level for now), and every 3 levels add one crop per harvest. Crops earn XP from runs: for each crop, 10 XP per filled order it was delivered in, plus 1 XP per 100 points of the run's final score if it was delivered at least once (Classic runs earn XP too). Levels can also be bought with meta currency on the Inventory page. Level bonuses apply only in Buffed runs. Crop skins will give bonuses as well (later).
+- **Leaderboards:** high scores per mode, split into Classic and Buffed boards. Classic boards hold the Classic modes; a Buffed run counts there too when it brings no pre-loaded power-ups and no levelled crops, and is Buffed otherwise. The Daily Challenge has its own board. All boards open from the leaderboard pop-up on the hub.
 - **Collectibles:** mystery boxes after a finished mode grant cosmetic skins or small boosts.
 - **Scoring:** calculated on the player's device for now.
 
@@ -204,7 +204,7 @@ There is no early cash-out. A Survival run only ends when the player runs out of
 
 ### Leaderboards
 
-The Boosted board will favor players who have saved more currency from past runs. The Standard board is the pure-skill board.
+The Buffed board will favor players who have saved more currency from past runs. The Classic board is the pure-skill board.
 
 ### Seed and action log
 
@@ -246,7 +246,7 @@ Paid coins, bought with real money, carry over between runs and are separate fro
 ### Rules this sets
 
 - **The server owns the balance.** A purchase is verified on the server (RevenueCat webhook to Supabase) before currency is granted. Spending also happens on the server; the device never writes the balance.
-- **Leaderboards stay fair.** Power-ups bought with paid currency count only on the Boosted board. The Standard board and the Daily Challenge stay free of them.
+- **Leaderboards stay fair.** Power-ups bought with paid currency count only on the Buffed board. The Classic board and the Daily Challenge stay free of them.
 - **Mystery boxes are not sold.** They stay free rewards for finishing a mode, which avoids loot-box rules (published odds, bans in some countries).
 - **Return packs pay out by goals, not chance.** A fixed payout per goal keeps them from counting as loot boxes.
 

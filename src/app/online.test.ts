@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { START_PROGRESS, levelUpCost } from "../sim/crop_levels"
 import type { SupabaseClient } from "@supabase/supabase-js"
-import { LINKED_KEY, LOGIN_MS, Online, PENDING_KEY } from "./online"
+import { LINKED_KEY, LOGIN_MS, MAX_TRIES, Online, PENDING_KEY } from "./online"
 
 const RUN = { log: [], finalTick: 10, score: 5 }
 const PROGRESS = { meta: 7, crops: { carrot: { level: 2, xp: 3 } } }
@@ -125,7 +125,8 @@ function setup(stored: Record<string, string> = {}) {
             rulesVersion: "r1",
             now: () => clock.now
         })
-    const pending = () => JSON.parse(data.get(PENDING_KEY) ?? "[]") as { runId: string }[]
+    const pending = () =>
+        JSON.parse(data.get(PENDING_KEY) ?? "[]") as { runId: string; tries?: number }[]
     return { server, data, clock, make, pending, online: make() }
 }
 
@@ -219,6 +220,37 @@ describe("runs", () => {
         server.replies["submit-run"] = accepted
         await make().connect()
         await new Promise((r) => setTimeout(r, 10))
+        expect(pending()).toEqual([])
+    })
+
+    it("sends the other runs when one fails, and gives up on that one in the end", async () => {
+        const waiting = ["a", "b"].map((runId) => ({ runId, playerId: "guest-1", ...RUN }))
+        const { online, server, make, pending } = setup(GUEST)
+        await online.connect()
+        const sent = () => server.calls.filter(([name]) => name === "submit-run").length
+        for (const { runId } of waiting) {
+            server.replies["submit-run"] = { status: 546, body: {} }
+            expect(await online.submitRun({ runId, ...RUN })).toBeNull()
+        }
+        // The first run failed twice, the second once, so the second now goes first.
+        expect(pending().map((r) => [r.runId, r.tries])).toEqual([
+            ["a", 2],
+            ["b", 1]
+        ])
+        server.calls.length = 0
+        server.replies["submit-run"] = accepted
+        await online.submitRun({ runId: "c", ...RUN })
+        expect(server.calls.map(([, body]) => body.runId)).toEqual(["c", "b", "a"])
+        expect(pending()).toEqual([])
+
+        server.replies["submit-run"] = { status: 500, body: {} }
+        const before = sent()
+        await online.submitRun({ runId: "d", ...RUN })
+        while (pending().length > 0 && sent() - before < 20) {
+            await make().connect() // as after a reload
+            await new Promise((r) => setTimeout(r, 10))
+        }
+        expect(sent() - before).toBe(MAX_TRIES)
         expect(pending()).toEqual([])
     })
 

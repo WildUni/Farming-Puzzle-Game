@@ -3,16 +3,10 @@
 // currency and the settings gear in the top-right, one framed parchment board, and the wooden
 // nav bar of four tiles (Hub, Inventory, Store, Profile). Only what's inside the board changes
 // from page to page. Also a short toast message. In landscape the window is wide enough for a menu
-// on the left instead (the logo, the four pages, the leaderboards and How to play), and the page
+// on the left instead (the logo, the pages with the Leaderboards too, and How to play), and the page
 // fills a wide wooden board beside it. See specs/ui.md.
 import type { GameObjects, Scene } from "phaser"
-import {
-    HOW_TO_TEXT,
-    HUB_TABS,
-    LEADERBOARD_SOON_TEXT,
-    LEADERBOARDS_TEXT,
-    WIDE_HUB_TABS
-} from "../format"
+import { HOW_TO_TEXT, HUB_TABS, LEADERBOARD_SOON_TEXT, WIDE_HUB_TABS } from "../format"
 import type { TutorialPage } from "../format"
 import type { GameMode } from "../../sim/types"
 import { Slice, addCover, addIcon } from "../art"
@@ -22,11 +16,13 @@ import { PLAYER, formatCount } from "../placeholders"
 import { getSave } from "../saves"
 import { online, onlineName, watchOnline } from "../online"
 import { addAccountGate } from "./AccountView"
-import { LeaderboardView } from "./LeaderboardView"
+import { openHowTo } from "./HowToDrawer"
+import { openLeaderboardPopup } from "./LeaderboardView"
 import { SettingsView } from "./SettingsView"
-import { SLIDE_MS, slideIn } from "./slide"
+import { SLIDE_MS, riseIn, slideIn } from "./slide"
+import { curtainBusy } from "../scenes/Curtain"
 
-type HubTab = TutorialPage
+type HubTab = TutorialPage | "leaderboards" // the last one only in landscape
 type PageObject = { visible?: boolean; depth?: number }
 type Rect = { left: number; top: number; w: number; h: number }
 
@@ -125,14 +121,16 @@ const NAV = {
     outline: 0x7a431f
 }
 
-const TAB_KEYS: HubTab[] = ["hub", "inventory", "store", "profile"]
+const TAB_KEYS: HubTab[] = ["hub", "inventory", "store", "profile", "leaderboards"]
+const PORTRAIT_TABS = 4 // how many of them the nav bar has
 
 // The scene each tab opens.
 const TAB_SCENES: Record<HubTab, string> = {
     hub: "MainMenu",
     inventory: "Inventory",
     store: "Store",
-    profile: "Profile"
+    profile: "Profile",
+    leaderboards: "Leaderboards"
 }
 
 const PLANK_Y = 138
@@ -142,16 +140,13 @@ let lastPage: HubTab | null = null // the hub page shown before this one
 // Where a page's tile sits: on the nav bar, or one under another in the landscape menu.
 function navTile(tab: HubTab): Rect {
     const i = TAB_KEYS.indexOf(tab)
-    if (isWide()) return { left: MENU_CX - 180, top: 396 + i * 138, w: 360, h: 118 }
-    const gap = (W - 4 * TILE_W) / 5
+    if (isWide()) return { left: MENU_CX - 180, top: 392 + i * 124, w: 360, h: 108 }
+    const gap = (W - PORTRAIT_TABS * TILE_W) / (PORTRAIT_TABS + 1)
     return { left: gap + i * (TILE_W + gap), top: NAV_Y - TILE_H / 2, w: TILE_W, h: TILE_H }
 }
 
-// The landscape menu's buttons under the pages.
-const MENU_BUTTONS: Record<"trophy" | "help", Rect> = {
-    trophy: { left: MENU_CX - 180, top: 1004, w: 360, h: 88 },
-    help: { left: MENU_CX - 180, top: 1110, w: 360, h: 88 }
-}
+// How to play, under the pages in the landscape menu.
+const HELP_BUTTON: Rect = { left: MENU_CX - 180, top: 1096, w: 360, h: 88 }
 
 // The framed parchment board, on its own: a hub page's, or a run panel's under its title plank.
 function addBoard(scene: Scene, page?: HubTab, left = BOARD_LEFT, w = W - 2 * BOARD_LEFT): void {
@@ -172,14 +167,20 @@ function addBoards(scene: Scene, page: HubTab): void {
         return
     }
     const { left, right, full } = WIDE_BOARDS
-    const boards = { hub: [left], inventory: [left, right], store: [full], profile: [left, right] }
+    const boards = {
+        hub: [left],
+        inventory: [left, right],
+        store: [full],
+        profile: [left, right],
+        leaderboards: [left, right]
+    }
     for (const board of boards[page]) addBoard(scene, page, board.left, board.w)
 }
 
 // Draws the whole frame for `selected`'s page. Returns `refresh`, which shows the saved currency
-// again. Call it first in
-// create(): what the page adds after it slides in when coming from another page. Tapping another tile opens its page, handing it `data()` (so the
-// hub's selected mode survives a round trip); resetting the save reopens this page.
+// again. Call it first in create(): what the page adds after it slides in when coming from another
+// page. Tapping another tile opens its page, handing it `data()` (so the hub's selected mode
+// survives a round trip); resetting the save reopens this page.
 function addPageFrame(
     scene: Scene,
     selected: HubTab,
@@ -194,7 +195,7 @@ function addPageFrame(
     const from = lastPage
     lastPage = selected
     addNavBar(scene, selected, from, data)
-    if (isWide()) addMenuButtons(scene, data)
+    if (isWide()) addHelpButton(scene, data)
     addAccountGate(scene, () => scene.scene.restart(data()))
     addCorners(scene, data)
 
@@ -205,7 +206,9 @@ function addPageFrame(
         const page = (scene.children.list as (GameObjects.GameObject & PageObject)[]).filter(
             (o) => !frame.has(o) && o.visible !== false && (o.depth ?? 0) < PAGE_DEPTH
         )
-        slideIn(scene, page, Math.sign(direction))
+        // Behind the doors (Curtain) everything rises into place as they open.
+        if (curtainBusy(scene)) riseIn(scene, page, { wait: 140 })
+        else slideIn(scene, page, Math.sign(direction))
     })
     return { refresh }
 }
@@ -246,9 +249,10 @@ function addNavBar(scene: Scene, selected: HubTab, from: HubTab | null, data: ()
         const y = (NAV_TOP + 1280) / 2 + 8
         new Slice(scene, "ui-bottombar-frame", W / 2, y, W + 20, 1280 - NAV_TOP + 16)
     }
-    for (const key of TAB_KEYS) addTile(scene, navTile(key))
+    const keys = wide ? TAB_KEYS : TAB_KEYS.slice(0, PORTRAIT_TABS)
+    for (const key of keys) addTile(scene, navTile(key))
     const current = addTile(scene, navTile(selected), true)
-    const moved = from !== null && from !== selected
+    const moved = from !== null && from !== selected && keys.includes(from)
     if (moved) {
         const { x, y } = current
         const { left, top } = navTile(from)
@@ -256,19 +260,22 @@ function addNavBar(scene: Scene, selected: HubTab, from: HubTab | null, data: ()
         scene.tweens.add({ targets: current, x, y, duration: SLIDE_MS, ease: "Cubic.easeOut" })
     }
     const [onSize, offSize] = wide ? [84, 74] : [66, 58]
-    TAB_KEYS.forEach((key, i) => {
+    keys.forEach((key, i) => {
         const { left, top, w, h } = navTile(key)
         const [cx, cy] = [left + w / 2, top + h / 2]
         const on = key === selected
         const [iconX, iconY] = wide ? [left + 68, cy - 2] : [cx, cy - 14]
-        const icon = addIcon(scene, `ui-tab-${key}`, iconX, iconY, on ? onSize : offSize)
+        const art = key === "leaderboards" ? "ui-icon-trophy" : `ui-tab-${key}`
+        const icon = addIcon(scene, art, iconX, iconY, on ? onSize : offSize)
         if (on && moved) {
             const scale = icon.scale
             icon.setScale((scale * offSize) / onSize)
             scene.tweens.add({ targets: icon, scale, duration: SLIDE_MS, ease: "Back.easeOut" })
         }
-        if (wide) scene.add.text(left + 132, cy - 2, WIDE_HUB_TABS[i], ink(34)).setOrigin(0, 0.5)
-        else scene.add.text(cx, cy + 34, HUB_TABS[i], ink(20)).setOrigin(0.5)
+        if (wide) {
+            const label = scene.add.text(left + 124, cy - 2, WIDE_HUB_TABS[i], ink(34))
+            label.setOrigin(0, 0.5).setScale(Math.min(1, (w - 140) / label.width))
+        } else scene.add.text(cx, cy + 34, HUB_TABS[i], ink(20)).setOrigin(0.5)
         if (on) return
         scene.add
             .zone(cx, cy, w, h)
@@ -277,31 +284,25 @@ function addNavBar(scene: Scene, selected: HubTab, from: HubTab | null, data: ()
     })
 }
 
-// Opens the leaderboards on the mode picked on the hub. Without a server set up it says so.
+// Opens portrait's leaderboards on the mode picked on the hub. Without a server set up it says so.
 function openLeaderboard(scene: Scene, data: object, showToast: (text: string) => void): void {
     const mode = (data as { mode?: GameMode }).mode ?? "survival"
     if (online === null) showToast(LEADERBOARD_SOON_TEXT)
-    else new LeaderboardView(scene, online, mode)
+    else openLeaderboardPopup(scene, online, mode)
 }
 
-// The landscape menu's leaderboards and How to play, which portrait has on the hub.
-function addMenuButtons(scene: Scene, data: () => object): void {
-    const showToast = addToast(scene)
-    const button = (rect: Rect, icon: string, label: string, onTap: () => void) => {
-        addTile(scene, rect)
-        const cy = rect.top + rect.h / 2
-        addIcon(scene, icon, rect.left + 68, cy - 2, 60)
-        scene.add.text(rect.left + 132, cy - 2, label, ink(24)).setOrigin(0, 0.5)
-        scene.add
-            .zone(rect.left, rect.top, rect.w, rect.h)
-            .setOrigin(0)
-            .setInteractive({ useHandCursor: true })
-            .on("pointerdown", onTap)
-    }
-    button(MENU_BUTTONS.trophy, "ui-icon-trophy", LEADERBOARDS_TEXT, () =>
-        openLeaderboard(scene, data(), showToast)
-    )
-    button(MENU_BUTTONS.help, "ui-icon-help", HOW_TO_TEXT, () => scene.scene.start("HowTo", data()))
+// The landscape menu's How to play, which portrait has on the hub.
+function addHelpButton(scene: Scene, data: () => object): void {
+    const { left, top, w, h } = HELP_BUTTON
+    addTile(scene, HELP_BUTTON)
+    const cy = top + h / 2
+    addIcon(scene, "ui-icon-help", left + 68, cy - 2, 60)
+    scene.add.text(left + 124, cy - 2, HOW_TO_TEXT, ink(26)).setOrigin(0, 0.5)
+    scene.add
+        .zone(left, top, w, h)
+        .setOrigin(0)
+        .setInteractive({ useHandCursor: true })
+        .on("pointerdown", () => openHowTo(scene, data))
 }
 
 // The player's avatar and name in the top-left corner (opens the Profile page), the meta
@@ -383,7 +384,7 @@ export {
     openLeaderboard,
     addToast,
     navTile,
-    MENU_BUTTONS,
+    HELP_BUTTON,
     contentTop,
     contentBottom,
     contentArea,

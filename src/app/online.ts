@@ -98,11 +98,12 @@ const SEEN_KEY = "farming-puzzle-game/last-seen" // when a logged-in player last
 const LOGIN_MS = 60 * 60 * 1000 // how long a login lasts after that
 const SEEN_PENDING_KEY = "farming-puzzle-game/discoveries" // player id -> keys not sent yet
 const MAX_PENDING = 20
+const MAX_TRIES = 8 // server errors a waiting run survives; the server itself gives up sooner
 const MAX_FEEDBACK = 1000 // characters; the feedback table checks it too
 const START_TIMEOUT_MS = 5000
 const LEVEL_TIMEOUT_MS = 15_000
 
-type Pending = FinishedRun & { playerId: string }
+type Pending = FinishedRun & { playerId: string; tries?: number } // tries: that ended in a server error
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
     return new Promise((resolve) => {
@@ -321,7 +322,8 @@ class Online {
         return outcomes.get(run.runId) ?? null
     }
 
-    // Sends this player's waiting runs, oldest first, stopping at the first that can't be sent.
+    // Sends this player's waiting runs, oldest first, but the ones the server had trouble with
+    // after the others, so one bad run can't hold them up. Stops when the server can't be reached.
     private flush(outcomes = new Map<string, RunOutcome>()): Promise<void> {
         this.flushing ??= this.sendPending(outcomes)
             .catch(() => {})
@@ -331,16 +333,26 @@ class Online {
 
     private async sendPending(outcomes: Map<string, RunOutcome>): Promise<void> {
         const playerId = this.playerId
-        for (const run of this.pending.filter((r) => r.playerId === playerId)) {
+        const waiting = this.pending
+            .filter((r) => r.playerId === playerId)
+            .sort((a, b) => (a.tries ?? 0) - (b.tries ?? 0))
+        for (const run of waiting) {
             if (this.playerId !== playerId) return
             const { runId, log, finalTick, score } = run
             const reply = await this.call("submit-run", { runId, log, finalTick, score })
-            // Kept for later: no connection, signed out, or trouble on the server.
-            if (reply === null || reply.status === 401 || reply.status >= 500) return
+            // Kept for later: no connection, or signed out.
+            if (reply === null || reply.status === 401) return
+            const tries = (run.tries ?? 0) + 1
+            if (reply.status >= 500 && tries < MAX_TRIES) {
+                this.pending = this.pending.map((r) => (r.runId === runId ? { ...r, tries } : r))
+                this.writePending()
+                continue
+            }
             this.pending = this.pending.filter((r) => r.runId !== runId)
             this.writePending()
             if (reply.status !== 200) {
-                const reason = String(reply.body.error ?? "refused")
+                const failed = reply.status >= 500
+                const reason = failed ? "check-failed" : String(reply.body.error ?? "refused")
                 outcomes.set(runId, { status: "rejected", score: null, board: null, reason })
                 continue
             }
@@ -652,7 +664,7 @@ class Online {
     }
 }
 
-export { Online, PENDING_KEY, LINKED_KEY, LOGIN_MS, MAX_FEEDBACK }
+export { Online, MAX_TRIES, PENDING_KEY, LINKED_KEY, LOGIN_MS, MAX_FEEDBACK }
 export type { OnlineProfile, RunRequest, RunTicket, FinishedRun, RunOutcome, LeaderboardRow }
 export type { PlayedRun, ModeStats, RunHistory }
 export type { FeedbackResult, CodeKind, NameResult, AuthResult, OnlineStatus }

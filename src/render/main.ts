@@ -1,7 +1,6 @@
 import { Backdrop } from "./scenes/Backdrop"
 import { Boot } from "./scenes/Boot"
 import { Game as MainGame } from "./scenes/Game"
-import { HowTo } from "./scenes/HowTo"
 import { Inventory } from "./scenes/Inventory"
 import { MainMenu } from "./scenes/MainMenu"
 import { AUTO, Game, Scale } from "phaser"
@@ -10,6 +9,8 @@ import { Profile } from "./scenes/Profile"
 import { Store } from "./scenes/Store"
 import { Shop } from "./scenes/Shop"
 import { LandingLeft, LandingRight } from "./scenes/LandingPanels"
+import { Curtain } from "./scenes/Curtain"
+import { Leaderboards } from "./scenes/Leaderboards"
 import { Veil } from "./scenes/Veil"
 
 // Portrait canvas (a wider one in landscape, see wide.ts) that scales to fit the window. `dom` lets scenes place HTML
@@ -19,7 +20,7 @@ const config: Phaser.Types.Core.GameConfig = {
     width: 720,
     height: 1280,
     parent: "game-container",
-    backgroundColor: "#028af8",
+    backgroundColor: "#8fc43f", // as index.html's splash
     scale: {
         mode: Scale.FIT,
         autoCenter: Scale.CENTER_BOTH
@@ -33,12 +34,13 @@ const config: Phaser.Types.Core.GameConfig = {
         Inventory,
         Store,
         Profile,
-        HowTo,
+        Leaderboards,
         MainGame,
         Shop,
         LandingLeft,
         LandingRight,
-        Veil // drawn over all the others
+        Veil, // drawn over all the pages
+        Curtain // over everything
     ]
 }
 

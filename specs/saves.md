@@ -42,7 +42,7 @@ One key, `farming-puzzle-game/save`, holding JSON:
 
 ### `type ScoreBoard`, `boardFor(mode, standard): ScoreBoard`
 
-The boards are each mode plus `standardSurvival` and `standardTimed`. `boardFor` gives the mode for a Classic run and the Standard board for a Standard Survival or Timed run; Puzzle has one board.
+The boards are each mode plus `standardSurvival` and `standardTimed`. `boardFor` gives the mode for a Buffed run and the Classic board for a Classic Survival or Timed run; Puzzle has one board.
 
 ### `defaultSave(): SaveData`
 
@@ -109,7 +109,7 @@ Buys the crop's next level with `buyLevel`; `null` at the max level or when `met
 - `recordScore`: a higher score is a new best and leaves other modes alone, without changing the input; a tie or a lower score is not; with no saved best, 0 is not a new best and 1 is.
 - `setSoundOn` returns a new save with the setting changed; `setTutorialSeen` is remembered.
 - Bad `meta` and crop entries are dropped; a level past the max is clamped and too much XP levels up.
-- `boardFor` and a Standard score leaving the mode's Classic board alone.
+- `boardFor` and a Classic score leaving the mode's Buffed board alone.
 - `cropProgress`, `cropLevels`, `awardXp` (gains, levelling, input unchanged) and `levelUpCrop` (paid, short, maxed).
 
 ## Open items

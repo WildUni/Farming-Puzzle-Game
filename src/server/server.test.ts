@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { ALMANAC } from "../app/almanac"
 import { PGlite } from "@electric-sql/pglite"
-import { CROPS_PER_RUN, levelUp, startRun, submitRun } from "./handlers"
+import { CROPS_PER_RUN, MAX_CHECKS, levelUp, startRun, submitRun } from "./handlers"
 import type { Context, Db } from "./handlers"
 import cropList from "../data/crops.json"
 import { buildCropTable } from "../sim/plot"
@@ -202,7 +202,7 @@ describe("startRun", () => {
         expect(CROPS_PER_RUN).toBe(CROPS_TO_BRING)
     })
 
-    it("ranks on Boosted with pre-loaded power-ups or a levelled crop it brings", async () => {
+    it("ranks on Buffed with pre-loaded power-ups or a levelled crop it brings", async () => {
         const id = await addPlayer()
         expect((await started(id, { powerUps: ["coinBag"] })).board).toBe("boosted")
         await db.rpc("get_progress", { p_user: id })
@@ -287,6 +287,25 @@ describe("submitRun", () => {
                 expect.objectContaining({ is_me: true })
             )
         }
+    })
+
+    it("pays no XP for a typed seed", async () => {
+        const id = await addPlayer()
+        const { reply, score } = await finish(id, await started(id, { seed: 123 }))
+        expect(resultOf(reply)).toMatchObject({ status: "accepted", score, board: null })
+        expect(reply.body.progress).toEqual({ meta: START_META, crops: {} })
+    })
+
+    it("gives up on a run whose check never finishes", async () => {
+        const id = await addPlayer()
+        const run = await started(id)
+        const check = (who: string) =>
+            db.rpc("begin_check", { p_user: who, p_run: run.runId, p_max: MAX_CHECKS })
+        expect(await check(await addPlayer())).toBe(false) // not their run
+        for (let i = 0; i < MAX_CHECKS; i++) expect(await check(id)).toBe(true)
+        const { reply } = await finish(id, run)
+        expect(resultOf(reply)).toMatchObject({ status: "rejected", reason: "check-failed" })
+        expect((await finish(id, run)).reply).toEqual(reply)
     })
 
     it("rejects a run that arrives before its own length has passed", async () => {
@@ -636,6 +655,7 @@ describe("access", () => {
                 `save_progress('${id}', 999999, '{}', 0)`,
                 `create_run('${id}', 'timed', 'standard', 1, '{}', '{}', 'x')`,
                 `get_run('${id}', '${id}')`,
+                `begin_check('${id}', '${id}', 3)`,
                 `reject_run('${id}', '${id}', 'x', 1)`,
                 `accept_run('${id}', '${id}', 1, '{}', 1, '{}', 0)`,
                 "delete_stale_guests(0)"

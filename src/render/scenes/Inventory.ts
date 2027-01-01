@@ -1,7 +1,7 @@
 // The Inventory page, a hub tab (UI plan, section 3), in the shared hub page frame. Two tabs
 // on the board: Crops and Power-ups. Each crop row shows the crop, its level and XP, and its
 // skins as slots (the default first; equipping asks first). Tapping a crop's picture opens the
-// crop's details: its stats in a Classic and a Standard run, what its level does, and the Level up
+// crop's details: its stats in a Buffed and a Classic run, what its level does, and the Level up
 // button that spends meta currency. Power-ups are cards, 3 to a row, Lasting then Instant,
 // owned ones only; tapping one opens its details. Both tabs are scrolling lists (ScrollList).
 // In portrait the details are a pop-up. In landscape they are always open on a second board, for
@@ -541,8 +541,8 @@ export class Inventory extends Scene {
     }
 
     // ------------------------------------------------------------------------------------------
-    // A crop's details: the crop, its level and XP, its stats in a Classic run (with its level
-    // bonus) beside a Standard run (base values), what the level does, its tradeoff line and the
+    // A crop's details: the crop, its level and XP, its stats in a Buffed run (with its level
+    // bonus) beside a Classic run (base values), what the level does, its tradeoff line and the
     // Level up button.
 
     private showCrop(surface: DetailSurface, crop: Crop, at: DetailLayout): void {
@@ -570,12 +570,12 @@ export class Inventory extends Scene {
         const pops: GameObjects.Text[] = [level] // what a level up changes
         for (const o of this.xpBar(progress, at.bar.x, at.level.y, at.bar.w)) surface.add(o)
 
-        // The stat table: a label column, then Classic and Standard.
+        // The stat table: a label column, then Buffed and Classic.
         const { top, cols, row, font } = at.table
         const cell = (x: number, y: number, words: string) =>
             surface.add(this.add.text(x, y, words, ink(font)).setOrigin(0.5))
-        cell(cols[1], top + font * 0.7, "Classic")
-        cell(cols[2], top + font * 0.7, "Standard")
+        cell(cols[1], top + font * 0.7, "Buffed")
+        cell(cols[2], top + font * 0.7, "Classic")
         cropRunStats(crop, progress.level).forEach((stat, i) => {
             const y = top + font + row * (i + 0.8)
             surface.add(this.add.text(cols[0], y, stat.label, body(font - 2)).setOrigin(0, 0.5))

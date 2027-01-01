@@ -16,9 +16,16 @@ const NEWS_ITEMS: NewsItem[] = [
             "On a wide screen, a menu on the left opens one page at a time.",
             "Pick a mode, your crops and power-ups on one page, and start from there.",
             "See a crop's stats and skins beside your crops, and your runs beside your records.",
-            "A run fills the whole wide screen: a bigger field, with orders and your farm beside it."
+            "A run fills the whole wide screen: a bigger field, with orders and your farm beside it.",
+            "Barn doors open onto your farm when you start a run.",
+            "Leaderboards have their own page on a wide screen, and How to play slides in over any page.",
+            "Classic runs are now called Buffed, and Standard runs are called Classic.",
+            "Runs on a seed you type no longer earn XP."
         ],
-        fixes: []
+        fixes: [
+            "No other background flashes up before the loading page.",
+            "A run that can't be checked no longer holds up the ones after it."
+        ]
     },
     {
         date: "Dec 30, 2026",

@@ -72,11 +72,11 @@ Mode cards don't show leaderboard rank; ranks live in the leaderboard pop-up. Th
 Tapping a playable mode opens a bottom sheet (drawer) instead of starting straight away. Top to bottom:
 
 1. Mode name and its rules in two lines
-2. **Standard | Boosted** switch. Standard runs bring no power-ups and go on the Standard leaderboard; Boosted runs bring power-ups and go on the Boosted leaderboard
+2. **Classic | Buffed** switch. Classic runs bring no power-ups and go on the Classic leaderboard; Buffed runs bring power-ups and go on the Buffed leaderboard
 3. Crops to bring: the 3 crops this run brings (orders only ask for these), with a **Change** button that opens the crop selection page. A run always brings exactly 3 crops (every crop while fewer than 3 are unlocked). The sheet doesn't list every crop: that list lives on the crop page
-4. Power-up slots (Boosted only): 3 slots, an empty slot shows "+", a filled one the power-up's badge. Tapping a slot opens the power-up selection page for it. Greyed out when Standard is selected
+4. Power-up slots (Buffed only): 3 slots, an empty slot shows "+", a filled one the power-up's badge. Tapping a slot opens the power-up selection page for it. Greyed out when Classic is selected
 5. Seed input: an optional text field. Blank means a random seed; typing or pasting a seed replays that run's layout. "Play this seed" in run history opens this sheet with the seed filled in
-6. Note: "Boosted runs go on the Boosted leaderboard"
+6. Note: "Buffed runs go on the Buffed leaderboard"
 7. Start button
 
 For the Daily Challenge the sheet hides the switch, power-up selector and seed input: the daily run has fixed modifiers, no power-ups and a shared seed.
@@ -112,8 +112,8 @@ Opened by tapping one of the sheet's 3 power-up slots:
 
 A pop-up over the dimmed hub with a close button and three tabs in this order: **Daily, Survival, Timed**.
 
-- Daily tab: a strip with today's challenge and a countdown to the next board, then the board. No Standard / Boosted switch, since the daily run has no power-ups
-- Survival and Timed tabs: a **Standard | Boosted** switch above the board
+- Daily tab: a strip with today's challenge and a countdown to the next board, then the board. No Classic / Buffed switch, since the daily run has no power-ups
+- Survival and Timed tabs: a **Classic | Buffed** switch above the board
 - Each board: the top entries with gold, silver and bronze badges for the top 3, then the player's own row pinned at the bottom
 - Needs the server; until then the trophy button can show "Coming soon"
 
@@ -137,7 +137,7 @@ Growth time and yield are not on the row; they are in the crop pop-up.
 
 **Skin slots.** The equipped skin has a yellow border; an owned skin is a plain slot; a skin not owned is greyed out with a padlock. Tapping an owned skin asks first ("Equip Ruby carrot?") so a skin is never equipped by accident. Tapping a locked one says where to get it (store price or "From mystery boxes"). When a crop has more skins than fit, the row shows the first few and a "+N" slot that opens all of that crop's skins in a pop-up (a scrolling grid), rather than scrolling the row sideways inside a scrolling page.
 
-**Crop pop-up** (tap the crop's picture): the crop's growth time, yield, order value and fertilizer rate, side by side for a Classic run (with this crop's level bonus) and a Standard run (base values, no bonus); its level, XP bar and the Level up button; its tradeoff line; and how often it has been planted and harvested across all runs.
+**Crop pop-up** (tap the crop's picture): the crop's growth time, yield, order value and fertilizer rate, side by side for a Buffed run (with this crop's level bonus) and a Classic run (base values, no bonus); its level, XP bar and the Level up button; its tradeoff line; and how often it has been planted and harvested across all runs.
 
 ### Power-ups tab
 
@@ -174,7 +174,7 @@ One card per mode, so Survival and Timed numbers never mix.
 | Most-used crop | Yes | Yes |
 | Favorite upgrade (picked most often) | Yes | Yes |
 
-Once the server exists, each card links to that mode's tab in the leaderboard pop-up (Standard and Boosted boards).
+Once the server exists, each card links to that mode's tab in the leaderboard pop-up (Classic and Buffed boards).
 
 ### Run history tab
 
@@ -223,7 +223,7 @@ Mystery boxes are never sold here. They stay free rewards for finishing a mode, 
 4. Success: the item shows "Owned" and an Equip button (skins) or a count (power-ups)
 5. Failure: the balance is unchanged and a Retry button shows
 
-Item cards marked with a paid-coin power-up tag remind the player that bringing it puts the run on the Boosted leaderboard.
+Item cards marked with a paid-coin power-up tag remind the player that bringing it puts the run on the Buffed leaderboard.
 
 ## 6. In-run screens (wireframe changes)
 
@@ -255,7 +255,7 @@ The 14-day build has only 1.5 hours for menus on Day 13, so ship a slim version 
 | Screen | In the 14-day build | After launch | Data it needs |
 | --- | --- | --- | --- |
 | Loading | Logo, progress bar, tap to start, load error | Rotating tips, sprout animation | Asset load progress, save data |
-| Hub | Survival and Timed cards with best scores, Start, settings, how to play | Puzzle goes live; pre-run sheet with Standard / Boosted, crop picks, power-ups and seed; leaderboard pop-up | High scores per mode, settings |
+| Hub | Survival and Timed cards with best scores, Start, settings, how to play | Puzzle goes live; pre-run sheet with Classic / Buffed, crop picks, power-ups and seed; leaderboard pop-up | High scores per mode, settings |
 | Profile | Stats cards and run history (local) | Almanac, Play this seed, leaderboard rank | Run summaries, seeds, discovery flags |
 | Inventory | Hidden, or Crops tab read-only for the 3 crops | Skins, crop unlocks, power-ups | Owned skins, unlocked crops, power-up counts |
 | Store | Hidden | Skins and crop unlocks first, then paid coins | Server-owned balances, catalog |
@@ -267,10 +267,10 @@ If Day 13 runs short, the hub alone is enough at launch: the run summary screen 
 - [ ] What is the meta currency called, and how much does a finished run pay?
 - [ ] Are crop unlocks paid with meta currency or with separate unlock points?
 - [ ] Can skins be bought with meta currency, or only with paid coins?
-- [ ] How many pre-loaded power-up slots does a Boosted run get (the wireframe shows 3)?
+- [ ] How many pre-loaded power-up slots does a Buffed run get (the wireframe shows 3)?
 - [ ] Does a run started from a typed seed count on the leaderboards, or is it practice only?
 - [ ] The wireframe shows the Daily Challenge as playable: is it in the 14-day build, or after launch with the server?
 - [x] Does the Almanac include upgrades, or only power-ups and events? All three (Dec 29, 2026).
 - [ ] How many past runs to keep in history (50 is a placeholder)?
 - [ ] Can power-ups be upgraded? If so, the power-up pop-up gets a level and an upgrade button, like the crop pop-up
-- [ ] The Store still tags power-ups bought with paid coins (Boosted reminder) while Inventory no longer does: keep the Store tag?
+- [ ] The Store still tags power-ups bought with paid coins (Buffed reminder) while Inventory no longer does: keep the Store tag?

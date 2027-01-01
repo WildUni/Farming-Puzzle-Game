@@ -13,6 +13,7 @@ import {
 import { online as shared, watchOnline } from "../online"
 import { ART, body, ink } from "../theme"
 import { addField } from "../wide"
+import { curtainBusy, goTo } from "../scenes/Curtain"
 import type { Button, ButtonStyle } from "./Button"
 import { Popup } from "./Popup"
 
@@ -354,8 +355,10 @@ function addAccountGate(scene: Scene, redraw: () => void): void {
     if (shared === null) return
     const online = shared
     const check = () => {
-        if (online.status === "signed-out") scene.scene.start("Preloader")
-        else if (needsName(online)) openAccount(scene, online, redraw)
+        if (online.status === "signed-out") {
+            if (curtainBusy(scene)) scene.scene.start("Preloader")
+            else void goTo(scene, "Preloader")
+        } else if (needsName(online)) openAccount(scene, online, redraw)
     }
     check()
     // The pop-up redraws the page itself once it is done.

@@ -40,6 +40,7 @@ export class Boot extends Scene {
         initLayout(this.game)
         this.scene.launch("Backdrop")
         this.scene.launch("Veil")
+        this.scene.launch("Curtain")
         this.scene.start("Preloader")
     }
 }

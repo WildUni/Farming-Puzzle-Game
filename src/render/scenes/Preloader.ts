@@ -19,6 +19,8 @@ import { online, takeGoogleError, watchOnline } from "../online"
 import { accountOpen, needsName, openAccount } from "../views/AccountView"
 import { H, W, addSidePanels, isWide, placeColumn } from "../wide"
 import { Button } from "../views/Button"
+import { riseIn } from "../views/slide"
+import { goTo } from "./Curtain"
 import type { ButtonStyle } from "../views/Button"
 
 const VERSION = "v0.1.0"
@@ -57,6 +59,7 @@ export class Preloader extends Scene {
     private tip: GameObjects.GameObject[] = []
     private parts: { destroy(): void }[] = [] // what's under the plot once loaded
     private waited = false // the server took too long
+    private offer = "" // what the player was last offered
     private entering = false // a guest is on the way to the hub
 
     constructor() {
@@ -72,6 +75,7 @@ export class Preloader extends Scene {
         this.shownStart = this.time.now
         this.parts = []
         this.waited = false
+        this.offer = ""
         this.entering = false
 
         const bg = this.add.image(width / 2, height / 2, "loading-bg")
@@ -102,6 +106,13 @@ export class Preloader extends Scene {
             ease: "Sine.easeInOut"
         })
 
+        // index.html shows the same picture until the game draws it.
+        this.game.events.once("postrender", () => {
+            const splash = document.getElementById("splash")
+            splash?.addEventListener("transitionend", () => splash.remove())
+            splash?.classList.add("done")
+        })
+
         this.addBar()
         this.tip = this.addTip(width / 2, 1162)
 
@@ -114,6 +125,17 @@ export class Preloader extends Scene {
                 strokeThickness: 5
             })
             .setOrigin(1, 1)
+
+        const rising = [plot, ...this.barParts, ...this.tip]
+        riseIn(this, this.registry.get(LOADED_KEY) ? [plot] : rising)
+        title.setScale(0.9).setAlpha(0)
+        this.tweens.add({
+            targets: title,
+            scale: 0.98,
+            alpha: 1,
+            duration: 300,
+            ease: "Quart.easeOut"
+        })
 
         this.load.on("progress", (progress: number) => {
             this.loaded = progress
@@ -157,6 +179,18 @@ export class Preloader extends Scene {
     }
 
     private refresh() {
+        this.drawNext()
+        // Only when what is offered changes, not at every change of the profile.
+        const offer = `${online?.status} ${online?.profile?.guest} ${online?.google}`
+        if (offer === this.offer) return
+        this.offer = offer
+        riseIn(
+            this,
+            this.parts.flatMap((p) => (p instanceof Button ? p.objects : [p as GameObjects.Text]))
+        )
+    }
+
+    private drawNext() {
         if (this.entering || accountOpen()) return // the pop-up calls back when it is done
         for (const part of this.parts) part.destroy()
         this.parts = []
@@ -194,7 +228,7 @@ export class Preloader extends Scene {
     }
 
     private enterHub() {
-        this.scene.start("MainMenu")
+        void goTo(this, "MainMenu")
     }
 
     // The ways to log in, or to play as a guest.

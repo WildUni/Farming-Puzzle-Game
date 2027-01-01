@@ -6,6 +6,7 @@ import {
     bestScoreText,
     CHECKING_RUN_TEXT,
     debugText,
+    CUSTOM_SEED_TEXT,
     OFFLINE_RUN_TEXT,
     runOutcomeText,
     xpGainText,
@@ -16,7 +17,7 @@ import { awardXp, boardFor, cropLevels, recordScore } from "../../app/saves"
 import { runXp } from "../../sim/crop_levels"
 import { finalScore } from "../../sim/scoring"
 import { getSave, putSave } from "../saves"
-import { beginRun, discover, online, watchScene } from "../online"
+import { discover, online, watchScene } from "../online"
 import type { GameData } from "../online"
 import type { RunTicket } from "../../app/online"
 import { seenIn } from "../../app/almanac"
@@ -24,6 +25,8 @@ import { DEBUG_TEXT, light } from "../theme"
 import { addCover } from "../art"
 import { isWide, onSideways, placeColumn } from "../wide"
 import { playLayout } from "../views/layout"
+import { riseIn } from "../views/slide"
+import { curtainBusy, goTo, playRun } from "./Curtain"
 import { OrdersView } from "../views/OrdersView"
 import { StatsView } from "../views/StatsView"
 import { PlotsView } from "../views/PlotsView"
@@ -60,8 +63,8 @@ export class Game extends Scene {
     private standard: boolean
     private picked: string[] | null // the crops brought, or null for every crop
     private preloaded: string[] = [] // the power-ups brought
+    private customSeed: boolean // typed by the player: no XP and no ranking
     private ticket: RunTicket | null // set when the server started this run and will check it
-    private restarting = false // waiting for the server to start the next run
     private state: GameState
     private news: NewsEntry[] = [] // the events so far, for landscape's Farm news
     private shown: GameState | null // the state last drawn, for working out the juice cues
@@ -73,6 +76,7 @@ export class Game extends Scene {
     private fertilizing: boolean // the plot to fertilize is being picked
     private miracling: boolean // the plot for Miracle grow is being picked
 
+    private farm: GameObjects.Image | null // the background, in portrait
     private orders: OrdersView
     private stats: StatsView
     private plots: PlotsView
@@ -103,8 +107,8 @@ export class Game extends Scene {
         this.standard = data.standard ?? false
         this.picked = data.crops ?? null
         this.preloaded = data.powerUps ?? []
+        this.customSeed = data.customSeed ?? false
         this.ticket = data.ticket ?? null
-        this.restarting = false
     }
 
     create() {
@@ -126,7 +130,7 @@ export class Game extends Scene {
         this.crops = Object.fromEntries(
             (ids.length > 0 ? ids : Object.keys(all)).map((id) => [id, all[id]])
         )
-        // The saved crop levels come along; a Standard run ignores them. A run the server
+        // The saved crop levels come along; a Classic run ignores them. A run the server
         // started uses exactly the config the server will replay it with.
         this.news = []
         this.state = createGame(
@@ -175,12 +179,18 @@ export class Game extends Scene {
         }
 
         this.render()
+        // Within the time the doors take to open.
+        riseIn(
+            this,
+            this.children.list.filter((o) => o !== this.farm),
+            { wait: 60, stagger: 130 }
+        )
     }
 
     // Everything on the screen, for the layout the window has now (playLayout). In landscape the
     // Backdrop scene draws the field behind it.
     private makeViews(): void {
-        if (!isWide()) addCover(this, "bg-run-farm")
+        this.farm = isWide() ? null : addCover(this, "bg-run-farm")
         this.orders = new OrdersView(this, (id) => this.onOrderClick(id))
         this.stats = new StatsView(this, this.crops)
         this.plots = new PlotsView(this, (i) => this.onPlotClick(i))
@@ -210,12 +220,12 @@ export class Game extends Scene {
         this.pause = new PauseView(this, {
             onToggle: () => this.togglePause(),
             onRestart: () => this.restartNewSeed(),
-            onQuit: () => this.scene.start("MainMenu", this.menuData())
+            onQuit: () => void goTo(this, "MainMenu", this.menuData())
         })
         this.gameOver = new GameOverView(
             this,
             () => this.restartNewSeed(),
-            () => this.scene.start("MainMenu", this.menuData())
+            () => void goTo(this, "MainMenu", this.menuData())
         )
         this.debug = import.meta.env.DEV
             ? this.add
@@ -236,6 +246,7 @@ export class Game extends Scene {
     // Fixed-tick loop: step() once per MS_PER_TICK of real time. Paused, or while an
     // upgrade offer or the shop is open, the counter stops.
     update(_time: number, delta: number) {
+        if (curtainBusy(this)) return // the run starts once the doors are open
         if (this.paused || this.state.status === "ended") return
         if (this.state.upgradeOffer !== null || isShopOpen(this.state)) {
             this.elapsed = 0
@@ -356,7 +367,7 @@ export class Game extends Scene {
     }
 
     // Once per run, when it ends: saves the final score if it beats the board's best (the
-    // mode's, or its Standard one), and gives each crop delivered its XP (runXp). A run changed
+    // mode's, or its Classic one), and gives each crop delivered its XP (runXp). A run changed
     // by the debug menu saves neither. The summary's last lines show the best and the XP.
     private saveScore(): void {
         const score = finalScore(this.state)
@@ -370,10 +381,12 @@ export class Game extends Scene {
             this.bestLine += `\n${OFFLINE_RUN_TEXT}`
             return
         }
-        const { save, gains } = awardXp(result.save, runXp(this.state, score))
+        const earned = this.customSeed ? {} : runXp(this.state, score)
+        const { save, gains } = awardXp(result.save, earned)
         putSave(this, save)
         const all = this.registry.get("crops") as CropTable
         const lines = gains.map((gain) => xpGainText(gain, all))
+        if (this.customSeed) lines.push(CUSTOM_SEED_TEXT)
         if (lines.length > 0) this.bestLine = [this.bestLine, ...lines].join("\n")
         if (online !== null && this.ticket !== null) void this.sendRun(this.ticket, score)
     }
@@ -402,11 +415,12 @@ export class Game extends Scene {
             standard: this.standard,
             crops: this.picked,
             powerUps: this.preloaded,
+            customSeed: this.customSeed,
             ticket: null
         }
     }
 
-    // The hub's data: the mode just played, Classic or Standard, and what the run brought (so
+    // The hub's data: the mode just played, Buffed or Classic, and what the run brought (so
     // the pre-run sheet opens with the same picks).
     private menuData(): {
         mode: GameMode
@@ -424,13 +438,9 @@ export class Game extends Scene {
 
     // Restart on the game-over panel and the pause menu: a fresh run on a new random seed.
     private restartNewSeed(): void {
-        if (this.restarting) return
-        this.restarting = true
         const { mode, standard, preloaded: powerUps } = this
         const crops = this.picked ?? Object.keys(this.crops)
-        void beginRun(this, { mode, standard, seed: null, crops, powerUps }, (data) =>
-            this.scene.restart(data)
-        )
+        void playRun(this, { mode, standard, seed: null, crops, powerUps })
     }
 
     private togglePause(): void {

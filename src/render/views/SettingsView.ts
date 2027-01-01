@@ -13,6 +13,7 @@ import { Slice, addIcon } from "../art"
 import { addShade } from "./shade"
 import { H, W } from "../wide"
 import { Button } from "./Button"
+import { riseIn } from "./slide"
 
 const DEPTH = 100
 const PANEL_W = 540
@@ -30,7 +31,10 @@ export class SettingsView {
     private confirming = false
 
     // `onReset` runs after the save is cleared, so the page can redraw what it showed.
-    constructor(scene: Scene, onReset: () => void = () => {}) {
+    constructor(
+        private scene: Scene,
+        onReset: () => void = () => {}
+    ) {
         const cy = H / 2 - 60
         const top = cy - PANEL_H / 2
 
@@ -118,6 +122,8 @@ export class SettingsView {
     open(): void {
         this.status.setText("")
         this.show(true)
+        const parts = this.parts as unknown as GameObjects.GameObject[]
+        riseIn(this.scene, [...parts, ...this.buttons.flatMap((b) => b.objects)], { stagger: 0 })
     }
 
     close(): void {

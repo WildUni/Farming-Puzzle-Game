@@ -33,6 +33,15 @@ function addShade(scene: Scene, depth: number, alpha = 0.45): GameObjects.Rectan
     return shade
 }
 
+// Shows or hides a cover. One that is only hidden keeps the pointer that was over it, and the next
+// tap would then go to the cover instead of what is under it.
+function showCover(cover: GameObjects.Rectangle, visible: boolean): void {
+    if (cover.visible === visible) return
+    cover.setVisible(visible)
+    if (visible) cover.setInteractive()
+    else cover.disableInteractive()
+}
+
 // The visible shades, and how dark they are together.
 function shadesUp(): { shades: Shade[]; alpha: number } {
     const up = [...shades].filter(([shade]) => shade.visible)
@@ -42,4 +51,4 @@ function shadesUp(): { shades: Shade[]; alpha: number } {
     }
 }
 
-export { addShade, shadeSide, spreadShade, shadesUp }
+export { addShade, shadeSide, showCover, spreadShade, shadesUp }

@@ -168,14 +168,14 @@ describe("setSoundOn", () => {
 })
 
 describe("boards", () => {
-    it("a Standard run goes on its own board; Puzzle has only one", () => {
+    it("a Classic run goes on its own board; Puzzle has only one", () => {
         expect(boardFor("survival", false)).toBe("survival")
         expect(boardFor("survival", true)).toBe("standardSurvival")
         expect(boardFor("timed", true)).toBe("standardTimed")
         expect(boardFor("puzzle", true)).toBe("puzzle")
     })
 
-    it("a Standard score doesn't touch the mode's other board", () => {
+    it("a Classic score doesn't touch the mode's other board", () => {
         const save = saveWith({ highScores: { survival: 500 } })
         const result = recordScore(save, "standardSurvival", 200)
         expect(result.newBest).toBe(true)

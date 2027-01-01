@@ -8,6 +8,7 @@ import type { GameObjects } from "phaser"
 import { addCover } from "../art"
 import { H, MENU_BOARD, PAGE_BOARD, RUN_BOARDS, SIDE_W, isWide, onLayout } from "../wide"
 import { FIELD_SCALE, FIELD_TOP } from "../views/layout"
+import { EDGE, LIGHT, SEAM, drawPlanks } from "../wood"
 
 const KEY = "wood-board" // and its width
 const GAP_X = 30 // the farm left in view around a board
@@ -17,72 +18,7 @@ const BOARD_H = H - 2 * GAP_Y
 const PAD = 20 // room for the shadow around the board in its texture
 const RADIUS = 40
 const FRAME = 18 // the border's thickness
-const PLANK_W = 120 // about
-const WOOD = ["#b9753a", "#c17d40", "#b06c33", "#bb7940", "#a9662f", "#c48246"]
-const GRAIN = "rgba(98, 52, 18, 0.28)"
 const FADE = 0.05 // how much of the field picture fades out at each side
-const SEAM = "#6d3b16"
-const EDGE = "#4b260e"
-const LIGHT = "rgba(255, 214, 150, 0.35)"
-
-// A repeatable 0 to 1 for the grain, so the wall looks the same every time.
-function noise(n: number): number {
-    const x = Math.sin(n * 12.9898) * 43758.5453
-    return x - Math.floor(x)
-}
-
-// Upright planks with grain, knots and nails, filling the board.
-function drawPlanks(ctx: CanvasRenderingContext2D, boardW: number): void {
-    const planks = Math.round(boardW / PLANK_W)
-    const w = boardW / planks
-    for (let i = 0; i < planks; i++) {
-        const left = i * w
-        ctx.save()
-        ctx.beginPath()
-        ctx.rect(left, 0, w, BOARD_H)
-        ctx.clip()
-        ctx.fillStyle = WOOD[i % WOOD.length]
-        ctx.fillRect(left, 0, w, BOARD_H)
-
-        const knotX = left + w * (0.3 + 0.4 * noise(i + 1))
-        const knotY = BOARD_H * (0.12 + 0.76 * noise(i + 20))
-        ctx.strokeStyle = GRAIN
-        ctx.lineWidth = 3
-        for (let g = 0; g < 6; g++) {
-            const x = left + ((g + 0.5) * w) / 6
-            const side = x < knotX ? -1 : 1
-            const sway = 5 * (noise(i * 9 + g) - 0.5)
-            // The grain bends around the knot.
-            const bend = side * Math.max(0, 26 - Math.abs(x - knotX) * 0.5)
-            ctx.beginPath()
-            ctx.moveTo(x + sway, 0)
-            ctx.lineTo(x, knotY - 110)
-            ctx.quadraticCurveTo(x + bend * 2, knotY, x, knotY + 110)
-            ctx.lineTo(x - sway, BOARD_H)
-            ctx.stroke()
-        }
-        ctx.fillStyle = "rgba(98, 52, 18, 0.45)"
-        ctx.beginPath()
-        ctx.ellipse(knotX, knotY, 9, 17, 0, 0, Math.PI * 2)
-        ctx.fill()
-
-        ctx.fillStyle = LIGHT
-        ctx.fillRect(left + 4, 0, 4, BOARD_H)
-        ctx.fillStyle = SEAM
-        ctx.fillRect(left, 0, 4, BOARD_H)
-        for (const y of [FRAME + 24, BOARD_H - FRAME - 24]) {
-            ctx.fillStyle = SEAM
-            ctx.beginPath()
-            ctx.arc(left + w / 2, y, 7, 0, Math.PI * 2)
-            ctx.fill()
-            ctx.fillStyle = LIGHT
-            ctx.beginPath()
-            ctx.arc(left + w / 2 - 2, y - 2, 3, 0, Math.PI * 2)
-            ctx.fill()
-        }
-        ctx.restore()
-    }
-}
 
 // The planks inside a rounded wooden border, with a shadow on the farm behind.
 function drawBoard(ctx: CanvasRenderingContext2D, w: number): void {
@@ -103,7 +39,7 @@ function drawBoard(ctx: CanvasRenderingContext2D, w: number): void {
     ctx.save()
     outline(0)
     ctx.clip()
-    drawPlanks(ctx, w)
+    drawPlanks(ctx, w, BOARD_H, FRAME + 24)
     ctx.restore()
 
     const ring = (inset: number, width: number, color: string) => {
@@ -118,7 +54,7 @@ function drawBoard(ctx: CanvasRenderingContext2D, w: number): void {
     ring(FRAME - 4, 4, EDGE)
 }
 
-const HUB_PAGES = ["MainMenu", "Inventory", "Store", "Profile"]
+const HUB_PAGES = ["MainMenu", "Inventory", "Store", "Profile", "Leaderboards"]
 
 export class Backdrop extends Scene {
     private sides: GameObjects.Image[] = []
@@ -182,13 +118,12 @@ export class Backdrop extends Scene {
         return key
     }
 
-    // How to play has no panels, so no empty boards beside it. A run is paused while its shop is
-    // open, and still shows.
+    // A run is paused while its shop is open, and still shows.
     update() {
         if (this.run.length === 0) return // portrait
         const hub = HUB_PAGES.some((key) => this.scene.isActive(key))
         const run = this.scene.isActive("Game") || this.scene.isPaused("Game")
-        const sides = !hub && !run && !this.scene.isActive("HowTo")
+        const sides = !hub && !run
         for (const board of this.hub) board.setVisible(hub)
         // Its picture isn't loaded yet when this scene starts. Its side edges are under the boards.
         if (run && this.field === null) {
@@ -201,6 +136,7 @@ export class Backdrop extends Scene {
         this.field?.setVisible(run)
         for (const board of this.run) board.setVisible(run)
         for (const board of this.sides) board.setVisible(sides)
-        this.landing?.setVisible(this.scene.isActive("Preloader"))
+        // Not "while Preloader is active": it isn't yet while it loads the art.
+        this.landing?.setVisible(sides)
     }
 }

@@ -1,10 +1,10 @@
 // The game hub (UI plan, section 2), in the shared hub page frame. In portrait: a trophy button
 // beside the logo, and on the board the mode cards stacked top to bottom (Daily Challenge,
 // Survival, Timed, Puzzle; the ones not built yet are locked) and a How to play button. Tapping a
-// playable mode opens the pre-run sheet, which starts the run, Classic or Standard. In landscape
+// playable mode opens the pre-run sheet, which starts the run, Buffed or Classic. In landscape
 // (the menu's Play page) the cards have a board on the left, playable ones first, and the sheet's
-// board is always open beside it for the mode picked. Each card's best line shows the Classic best
-// and, once there is one, the Standard best. See specs/ui.md.
+// board is always open beside it for the mode picked. Each card's best line shows the Buffed best
+// and, once there is one, the Classic best. See specs/ui.md.
 import { Scene, GameObjects } from "phaser"
 import type { CropTable, GameMode } from "../../sim/types"
 import {
@@ -13,11 +13,10 @@ import {
     modeDescription,
     hubBestText,
     LOCKED_HUB_ROWS,
-    COMING_SOON_TEXT,
-    STARTING_RUN_TEXT
+    COMING_SOON_TEXT
 } from "../format"
 import { getSave } from "../saves"
-import { beginRun, online } from "../online"
+import { playRun } from "./Curtain"
 import { boardFor } from "../../app/saves"
 import { Slice, addIcon } from "../art"
 import { ART, body, ink } from "../theme"
@@ -25,12 +24,14 @@ import { Button } from "../views/Button"
 import { isWide } from "../wide"
 import {
     CONTENT,
-    MENU_BUTTONS,
+    HELP_BUTTON,
     addPageFrame,
     addToast,
     contentTop,
+    navTile,
     openLeaderboard
 } from "../views/HubTabBar"
+import { openHowTo } from "../views/HowToDrawer"
 import { PreRunSheet } from "../views/PreRunSheet"
 import { addTutorial } from "../views/TutorialView"
 
@@ -69,8 +70,8 @@ const LOCKED_ICONS: Record<(typeof LOCKED_HUB_ROWS)[number], string> = {
     Puzzle: "mode-icon-puzzle"
 }
 
-// The hub's selection, handed between the hub pages and back from a run: the mode, Classic or
-// Standard, and the crops and power-ups the last run brought (the pre-run sheet's picks).
+// The hub's selection, handed between the hub pages and back from a run: the mode, Buffed or
+// Classic, and the crops and power-ups the last run brought (the pre-run sheet's picks).
 type MenuData = {
     mode: GameMode
     standard: boolean
@@ -93,7 +94,7 @@ export class MainMenu extends Scene {
         super("MainMenu")
     }
 
-    // Coming back from a run selects the mode that was just played, Classic or Standard.
+    // Coming back from a run selects the mode that was just played, Buffed or Classic.
     init(data: Partial<MenuData>) {
         this.mode = data.mode ?? "survival"
         this.standard = data.standard ?? false
@@ -119,10 +120,7 @@ export class MainMenu extends Scene {
         this.sheet = new PreRunSheet(this, {
             crops: this.registry.get("crops") as CropTable,
             onStart: (mode, standard, seed, crops, powerUps) => {
-                if (online !== null) this.showToast(STARTING_RUN_TEXT)
-                void beginRun(this, { mode, standard, seed, crops, powerUps }, (data) =>
-                    this.scene.start("Game", data)
-                )
+                void playRun(this, { mode, standard, seed, crops, powerUps })
             },
             last: { standard: this.standard, crops: this.crops, powerUps: this.powerUps }
         })
@@ -139,9 +137,9 @@ export class MainMenu extends Scene {
                     w: CARD_W + 12,
                     h: cardsBottom - tops.cards[0] + 16
                 },
-                trophy: wide ? MENU_BUTTONS.trophy : { left: 44, top: 102, w: 96, h: 96 },
+                trophy: wide ? navTile("leaderboards") : { left: 44, top: 102, w: 96, h: 96 },
                 help: wide
-                    ? MENU_BUTTONS.help
+                    ? HELP_BUTTON
                     : { left: CONTENT.right - 98, top: tops.puzzle - 10, w: 104, h: LOCKED_H + 20 }
             },
             () => this.menuData()
@@ -233,7 +231,7 @@ export class MainMenu extends Scene {
     // Round "?" button: opens How to play.
     private addHelpButton(x: number, y: number): void {
         const help = addIcon(this, "ui-icon-help", x, y, 92).setInteractive({ useHandCursor: true })
-        help.on("pointerdown", () => this.scene.start("HowTo", this.menuData()))
+        help.on("pointerdown", () => openHowTo(this, () => this.menuData()))
         this.addPress(help)
     }
 

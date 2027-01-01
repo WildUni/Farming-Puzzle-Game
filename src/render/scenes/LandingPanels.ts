@@ -16,6 +16,8 @@ import { W, placeColumn } from "../wide"
 import { Button } from "../views/Button"
 import { openFeedback } from "../views/FeedbackView"
 import { ScrollList } from "../views/ScrollList"
+import { addSkeleton } from "../views/Skeleton"
+import { riseIn } from "../views/slide"
 import { LOADED_KEY } from "./Preloader"
 
 const LEFT = 36
@@ -84,11 +86,13 @@ export class LandingLeft extends Scene {
             y += 30
         }
         list.setContentHeight(y - 36)
+        riseIn(this, [...this.children.list])
     }
 }
 
 export class LandingRight extends Scene {
     private button: Button | null = null
+    private waiting: GameObjects.Graphics // where the button will be
 
     constructor() {
         super("LandingRight")
@@ -113,15 +117,20 @@ export class LandingRight extends Scene {
         this.add
             .text(W / 2, FEEDBACK_TOP + 180, FEEDBACK_TEXT, { ...style, align: "center" })
             .setOrigin(0.5)
+        riseIn(this, [...this.children.list], { wait: 80 })
+        const place = { x: W / 2 - 190, y: FEEDBACK_TOP + 307, w: 380, h: 86 }
+        this.waiting = addSkeleton(this, [place], 40)
     }
 
     // The button needs the art.
     update() {
         if (this.button !== null || this.registry.get(LOADED_KEY) !== true) return
+        this.waiting.destroy()
         const open = () => openFeedback(this)
         this.button = new Button(this, W / 2, FEEDBACK_TOP + 350, 380, 86, "Send feedback", open, {
             style: "green",
             fontSize: 30
         })
+        riseIn(this, this.button.objects)
     }
 }

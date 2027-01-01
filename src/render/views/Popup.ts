@@ -8,6 +8,7 @@ import { addShade } from "./shade"
 import { W } from "../wide"
 import { Button } from "./Button"
 import { ScrollList } from "./ScrollList"
+import { SLIDE_MS, bringIn, riseInNext } from "./slide"
 
 const DEPTH = 40
 const FRAME_SCALE = 0.32
@@ -52,6 +53,13 @@ export class Popup {
             scene.input.keyboard?.once("keydown-ESC", this.onKey)
         }
         scene.events.once("shutdown", () => (this.open = false))
+        bringIn(scene, [{ object: shade, delay: 0 }], { ms: SLIDE_MS })
+        riseInNext(scene, () => [
+            ...this.frame.slice(1),
+            ...this.parts,
+            ...this.buttons.flatMap((b) => b.objects),
+            ...this.lists.map((l) => l.content)
+        ])
     }
 
     // False once closed or its page is gone: check it before touching the pop-up after a wait.

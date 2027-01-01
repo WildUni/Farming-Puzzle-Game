@@ -13,8 +13,9 @@ import { turnstileToken } from "./turnstile"
 
 // What the Game scene starts with.
 // `crops`: the crop ids picked on the pre-run sheet (orders only ask for these); all when absent.
-// `standard`: a Standard run (no power-ups, no crop level bonuses).
+// `standard`: a Classic run (no power-ups, no crop level bonuses).
 // `powerUps`: the power-ups pre-loaded on the pre-run sheet (GameConfig.startPowerUps).
+// `customSeed`: the player typed the seed, so the run earns no XP and isn't ranked.
 // `ticket`: the run as the server started it, or null for one played on this device only.
 type GameData = {
     seed: number
@@ -22,6 +23,7 @@ type GameData = {
     standard: boolean
     crops: string[] | null
     powerUps: string[]
+    customSeed: boolean
     ticket: RunTicket | null
 }
 
@@ -121,21 +123,18 @@ function onlineName(): string | null {
     return online?.profile?.name ?? null
 }
 
-// Starts a run through the server when it can, or on this device when it can't. `seed` is the
-// typed one, or null for a random one. Does nothing if the player left the page meanwhile.
-async function beginRun(
-    scene: Scene,
-    picks: {
-        mode: GameMode
-        standard: boolean
-        seed: number | null
-        crops: string[]
-        powerUps: string[]
-    },
-    go: (data: GameData) => void
-): Promise<void> {
+type RunPicks = {
+    mode: GameMode
+    standard: boolean
+    seed: number | null // the typed one, or null for a random one
+    crops: string[]
+    powerUps: string[]
+}
+
+// Starts a run through the server when it can, or on this device when it can't. Gives what the
+// Game scene starts with.
+async function beginRun(picks: RunPicks): Promise<GameData> {
     const { mode, standard, seed, crops, powerUps } = picks
-    const shown = watchScene(scene)
     const ticket =
         online === null || mode === "puzzle"
             ? null
@@ -146,9 +145,9 @@ async function beginRun(
                   powerUps: standard ? [] : powerUps,
                   ...(seed === null ? {} : { seed })
               })
-    if (!shown()) return
     const local = seed ?? Math.floor(Math.random() * (MAX_SEED + 1))
-    go({ seed: ticket?.seed ?? local, mode, standard, crops, powerUps, ticket })
+    const customSeed = seed !== null
+    return { seed: ticket?.seed ?? local, mode, standard, crops, powerUps, customSeed, ticket }
 }
 
 export {
@@ -162,4 +161,4 @@ export {
     onlineName,
     beginRun
 }
-export type { GameData }
+export type { GameData, RunPicks }

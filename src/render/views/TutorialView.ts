@@ -17,8 +17,7 @@ import { shadeSide, spreadShade } from "./shade"
 import { BLEED, H, W, isWide } from "../wide"
 import { TAB_SCENES, navTile } from "./HubTabBar"
 import type { Rect } from "./HubTabBar"
-
-const STEP_KEY = "tutorial-step"
+import { TOUR_KEY, openHowTo } from "./HowToDrawer"
 
 const DEPTH = 200 // over everything on the page
 const SHADE = 0.6
@@ -26,12 +25,6 @@ const CARD_W = 600
 const CARD_MID = 600 // the card's centre on a step without a spot
 const GAP = 22 // between the spot and the card
 const FRAME_SCALE = 0.32
-
-// Goes to the hub and starts the tour from the first step.
-function startTutorial(scene: Scene, data: object): void {
-    scene.registry.set(STEP_KEY, 0)
-    scene.scene.start(TAB_SCENES.hub, data)
-}
 
 // Every hub page calls this last, with where its spots are. Shows the tour's step when it is
 // on this page. `data` is what the page hands to the next one.
@@ -41,11 +34,11 @@ function addTutorial(
     spots: Record<string, Rect>,
     data: () => object
 ): void {
-    let step = scene.registry.get(STEP_KEY) as number | undefined
+    let step = scene.registry.get(TOUR_KEY) as number | undefined
     // A tour cut short (the player was logged out) starts over.
     if (step !== undefined && TUTORIAL_STEPS[step].page !== page) step = undefined
     if (step === undefined && page === "hub" && !getSave(scene).tutorialSeen) step = 0
-    if (step === undefined) scene.registry.remove(STEP_KEY)
+    if (step === undefined) scene.registry.remove(TOUR_KEY)
     // An account without a username picks one first; the page then restarts.
     else if (accountOpen()) return
     if (step === undefined) return
@@ -84,7 +77,7 @@ class TutorialView {
     show(step: number): void {
         this.clear()
         this.step = step
-        this.scene.registry.set(STEP_KEY, step)
+        this.scene.registry.set(TOUR_KEY, step)
         const { spot, title, body: text } = TUTORIAL_STEPS[step]
         this.isOpen = true
         const { scene } = this
@@ -188,7 +181,7 @@ class TutorialView {
         if (this.step === 0) this.finish()
         else if (last) {
             this.finish()
-            this.scene.scene.start("HowTo", this.data())
+            openHowTo(this.scene, this.data)
         } else this.go(this.step - 1)
     }
 
@@ -204,14 +197,14 @@ class TutorialView {
             this.show(step)
             return
         }
-        this.scene.registry.set(STEP_KEY, step)
+        this.scene.registry.set(TOUR_KEY, step)
         this.scene.scene.start(TAB_SCENES[page], this.data())
     }
 
     // Done or skipped: it doesn't start by itself again.
     private finish(): void {
         this.clear()
-        this.scene.registry.remove(STEP_KEY)
+        this.scene.registry.remove(TOUR_KEY)
         putSave(this.scene, setTutorialSeen(getSave(this.scene)))
     }
 
@@ -222,4 +215,4 @@ class TutorialView {
     }
 }
 
-export { addTutorial, startTutorial }
+export { addTutorial }

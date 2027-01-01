@@ -16,7 +16,7 @@ import {
     skinRow,
     GROWTH_RING_FRAMES,
     growthRingFrame,
-    STANDARD_RULES_TEXT,
+    CLASSIC_RULES_TEXT,
     cropLevelText,
     cropXpText,
     levelBonusText,
@@ -196,9 +196,9 @@ describe("PLAYABLE_MODES, modeName and modeButtonText", () => {
         expect(modeName("puzzle")).toBe("Puzzle")
     })
 
-    it("names the Standard versions; Puzzle has none", () => {
-        expect(modeName("survival", true)).toBe("Standard Survival")
-        expect(modeName("timed", true)).toBe("Standard Timed")
+    it("names the Classic versions; Puzzle has none", () => {
+        expect(modeName("survival", true)).toBe("Classic Survival")
+        expect(modeName("timed", true)).toBe("Classic Timed")
         expect(modeName("puzzle", true)).toBe("Puzzle")
     })
 
@@ -218,7 +218,7 @@ describe("PLAYABLE_MODES, modeName and modeButtonText", () => {
     it("lists the hub's locked rows and tabs in order", () => {
         expect(LOCKED_HUB_ROWS).toEqual(["Daily Challenge", "Puzzle"])
         expect(HUB_TABS).toEqual(["Hub", "Inventory", "Store", "Profile"])
-        expect(WIDE_HUB_TABS).toEqual(["Play", "Inventory", "Store", "Profile"])
+        expect(WIDE_HUB_TABS).toEqual(["Play", "Inventory", "Store", "Profile", "Leaderboards"])
     })
 })
 
@@ -229,11 +229,11 @@ describe("save text", () => {
         expect(modeBestText(465)).toBe("Best 465")
     })
 
-    it("hubBestText adds the Standard best once there is one", () => {
+    it("hubBestText adds the Classic best once there is one", () => {
         expect(hubBestText(undefined, undefined)).toBe("No best yet")
         expect(hubBestText(465, undefined)).toBe("Best 465")
-        expect(hubBestText(465, 120)).toBe("Best 465 · Standard 120")
-        expect(hubBestText(undefined, 120)).toBe("Best 0 · Standard 120")
+        expect(hubBestText(465, 120)).toBe("Buffed 465 · Classic 120")
+        expect(hubBestText(undefined, 120)).toBe("Classic 120")
     })
 
     it("bestScoreText says New best, the best to beat, or that a debugged run isn't saved", () => {
@@ -509,7 +509,7 @@ describe("Inventory text", () => {
         expect(INVENTORY_SECTIONS).toEqual(["Crops", "Power-ups"])
     })
 
-    it("cropRunStats shows base values for Standard and the level bonus for Classic", () => {
+    it("cropRunStats shows base values for Classic and the level bonus for Buffed", () => {
         const carrot = crops.carrot
         const base = cropRunStats(carrot, 1)
         for (const stat of base) expect(stat.classic).toBe(stat.standard)
@@ -1265,10 +1265,10 @@ describe("run history", () => {
         expect(filterRuns(runs, "Survival")).toEqual([runs[1]])
     })
 
-    it("shows the length, the orders filled and a Standard run", () => {
+    it("shows the length, the orders filled and a Classic run", () => {
         expect(runDetailText(run("survival"))).toBe("4:12 · 31 orders")
         expect(runDetailText(run("timed", { standard: true, filled: 1 }))).toBe(
-            "Standard · 4:12 · 1 order"
+            "Classic · 4:12 · 1 order"
         )
     })
 
@@ -1329,12 +1329,12 @@ describe("in-run and hub text from the UI plan", () => {
         expect(modeRulesText("timed")).toContain(formatClock(MODES.timed.runTicks))
     })
 
-    it("a Standard run's rules add a third line, and the sheet's notes follow the switch", () => {
+    it("a Classic run's rules add a third line, and the sheet's notes follow the switch", () => {
         expect(modeRulesText("survival", true)).toBe(
-            `${modeRulesText("survival")}\n${STANDARD_RULES_TEXT}`
+            `${modeRulesText("survival")}\n${CLASSIC_RULES_TEXT}`
         )
         expect(runKindNote(true)).not.toBe(runKindNote(false))
-        expect(powerUpSlotsNote(true)).toBe("Not in Standard")
+        expect(powerUpSlotsNote(true)).toBe("Not in Classic")
         expect(powerUpSlotsNote(false)).toBe("Tap a slot · bring up to 3")
     })
 
@@ -1477,10 +1477,10 @@ describe("runOutcomeText", () => {
     const player = { name: "Jo", guest: false, meta: 0, crops: {}, seen: [] }
 
     it("says where the run ranks, or what is missing", () => {
-        expect(runOutcomeText(run, player)).toBe("On the Boosted leaderboard")
+        expect(runOutcomeText(run, player)).toBe("On the Buffed leaderboard")
         expect(runOutcomeText(run, { ...player, guest: true })).toContain("Add an account")
         expect(runOutcomeText(run, { ...player, name: null })).toContain("Pick a name")
-        expect(runOutcomeText({ ...run, board: null }, player)).toContain("Typed seeds")
+        expect(runOutcomeText({ ...run, board: null }, player)).toBe("Run checked")
         expect(runOutcomeText(null, player)).toContain("when online")
         const rejected = { ...run, status: "rejected", score: null } as const
         expect(runOutcomeText({ ...rejected, reason: "outdated" }, player)).toContain("updated")

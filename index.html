@@ -4,11 +4,151 @@
         <meta charset="UTF-8" />
         <link rel="icon" type="image/png" href="/favicon.png" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <!-- The loading page's picture comes before the game's code. -->
+        <link
+            rel="preload"
+            as="image"
+            fetchpriority="high"
+            href="./src/assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background-landscape.webp"
+            media="(min-aspect-ratio: 13/10) and (pointer: fine), (min-aspect-ratio: 13/10) and (min-height: 500px)"
+        />
+        <link
+            rel="preload"
+            as="image"
+            fetchpriority="high"
+            href="./src/assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background.webp"
+            media="(max-aspect-ratio: 1299/1000), (pointer: coarse) and (max-height: 499px)"
+        />
         <link rel="stylesheet" href="/style.css" />
         <title>Plot Rush</title>
+        <style>
+            /* The landing page's picture, where the canvas will be, with soft shapes for the parts
+               still to come, until the game draws its first frame (Preloader.ts fades it out). A
+               tiny copy of the picture, in the page itself, shows until the picture is in. Sizes
+               and shapes as in wide.ts and layoutRule.ts. */
+            #splash {
+                position: fixed;
+                inset: 0;
+                margin: auto;
+                z-index: 1;
+                overflow: hidden;
+                pointer-events: none;
+                width: min(100vw, 100dvh * 720 / 1280);
+                aspect-ratio: 720 / 1280;
+                background:
+                    url("./src/assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background.webp")
+                        center / cover,
+                    url("data:image/webp;base64,UklGRtoAAABXRUJQVlA4IM4AAABQBgCdASoSACAAPu1mrE+ppSQiMBgIATAdiWwAnTKEeYrScX/dzICtAvCdJiUxKjWGKiX6OnxcGuagIAD+4M3FkJsWxhunDIeK6TAFIFAHoJ/EadYh2jikcaKFe3t8aBpj1ylBknFKzvBv6oLr7fp7KciIjQpNm1AWG50jdvj63lSlYD+tx1BW5GDfZyZsjfZyIfVHxQce6u9rtGweCENznsMWbmnF9XC/TOdSx1msoDwtIPtTBjtS4e8clSgQmBgoJBBbYLVOw81RZrogAA==")
+                        center / cover,
+                    #8fc43f;
+                transition: opacity 260ms ease-out;
+            }
+            #splash.done {
+                opacity: 0;
+            }
+            #splash i {
+                position: absolute;
+                background: rgba(255, 240, 208, 0.6);
+                animation: splash-pulse 700ms ease-in-out infinite alternate;
+            }
+            #splash .title {
+                left: 16.67%;
+                top: 4.69%;
+                width: 66.67%;
+                height: 29.69%;
+                border-radius: 18%;
+            }
+            #splash .plot {
+                left: 17.78%;
+                top: 54.69%;
+                width: 64.44%;
+                height: 19.53%;
+                border-radius: 8%;
+            }
+            #splash .bar {
+                left: 5.28%;
+                top: 78.28%;
+                width: 89.44%;
+                height: 8.59%;
+                border-radius: 3rem;
+            }
+            #splash .tip {
+                left: 13.06%;
+                top: 88.05%;
+                width: 73.89%;
+                height: 5.47%;
+                border-radius: 3rem;
+            }
+            #splash .side {
+                display: none;
+            }
+            @keyframes splash-pulse {
+                to {
+                    opacity: 0.55;
+                }
+            }
+            @media (min-aspect-ratio: 13/10) and (pointer: fine),
+                (min-aspect-ratio: 13/10) and (min-height: 500px) {
+                #splash {
+                    width: min(100vw, 100dvh * 2276 / 1280);
+                    aspect-ratio: 2276 / 1280;
+                    background-image:
+                        url("./src/assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background-landscape.webp"),
+                        url("data:image/webp;base64,UklGRt4AAABXRUJQVlA4INIAAADQBQCdASogABIAPu1kqk2ppaQiMAgBMB2JbACdMoR+/aAAYH5litcJ7VmsogOcZusrBJmqsiYAAP7I264mJDXSOR3H1zMmZeZj8/dtWPmFWLbb92jb99uVOdRXeCDcrOFOqdxXxMCE8btp52Adcgmf2pXeNl84PLx1+mXUJMOwyLBHI2KU4cZJHZYRUw4Pronu/1OyijsNPRx5mnUspDLpiFV2SguQiqDg/IU9+4ADeo5P+tXXeflt2LmZXym3BP7zOf7UaByPTaDVDi5w7igTEAA=");
+                }
+                #splash .title {
+                    left: 39.46%;
+                    top: 4.69%;
+                    width: 21.09%;
+                    height: 29.69%;
+                    border-radius: 18%;
+                }
+                #splash .plot {
+                    left: 39.81%;
+                    top: 54.69%;
+                    width: 20.39%;
+                    height: 19.53%;
+                    border-radius: 8%;
+                }
+                #splash .bar {
+                    left: 35.85%;
+                    top: 78.28%;
+                    width: 28.3%;
+                    height: 8.59%;
+                    border-radius: 3rem;
+                }
+                #splash .tip {
+                    left: 38.31%;
+                    top: 88.05%;
+                    width: 23.37%;
+                    height: 5.47%;
+                    border-radius: 3rem;
+                }
+                #splash .side {
+                    display: block;
+                    left: 1.32%;
+                    top: 2.19%;
+                    width: 31.55%;
+                    height: 95.62%;
+                    border-radius: 2.5%;
+                }
+                #splash .side.right {
+                    left: 67.14%;
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                #splash i {
+                    animation: none;
+                }
+            }
+        </style>
     </head>
 
     <body>
+        <div id="splash" aria-hidden="true">
+            <i class="side"></i><i class="side right"></i><i class="title"></i><i class="plot"></i>
+            <i class="bar"></i><i class="tip"></i>
+        </div>
         <div id="app">
             <div id="game-container"></div>
         </div>

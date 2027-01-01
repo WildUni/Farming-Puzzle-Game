@@ -1,16 +1,16 @@
 // The pre-run sheet (UI plan, section 2): a bottom sheet that slides up over the shaded hub when
 // a playable mode is tapped, instead of starting the run straight away. Top to bottom: the
-// mode's name and rules, the Classic | Standard switch, the crops brought, the power-up slots,
+// mode's name and rules, the Buffed | Classic switch, the crops brought, the power-up slots,
 // the seed field, a note on the run kind and Start.
-// - Classic runs have power-ups and crop level bonuses. Standard runs (Standard Survival,
-//   Standard Timed) have neither, and keep their own high scores. The title and rules follow
+// - Buffed runs have power-ups and crop level bonuses. Classic runs (Classic Survival,
+//   Classic Timed) have neither, and keep their own high scores. The title and rules follow
 //   the switch.
 // - Crops: a run brings exactly 3 (CROPS_TO_BRING; every crop when there are fewer). The sheet
 //   shows the 3 brought; Change (or a tap on them) opens the crop page, a list of every crop
 //   where 3 are picked.
-// - Power-ups: 3 slots. In Classic a slot tap opens the power-up page for that slot: the
+// - Power-ups: 3 slots. In Buffed a slot tap opens the power-up page for that slot: the
 //   power-ups owned (OWNED_POWER_UPS) that drop in this mode, and Remove when the slot is
-//   filled. In Standard the slots are greyed out. Start brings the filled slots in order.
+//   filled. In Classic the slots are greyed out. Start brings the filled slots in order.
 // - The seed field is a real <input>: blank picks a random seed. A bad seed shows its error
 //   under the field and starts nothing; Enter starts the run like Start does.
 // The shade, the × and Esc close the sheet (Esc closes an open pick page first). In landscape it
@@ -21,6 +21,7 @@ import { MAX_START_POWER_UPS } from "../../sim/main"
 import { POWER_UPS } from "../../sim/powerups"
 import {
     CROPS_FULL_TEXT,
+    CUSTOM_SEED_NOTE,
     MAX_SEED,
     NO_POWER_UPS_TEXT,
     SEED_PLACEHOLDER,
@@ -45,6 +46,7 @@ import { Slice, addIcon, cropIcon, fitIcon, powerUpIcon } from "../art"
 import { addField, isWide } from "../wide"
 import { Button } from "./Button"
 import { addShade, shadesUp } from "./shade"
+import { riseIn } from "./slide"
 import { PickPage } from "./PickPage"
 import type { PickRow } from "./PickPage"
 
@@ -60,7 +62,7 @@ type SheetLayout = {
     close: At | null // null: it can't be closed
     title: At
     rules: At
-    switchAt: At // between Classic and Standard
+    switchAt: At // between Buffed and Classic
     cropsLabel: At
     crops: At & { step: number; size: number; font: number; under: boolean } // first icon's centre; names under or beside
     change: At
@@ -137,14 +139,13 @@ export class PreRunSheet {
 
     private shade: GameObjects.Rectangle | null = null // null on a board that is always open
     private depth: number
-    private starting = false
     private parts: { setVisible(v: boolean): unknown }[] = []
     private buttons: Button[] = []
     private title: GameObjects.Text
     private rules: GameObjects.Text
     private error: GameObjects.Text
+    private buffedButton: Button
     private classicButton: Button
-    private standardButton: Button
     private cropIcons: GameObjects.Image[] = []
     private cropNames: GameObjects.Text[] = []
     private slots: { frame: GameObjects.Image; icon: GameObjects.Image }[] = []
@@ -195,12 +196,12 @@ export class PreRunSheet {
             this.parts.push(close)
         }
 
-        // Classic | Standard.
+        // Buffed | Classic.
         const { x: switchX, y: switchY } = at.switchAt
-        this.classicButton = this.button(switchX - 120, switchY, 230, 60, "Classic", () =>
+        this.buffedButton = this.button(switchX - 120, switchY, 230, 60, "Buffed", () =>
             this.setStandard(false)
         )
-        this.standardButton = this.button(switchX + 120, switchY, 230, 60, "Standard", () =>
+        this.classicButton = this.button(switchX + 120, switchY, 230, 60, "Classic", () =>
             this.setStandard(true)
         )
 
@@ -232,7 +233,7 @@ export class PreRunSheet {
         }
         this.button(at.change.x, at.change.y, 150, 58, "Change", () => this.openCropPage(), "blue")
 
-        // Power-up slots: each opens the power-up page; greyed out in Standard.
+        // Power-up slots: each opens the power-up page; greyed out in Classic.
         const { x: labelX, y: labelY } = at.slotsLabel
         this.text(labelX, labelY, "Power-ups", ink(22)).setOrigin(0, 0.5)
         this.slotsNote = this.text(labelX, labelY + 32, "", body(16)).setOrigin(0, 0.5)
@@ -258,6 +259,7 @@ export class PreRunSheet {
                 .setDepth(depth + 1)
         )
         this.field = this.makeSeedField()
+        this.field.addEventListener("input", () => this.showNote())
         this.fieldDom = addField(scene, seedX, seedY, this.field)
         this.error = this.text(seedX - 60, seedY + 52, "", body(17, { color: "#c0281e" }))
         this.error.setOrigin(0.5)
@@ -298,6 +300,11 @@ export class PreRunSheet {
             this.error.setText("")
             this.refreshCrops()
             this.show(true)
+            if (this.shade !== null) {
+                const parts = this.parts as unknown as GameObjects.GameObject[]
+                const all = [...parts, ...this.buttons.flatMap((b) => b.objects), this.fieldDom]
+                riseIn(this.scene, all, { stagger: 0, dy: 160 })
+            }
         }
         this.setStandard(this.standard)
     }
@@ -307,16 +314,22 @@ export class PreRunSheet {
         this.show(false)
     }
 
-    // Switches between a Classic and a Standard run: the title, rules, slots and note follow.
+    // Switches between a Buffed and a Classic run: the title, rules, slots and note follow.
     private setStandard(standard: boolean): void {
         this.standard = standard
         this.title.setText(modeName(this.mode, standard))
         this.rules.setText(modeRulesText(this.mode, standard))
-        this.classicButton.setSelected(!standard)
-        this.standardButton.setSelected(standard)
+        this.buffedButton.setSelected(!standard)
+        this.classicButton.setSelected(standard)
         this.slotsNote.setText(powerUpSlotsNote(standard))
-        this.note.setText(runKindNote(standard))
+        this.showNote()
         this.refreshSlots()
+    }
+
+    // What kind of run it is, or what a typed seed costs.
+    private showNote(): void {
+        const custom = this.field.value.trim() !== ""
+        this.note.setText(custom ? CUSTOM_SEED_NOTE : runKindNote(this.standard))
     }
 
     private refreshCrops(): void {
@@ -456,7 +469,6 @@ export class PreRunSheet {
     // ------------------------------------------------------------------------------------------
 
     private start(): void {
-        if (this.starting) return
         if (this.picked.length !== cropsNeeded(this.cropIds.length)) {
             this.openCropPage()
             return
@@ -467,7 +479,6 @@ export class PreRunSheet {
             return
         }
         const powerUps = this.standard ? [] : this.picks.powerUps
-        this.starting = true
         if (this.shade !== null) this.show(false)
         this.onStart(this.mode, this.standard, parsed ?? null, [...this.picked], powerUps)
     }

@@ -41,6 +41,7 @@ type StoredRun = {
 const CROPS: CropTable = buildCropTable(cropList)
 const CROPS_PER_RUN = Math.min(3, Object.keys(CROPS).length)
 const SAVE_TRIES = 4
+const MAX_CHECKS = 3 // how often a run may be replayed before it is given up on
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
 function fail(status: number, error: string): Reply {
@@ -68,8 +69,9 @@ function publicProgress(p: Progress): Record<string, unknown> {
 }
 
 // Starts a run: checks the picks, builds the config from the player's saved crop levels, and
-// stores it with a seed. The server picks the seed, unless the player typed one: such a run
-// earns XP but ranks on no board, since its layout could have been practised.
+// stores it with a seed. The server picks the seed, unless the player typed one: such a run ranks
+// on no board and earns no XP, since its layout could have been practised, or the same moves sent
+// again and again.
 const startRun: Handler = async (ctx, body) => {
     if (!isRecord(body)) return fail(400, "bad-request")
     const { mode, standard, crops, powerUps, seed, rulesVersion } = body
@@ -139,7 +141,8 @@ function countPlanted(log: LogEntry[]): Record<string, number> {
 
 // Checks a finished run by replaying it with the seed and config stored when it started, then
 // stores its summary and pays its XP in one step. The log is dropped. Sending a run again
-// answers with the first result, so a retry after a lost reply is safe.
+// answers with the first result, so a retry after a lost reply is safe. A run whose check never
+// finishes (too long for the time limit) is rejected after MAX_CHECKS tries.
 const submitRun: Handler = async (ctx, body) => {
     if (!isRecord(body)) return fail(400, "bad-request")
     const { runId, finalTick, score } = body
@@ -167,12 +170,15 @@ const submitRun: Handler = async (ctx, body) => {
     const log = parseLog(body.log, run.crops)
     if (log === null) return reject("bad-log")
     if (tooSoon(run, finalTick)) return reject("too-soon")
+    if (!(await ctx.db.rpc("begin_check", { ...key, p_max: MAX_CHECKS }))) {
+        return reject("check-failed")
+    }
     const table = Object.fromEntries(run.crops.map((id) => [id, CROPS[id]]))
     const checked = verifyRun(run.seed, run.config, log, finalTick, table, score)
     if (!checked.ok) return reject(checked.error)
 
     const { state } = checked
-    const xp = runXp(state, checked.score)
+    const xp = run.board === null ? {} : runXp(state, checked.score) // null: a typed seed
     // Another run or a level-up may save in between; then read the progress again and retry.
     for (let i = 0; i < SAVE_TRIES; i++) {
         const progress = await progressOf(ctx)
@@ -224,5 +230,5 @@ const levelUp: Handler = async (ctx, body) => {
     return fail(503, "busy")
 }
 
-export { startRun, submitRun, levelUp, CROPS_PER_RUN }
+export { startRun, submitRun, levelUp, CROPS_PER_RUN, MAX_CHECKS }
 export type { Db, Context, Handler, Reply }

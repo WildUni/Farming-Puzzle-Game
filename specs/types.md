@@ -118,9 +118,9 @@ Everything that changes during a run. If `step` or `replay` would give a differe
 | `upgrades`                        | `OwnedUpgrade` copies picked this run (id, tier, target), in pick order                    |
 | `upgradeOffer`                    | `OfferCard`s (id, tier) while the player chooses, else `null`. Time stops while set        |
 | `offersMade`                      | Upgrade offers made this run. Sets when the next one is due                                |
-| `allowPowerUps`                   | `GameConfig.allowPowerUps`, and false in a Standard run, so the rules can read it          |
-| `standard`                        | A Standard run: no power-ups and no crop level bonuses                                     |
-| `cropLevels`                      | cropId -> level brought into the run (clamped); `{}` in a Standard run                     |
+| `allowPowerUps`                   | `GameConfig.allowPowerUps`, and false in a Classic run, so the rules can read it           |
+| `standard`                        | A Classic run: no power-ups and no crop level bonuses                                      |
+| `cropLevels`                      | cropId -> level brought into the run (clamped); `{}` in a Classic run                      |
 | `cropOrders`                      | cropId -> filled orders it was delivered in, for XP (see [crop_levels.md](crop_levels.md)) |
 | `powerUps`                        | Held power-up ids, one per slot: the pre-loaded ones first, then in the order they dropped |
 | `activeEffects`                   | `ActiveEffect`s working right now (see [effects.md](effects.md))                           |
@@ -207,7 +207,7 @@ type GameConfig = {
 }
 ```
 
-Settings chosen before a run. Fixed for the whole run. A **Standard** run (Standard Survival, Standard Timed) has power-ups off whatever `allowPowerUps` says, and ignores `cropLevels` and `startPowerUps`. `createGame` keeps up to 3 of `startPowerUps` that can drop in the run (see [main.md](main.md)).
+Settings chosen before a run. Fixed for the whole run. A **Classic** run (Classic Survival, Classic Timed) has power-ups off whatever `allowPowerUps` says, and ignores `cropLevels` and `startPowerUps`. `createGame` keeps up to 3 of `startPowerUps` that can drop in the run (see [main.md](main.md)).
 
 ## Open items
 

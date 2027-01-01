@@ -13,7 +13,7 @@ The game's Supabase side. It is off until `VITE_SUPABASE_URL` and `VITE_SUPABASE
 
 ## Boards
 
-`rankBoard(config, cropIds)` picks a run's board. **Standard:** a Standard run, or a Classic run with no pre-loaded power-ups and no levelled crop among those it brings. **Boosted:** any other Classic run. Survival and Timed each have both. A run with a typed seed earns XP but has no board (`null`).
+`rankBoard(config, cropIds)` picks a run's board. **Classic:** a Classic run, or a Buffed run with no pre-loaded power-ups and no levelled crop among those it brings. **Buffed:** any other Buffed run. Survival and Timed each have both. A run with a typed seed has no board (`null`) and earns no XP: its layout could have been practised, or the same moves sent again and again.
 
 A board shows each account's best accepted run, higher score first and the earlier run first on a tie. Guests, accounts without a name and banned players aren't shown. The caller's own row is always returned, even past the limit.
 
@@ -40,6 +40,7 @@ Refuses a `finalTick` past `MAX_FINAL_TICK` (72,000, two hours) before replaying
 | `levelUp`   | 400 unknown crop; 409 `cannot-level-up`                                                                   |
 
 - A run is also rejected when it is `expired` (7 days), `outdated`, or `too-soon`: sent before its own length has passed since `start-run`.
+- Each replay is counted first (`begin_check`). A run that used up `MAX_CHECKS` (3) tries without an answer, because its check crashed or took longer than the function may run, is rejected as `check-failed`.
 - Sending a run again returns the first answer and pays nothing more.
 - Progress is saved with a version number and retried, so two requests at once can't lose XP.
 
@@ -56,7 +57,7 @@ A hash of `src/sim` and `src/data` without tests (`scripts/rules_version.mjs`), 
 | `stats` | Per mode played, over every run: `runs`, `best`, `filled`, `failed`, `longestTicks`, `bestCombo`, `crop` (planted most) and `upgrade` (held at the end most often) |
 | `runs`  | The latest 50 of each mode, newest first: `mode`, `standard`, `score`, `ticks`, `filled`, `playedAt` (when it started), `newBest`                                  |
 
-- `best` counts Classic and Standard runs together. `newBest` compares a run with the earlier ones of its mode and kind, as the end-of-run summary does; a tie or a score of 0 isn't one.
+- `best` counts Buffed and Classic runs together. `newBest` compares a run with the earlier ones of its mode and kind, as the end-of-run summary does; a tie or a score of 0 isn't one.
 - `crop` and `upgrade` are `null` when there were none; a tie goes to the first by id.
 - `online.history()` returns it, or `null` when it can't be loaded or the player changed meanwhile.
 
@@ -105,6 +106,7 @@ Row-level security is on and players have no rights on any table. They can only 
 - Without a ticket the run is played offline: it can set a local best, but once the device has had an online player it earns no XP, because the server owns levels and currency.
 - A run belongs to the player who started it, even if their login ends before it does.
 - A finished run is kept on the device (up to 20) until the server answers, and sent on the next connection. Another player's waiting runs stay put.
+- A server error (5xx) counts a try for that run (`tries`) and the next one is sent; runs with fewer tries go first, so a bad run can't hold up the others. After `MAX_TRIES` (8) the run is dropped as `check-failed`. No connection or an ended login stops the sending and counts nothing.
 - **Level-ups are optimistic:** `online.levelUp(cropId)` changes the profile at once and sends the request behind it, one at a time in order. The profile shown is always the server's last answer plus the level-ups still on their way, so quick taps add up and other updates don't undo them. A refusal or 15 seconds without an answer takes the level back and loads the profile again, in case only the reply was lost. A run waits for level-ups on their way before it asks for a ticket.
 - `online.knownHistory` is what `history()` last gave for this player, to show while it loads again.
 - The server's `meta`, `crops` and `seen` replace the local save's on every profile change. Progress made before going online is not uploaded.
