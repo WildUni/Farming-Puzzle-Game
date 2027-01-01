@@ -29,7 +29,7 @@ In the Plot Rush project, under **Authentication > URL Configuration**:
 
 Google login needs these. Emails don't, because they hold a code to type in.
 
-The database also needs every file in `supabase/migrations` (`npx supabase db push`).
+The database also needs every file in `supabase/migrations` (`npx supabase db push --remote`).
 
 ### 3. Try it
 
@@ -46,7 +46,7 @@ The database also needs every file in `supabase/migrations` (`npx supabase db pu
 Each push to `main` updates the website by itself. If `src/sim` or `src/data` changed, or `src/server`, update the functions too, at the same time. If there is a new file in `supabase/migrations`, update the database first:
 
 ```
-npx supabase db push
+npx supabase db push --remote
 npm run build-functions
 npx supabase functions deploy
 ```
