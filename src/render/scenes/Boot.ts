@@ -6,6 +6,7 @@ import { initOnline } from "../online"
 import { initLayout } from "../wide"
 import farm from "../../assets/PlotRush/Plot-Rush-Menu-Assets/background/bg-farm-landscape.webp"
 import loadingBg from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background.webp"
+import loadingBgWide from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-background-landscape.webp"
 import loadingTitle from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-title.webp"
 import loadingPlot from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/plot-rush-plot.webp"
 import loadingBar from "../../assets/PlotRush/Plot-Rush-Menu-Assets/loadingscreen/Empty Wooden Bar, Full Green Fill.webp"
@@ -19,6 +20,7 @@ export class Boot extends Scene {
     preload() {
         this.load.image("bg-farm-landscape", farm)
         this.load.image("loading-bg", loadingBg)
+        this.load.image("loading-bg-landscape", loadingBgWide)
         this.load.image("loading-title", loadingTitle)
         this.load.image("loading-plot", loadingPlot)
         this.load.image("loading-bar", loadingBar)

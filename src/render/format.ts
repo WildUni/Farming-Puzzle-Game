@@ -376,6 +376,10 @@ const LEADERBOARD_SOON_TEXT = "Leaderboards coming soon"
 
 // The hub's bottom tabs, in order. Only Hub has a page so far.
 const HUB_TABS = ["Hub", "Inventory", "Store", "Profile"] as const
+// The same pages in the landscape menu, and the buttons under them.
+const WIDE_HUB_TABS = ["Play", "Inventory", "Store", "Profile"] as const
+const LEADERBOARDS_TEXT = "Leaderboards"
+const HOW_TO_TEXT = "How to play"
 
 const COMING_SOON_TEXT = "Coming soon"
 
@@ -520,8 +524,6 @@ function comboText(state: GameState): string {
 
 // The sections the Inventory page's toggle switches between.
 const INVENTORY_SECTIONS = ["Crops", "Power-ups"] as const
-// In landscape the Store shares the Inventory's column, as one more tab.
-const WIDE_INVENTORY_SECTIONS = [...INVENTORY_SECTIONS, "Store"] as const
 
 // Under the feedback box for a player who is signed out: the server only takes it from a player.
 const FEEDBACK_GUEST_TEXT = "Sending this signs you in as a guest."
@@ -543,7 +545,7 @@ export { FEEDBACK_GUEST_TEXT, feedbackResultText }
 
 const TURN_PHONE_TEXT = "Turn your phone upright to play"
 
-export { WIDE_INVENTORY_SECTIONS, TURN_PHONE_TEXT }
+export { TURN_PHONE_TEXT }
 
 // The crop pop-up's stat table: each stat in a Classic run (with the crop's level bonus) and in
 // a Standard run (base values). Grow time is cut the way the sim cuts it (scalePct).
@@ -676,6 +678,7 @@ export { hubBestText, runKindNote, powerUpSlotsNote, STANDARD_RULES_TEXT }
 export { cropLevelText, cropXpText, levelBonusText, levelUpText, LEVEL_UP_SHORT_TEXT, xpGainText }
 export { cropRunStats, equipSkinText, NO_POWER_UPS_TEXT }
 export type { CropRunStat }
+export { WIDE_HUB_TABS, LEADERBOARDS_TEXT, HOW_TO_TEXT }
 export { modeDescription, LOCKED_HUB_ROWS, HUB_TABS, COMING_SOON_TEXT, SEED_PLACEHOLDER }
 export { TICKER_IDLE_TEXT, modeRulesText, LEADERBOARD_SOON_TEXT }
 export { CROPS_TO_BRING, CROPS_FULL_TEXT, cropsNeeded, defaultCropPicks, toggleCropPick }
@@ -741,13 +744,13 @@ const TUTORIAL_STEPS: TutorialStep[] = [
     {
         page: "hub",
         spot: "modes",
-        title: "Hub: pick a mode",
-        body: `Survival lasts as long as your lives do. Timed is a race for points in ${formatClock(MODES.timed.runTicks)}. Tap Play to choose your crops and start.`
+        title: "Pick a mode",
+        body: `Survival lasts as long as your lives do. Timed is a race for points in ${formatClock(MODES.timed.runTicks)}. Pick one, choose your crops and start.`
     },
     {
         page: "hub",
         spot: "trophy",
-        title: "Hub: leaderboards",
+        title: "Leaderboards",
         body: "Tap the trophy to see the best farmers. Sign up and pick a username to be ranked."
     },
     {

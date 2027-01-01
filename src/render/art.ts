@@ -16,12 +16,13 @@ const ART_SCALE = 2 / 3
 // source art (scripts/compress_art.py makes them).
 
 // Plot Rush v2, the newest: everything but its power-up and upgrade icons, and the unused
-// bg-hub-page.
+// bg-hub-page and logo.
 const V2 = import.meta.glob(
     [
         "../assets/PlotRush v2/*/*.{png,webp}",
         "!**/{powerup,upgrade}-*.png",
-        "!**/{bg-farm,bg-board,bg-hub-page,logo-emblem}.png"
+        "!**/{bg-farm,bg-board,bg-hub-page}.png",
+        "!**/logo-{emblem,title}.*"
     ],
     {
         eager: true,

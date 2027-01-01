@@ -1,21 +1,22 @@
-// The farm behind the whole landscape layout, with a framed wooden board in the middle of the
-// space on each side for the side pages. Always running under every other scene. Shows nothing
-// in portrait, where each page draws its own background. The boards are drawn here rather than
-// loaded.
+// The farm behind the whole landscape layout (the landing page has its own), with framed wooden
+// boards on it: one in the middle of the space on each side for the landing page's and a run's
+// panels, or the hub's menu and the wide one for its page. Always running under every other scene.
+// Shows nothing in portrait, where each page draws its own background. The boards are drawn here
+// rather than loaded.
 import { Scene } from "phaser"
 import type { GameObjects } from "phaser"
 import { addCover } from "../art"
-import { H, SIDE_W, isWide, onLayout } from "../wide"
+import { H, MENU_BOARD, PAGE_BOARD, SIDE_W, isWide, onLayout } from "../wide"
 
-const KEY = "wood-board"
+const KEY = "wood-board" // and its width
 const GAP_X = 30 // the farm left in view around a board
 const GAP_Y = 28
-const BOARD_W = SIDE_W - 2 * GAP_X
+const SIDE_BOARD_W = SIDE_W - 2 * GAP_X
 const BOARD_H = H - 2 * GAP_Y
 const PAD = 20 // room for the shadow around the board in its texture
 const RADIUS = 40
 const FRAME = 18 // the border's thickness
-const PLANKS = 6
+const PLANK_W = 120 // about
 const WOOD = ["#b9753a", "#c17d40", "#b06c33", "#bb7940", "#a9662f", "#c48246"]
 const GRAIN = "rgba(98, 52, 18, 0.28)"
 const SEAM = "#6d3b16"
@@ -29,9 +30,10 @@ function noise(n: number): number {
 }
 
 // Upright planks with grain, knots and nails, filling the board.
-function drawPlanks(ctx: CanvasRenderingContext2D): void {
-    const w = BOARD_W / PLANKS
-    for (let i = 0; i < PLANKS; i++) {
+function drawPlanks(ctx: CanvasRenderingContext2D, boardW: number): void {
+    const planks = Math.round(boardW / PLANK_W)
+    const w = boardW / planks
+    for (let i = 0; i < planks; i++) {
         const left = i * w
         ctx.save()
         ctx.beginPath()
@@ -81,16 +83,10 @@ function drawPlanks(ctx: CanvasRenderingContext2D): void {
 }
 
 // The planks inside a rounded wooden border, with a shadow on the farm behind.
-function drawBoard(ctx: CanvasRenderingContext2D): void {
+function drawBoard(ctx: CanvasRenderingContext2D, w: number): void {
     const outline = (inset: number) => {
         ctx.beginPath()
-        ctx.roundRect(
-            inset,
-            inset,
-            BOARD_W - 2 * inset,
-            BOARD_H - 2 * inset,
-            Math.max(0, RADIUS - inset)
-        )
+        ctx.roundRect(inset, inset, w - 2 * inset, BOARD_H - 2 * inset, Math.max(0, RADIUS - inset))
     }
     ctx.translate(PAD, PAD)
     ctx.save()
@@ -105,7 +101,7 @@ function drawBoard(ctx: CanvasRenderingContext2D): void {
     ctx.save()
     outline(0)
     ctx.clip()
-    drawPlanks(ctx)
+    drawPlanks(ctx, w)
     ctx.restore()
 
     const ring = (inset: number, width: number, color: string) => {
@@ -120,8 +116,12 @@ function drawBoard(ctx: CanvasRenderingContext2D): void {
     ring(FRAME - 4, 4, EDGE)
 }
 
+const HUB_PAGES = ["MainMenu", "Inventory", "Store", "Profile"]
+
 export class Backdrop extends Scene {
-    private boards: GameObjects.Image[] = []
+    private sides: GameObjects.Image[] = []
+    private hub: GameObjects.Image[] = []
+    private landing: GameObjects.Image | null = null
 
     constructor() {
         super("Backdrop")
@@ -129,22 +129,37 @@ export class Backdrop extends Scene {
 
     create() {
         onLayout(this, () => this.scene.restart())
-        this.boards = []
+        this.sides = []
+        this.hub = []
+        this.landing = null
         if (!isWide()) return
         const { width } = this.scale
         this.cameras.main.setViewport(0, 0, width, H)
         addCover(this, "bg-farm-landscape", width, H)
-        if (!this.textures.exists(KEY)) {
-            const board = this.textures.createCanvas(KEY, BOARD_W + 2 * PAD, BOARD_H + 2 * PAD)!
-            drawBoard(board.getContext())
-            board.refresh()
-        }
-        this.boards = [SIDE_W / 2, width - SIDE_W / 2].map((x) => this.add.image(x, H / 2, KEY))
+        this.landing = addCover(this, "loading-bg-landscape", width, H)
+        this.sides = [GAP_X, width - GAP_X - SIDE_BOARD_W].map((left) =>
+            this.addBoard(left, SIDE_BOARD_W)
+        )
+        this.hub = [MENU_BOARD, PAGE_BOARD].map(({ left, w }) => this.addBoard(left, w))
+        this.update()
     }
 
-    // How to play has no side pages, so no empty boards beside it.
+    private addBoard(left: number, w: number): GameObjects.Image {
+        const key = `${KEY}-${w}`
+        if (!this.textures.exists(key)) {
+            const board = this.textures.createCanvas(key, w + 2 * PAD, BOARD_H + 2 * PAD)!
+            drawBoard(board.getContext(), w)
+            board.refresh()
+        }
+        return this.add.image(left + w / 2, H / 2, key)
+    }
+
+    // How to play has no panels, so no empty boards beside it.
     update() {
-        const shown = !this.scene.isActive("HowTo")
-        for (const board of this.boards) board.setVisible(shown)
+        const hub = HUB_PAGES.some((key) => this.scene.isActive(key))
+        const sides = !hub && !this.scene.isActive("HowTo")
+        for (const board of this.hub) board.setVisible(hub)
+        for (const board of this.sides) board.setVisible(sides)
+        this.landing?.setVisible(this.scene.isActive("Preloader"))
     }
 }

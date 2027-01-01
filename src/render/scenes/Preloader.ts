@@ -17,7 +17,7 @@ import {
 } from "../format"
 import { online, takeGoogleError, watchOnline } from "../online"
 import { accountOpen, needsName, openAccount } from "../views/AccountView"
-import { H, W, addSidePanels, placeColumn } from "../wide"
+import { H, W, addSidePanels, isWide, placeColumn } from "../wide"
 import { Button } from "../views/Button"
 import type { ButtonStyle } from "../views/Button"
 
@@ -76,7 +76,10 @@ export class Preloader extends Scene {
 
         const bg = this.add.image(width / 2, height / 2, "loading-bg")
         bg.setScale(Math.max(width / bg.width, height / bg.height))
-        placeColumn(this)
+        // In landscape the Backdrop shows a wide one behind all three columns.
+        const showBg = () => bg.setVisible(!isWide())
+        placeColumn(this, "middle", showBg)
+        showBg()
         addSidePanels(this, ["LandingLeft", "LandingRight"])
 
         const title = this.add.image(width / 2, 250, "loading-title").setScale(0.98)

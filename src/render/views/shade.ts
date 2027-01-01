@@ -14,11 +14,18 @@ function spreadShade(shade: Shade, alpha: number): void {
     shade.once("destroy", () => shades.delete(shade))
 }
 
-// A cover over the whole page, and the space around it in a side column, that takes its taps. "pointerdown" on it fires for a tap anywhere
-// on the darkened window.
+// How far past the page's left and right edges a cover has to reach.
+function shadeSide(scene: Scene): number {
+    const { width, zoom } = scene.cameras.main
+    return Math.max(BLEED, (width / zoom - W) / 2)
+}
+
+// A cover over everything the scene's camera sees, that takes its taps. "pointerdown" on it fires
+// for a tap anywhere on the darkened window.
 function addShade(scene: Scene, depth: number, alpha = 0.45): GameObjects.Rectangle {
+    const side = shadeSide(scene)
     const shade = scene.add
-        .rectangle(-BLEED, -BLEED, W + 2 * BLEED, H + 2 * BLEED, COLORS.shade, alpha)
+        .rectangle(-side, -BLEED, W + 2 * side, H + 2 * BLEED, COLORS.shade, alpha)
         .setOrigin(0)
         .setDepth(depth)
         .setInteractive()
@@ -35,4 +42,4 @@ function shadesUp(): { shades: Shade[]; alpha: number } {
     }
 }
 
-export { addShade, spreadShade, shadesUp }
+export { addShade, shadeSide, spreadShade, shadesUp }

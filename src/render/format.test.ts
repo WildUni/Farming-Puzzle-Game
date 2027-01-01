@@ -48,7 +48,6 @@ import {
     farmNews,
     newsEntryText,
     stackUpgrades,
-    WIDE_INVENTORY_SECTIONS,
     feedbackResultText,
     ordersFrozen,
     eventBannerText,
@@ -91,6 +90,7 @@ import {
     modeDescription,
     LOCKED_HUB_ROWS,
     HUB_TABS,
+    WIDE_HUB_TABS,
     modeBestText,
     bestScoreText,
     soundButtonText,
@@ -218,6 +218,7 @@ describe("PLAYABLE_MODES, modeName and modeButtonText", () => {
     it("lists the hub's locked rows and tabs in order", () => {
         expect(LOCKED_HUB_ROWS).toEqual(["Daily Challenge", "Puzzle"])
         expect(HUB_TABS).toEqual(["Hub", "Inventory", "Store", "Profile"])
+        expect(WIDE_HUB_TABS).toEqual(["Play", "Inventory", "Store", "Profile"])
     })
 })
 
@@ -653,12 +654,6 @@ describe("feedbackResultText", () => {
         const texts = (["ok", "empty", "limited", "offline"] as const).map(feedbackResultText)
         expect(new Set(texts).size).toBe(4)
         expect(texts[3]).toContain("still here")
-    })
-})
-
-describe("landscape text", () => {
-    it("the Store is the last tab of the Inventory's column", () => {
-        expect(WIDE_INVENTORY_SECTIONS).toEqual(["Crops", "Power-ups", "Store"])
     })
 })
 

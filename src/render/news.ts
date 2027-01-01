@@ -10,6 +10,16 @@ type NewsItem = {
 
 const NEWS_ITEMS: NewsItem[] = [
     {
+        date: "Jan 1, 2027",
+        title: "Straight to the farm",
+        updates: [
+            "On a wide screen, a menu on the left opens one page at a time.",
+            "Pick a mode, your crops and power-ups on one page, and start from there.",
+            "See a crop's stats and skins beside your crops, and your runs beside your records."
+        ],
+        fixes: []
+    },
+    {
         date: "Dec 30, 2026",
         title: "Bigger screens, smaller screens",
         updates: [

@@ -14,7 +14,6 @@ ASSETS = Path(__file__).parent.parent / "src" / "assets"
 LOADING = "PlotRush/Plot-Rush-Menu-Assets/loadingscreen"
 FILES = [
     "PlotRush v2/Plot-Rush-01-Loading-Fresh-Art/bg-farm.png",
-    "PlotRush v2/Plot-Rush-01-Loading-Fresh-Art/logo-emblem.png",
     "PlotRush v2/Plot-Rush-04-In-Run-Play-Fresh-Art/bg-board.png",
     "PlotRush-CartoonArt/Plot-Rush-Section-4-Cartoon-Assets/bg-run-farm.png",
     "PlotRush/Plot-Rush-Menu-Assets/background/bg-farm-landscape.png",

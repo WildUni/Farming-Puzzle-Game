@@ -13,8 +13,8 @@
 //   filled. In Standard the slots are greyed out. Start brings the filled slots in order.
 // - The seed field is a real <input>: blank picks a random seed. A bad seed shows its error
 //   under the field and starts nothing; Enter starts the run like Start does.
-// The shade, the × and Esc close the sheet (Esc closes an open pick page first). See
-// specs/ui.md.
+// The shade, the × and Esc close the sheet (Esc closes an open pick page first). In landscape it
+// isn't a sheet but a board beside the mode cards (WIDE), always open. See specs/ui.md.
 import { GameObjects, Scene } from "phaser"
 import type { CropTable, GameMode, PowerUpDef } from "../../sim/types"
 import { MAX_START_POWER_UPS } from "../../sim/main"
@@ -42,18 +42,80 @@ import {
 import { OWNED_POWER_UPS } from "../placeholders"
 import { ART, body, ink } from "../theme"
 import { Slice, addIcon, cropIcon, fitIcon, powerUpIcon } from "../art"
-import { addField } from "../wide"
+import { addField, isWide } from "../wide"
 import { Button } from "./Button"
-import { addShade } from "./shade"
+import { addShade, shadesUp } from "./shade"
 import { PickPage } from "./PickPage"
 import type { PickRow } from "./PickPage"
 
 const W = 720
 const H = 1280
 const DEPTH = 120
+const PAGE_DEPTH = 130 // the pick pages
+
+// Where everything goes on the page's 720 x 1280. Landscape reaches past its sides.
+type At = { x: number; y: number }
+type SheetLayout = {
+    box: { left: number; top: number; w: number; h: number }
+    close: At | null // null: it can't be closed
+    title: At
+    rules: At
+    switchAt: At // between Classic and Standard
+    cropsLabel: At
+    crops: At & { step: number; size: number; font: number; under: boolean } // first icon's centre; names under or beside
+    change: At
+    slotsLabel: At
+    slots: At & { step: number; size: number } // the first slot
+    seedLabel: At
+    seed: At
+    note: At
+    start: At
+}
+
 const TOP = 420 // the sheet's top edge
-const CROP_ICON = 56
-const SLOT = 72
+const PORTRAIT: SheetLayout = {
+    box: { left: 0, top: TOP, w: W, h: H - TOP },
+    close: { x: W - 60, y: TOP + 56 },
+    title: { x: 48, y: TOP + 56 },
+    rules: { x: 48, y: TOP + 126 },
+    switchAt: { x: W / 2, y: TOP + 212 },
+    cropsLabel: { x: 48, y: TOP + 290 },
+    crops: { x: 76, y: TOP + 340, step: 156, size: 56, font: 19, under: false },
+    change: { x: W - 120, y: TOP + 340 },
+    slotsLabel: { x: 48, y: TOP + 443 },
+    slots: { x: 380, y: TOP + 455, step: 96, size: 72 },
+    seedLabel: { x: 48, y: TOP + 568 },
+    seed: { x: W / 2 + 60, y: TOP + 568 },
+    note: { x: W / 2, y: TOP + 680 },
+    start: { x: W / 2, y: TOP + 770 }
+}
+
+const WIDE: SheetLayout = {
+    box: { left: 285, top: 146, w: 910, h: 1068 },
+    close: null,
+    title: { x: 350, y: 220 },
+    rules: { x: 350, y: 296 },
+    switchAt: { x: 740, y: 396 },
+    cropsLabel: { x: 350, y: 496 },
+    change: { x: 1055, y: 496 },
+    crops: { x: 480, y: 598, step: 260, size: 112, font: 24, under: true },
+    slotsLabel: { x: 350, y: 760 },
+    slots: { x: 790, y: 776, step: 130, size: 96 },
+    seedLabel: { x: 350, y: 896 },
+    seed: { x: 920, y: 896 },
+    note: { x: 740, y: 1000 },
+    start: { x: 740, y: 1096 }
+}
+
+// What the hub hands the sheet: every crop, what Start does, and the last run's picks.
+type PreRunSetup = {
+    crops: CropTable
+    onStart: StartRun
+    last: Partial<Picks>
+}
+
+// What is picked on the sheet, kept from page to page and run to run.
+type Picks = { standard: boolean; crops: string[] | null; powerUps: string[] }
 
 type StartRun = (
     mode: GameMode,
@@ -73,7 +135,9 @@ export class PreRunSheet {
     private picked: string[] // the crops brought, in crop table order
     private slotIds: (string | null)[] = Array.from({ length: MAX_START_POWER_UPS }, () => null)
 
-    private shade: GameObjects.Rectangle
+    private shade: GameObjects.Rectangle | null = null // null on a board that is always open
+    private depth: number
+    private starting = false
     private parts: { setVisible(v: boolean): unknown }[] = []
     private buttons: Button[] = []
     private title: GameObjects.Text
@@ -90,104 +154,127 @@ export class PreRunSheet {
     private fieldDom: GameObjects.DOMElement
     private page: PickPage
     private isOpen = false
+    private at: SheetLayout
 
-    constructor(
-        scene: Scene,
-        crops: CropTable,
-        onStart: StartRun,
-        last: { crops?: string[] | null; powerUps?: string[] } = {}
-    ) {
+    constructor(scene: Scene, { crops, onStart, last }: PreRunSetup) {
         this.scene = scene
+        const docked = isWide()
+        this.at = docked ? WIDE : PORTRAIT
+        const depth = (this.depth = docked ? 0 : DEPTH) // pop-ups cover a docked one
+        const { at } = this
+        const { left, top, w, h } = at.box
         this.crops = crops
         this.cropIds = Object.keys(crops)
         this.onStart = onStart
+        this.standard = last.standard ?? false
         this.picked = defaultCropPicks(this.cropIds, last.crops ?? null)
         ;(last.powerUps ?? []).slice(0, MAX_START_POWER_UPS).forEach((id, i) => {
             this.slotIds[i] = id
         })
-        this.page = new PickPage(scene, DEPTH + 10, () => this.fieldDom.setVisible(this.isOpen))
+        this.page = new PickPage(scene, PAGE_DEPTH, () => this.fieldDom.setVisible(this.isOpen))
 
-        this.shade = addShade(scene, DEPTH).on("pointerdown", () => this.close())
-        const sheet = new Slice(scene, "ui-sheet-top", W / 2, (TOP + H) / 2 + 10, W, H - TOP + 20)
-        sheet.setDepth(DEPTH)
-        const blocker = scene.add
-            .zone(W / 2, (TOP + H) / 2, W, H - TOP)
-            .setDepth(DEPTH)
-            .setInteractive()
-        const close = addIcon(scene, "ui-icon-close", W - 60, TOP + 56, 58)
-            .setDepth(DEPTH + 2)
-            .setInteractive({ useHandCursor: true })
-            .on("pointerdown", () => this.close())
-        this.title = this.text(48, TOP + 56, "", ink(40)).setOrigin(0, 0.5)
-        this.rules = this.text(48, TOP + 126, "", body(19, { lineSpacing: 4 })).setOrigin(0, 0.5)
-        this.parts.push(sheet, blocker, close)
+        if (!docked) this.shade = addShade(scene, DEPTH).on("pointerdown", () => this.close())
+        // The portrait sheet runs off the bottom of the screen.
+        const [cx, cy] = [left + w / 2, top + h / 2]
+        const sheet = docked
+            ? new Slice(scene, "ui-frame", cx, cy, w, h, 0.32)
+            : new Slice(scene, "ui-sheet-top", cx, cy + 10, w, h + 20)
+        sheet.setDepth(depth)
+        const blocker = scene.add.zone(cx, cy, w, h).setDepth(depth).setInteractive()
+        this.title = this.text(at.title.x, at.title.y, "", ink(40)).setOrigin(0, 0.5)
+        this.rules = this.text(at.rules.x, at.rules.y, "", body(19, { lineSpacing: 4 })).setOrigin(
+            0,
+            0.5
+        )
+        this.parts.push(sheet, blocker)
+        if (at.close !== null) {
+            const close = addIcon(scene, "ui-icon-close", at.close.x, at.close.y, 58)
+                .setDepth(depth + 2)
+                .setInteractive({ useHandCursor: true })
+                .on("pointerdown", () => this.close())
+            this.parts.push(close)
+        }
 
         // Classic | Standard.
-        const switchY = TOP + 212
-        this.classicButton = this.button(W / 2 - 120, switchY, 230, 60, "Classic", () =>
+        const { x: switchX, y: switchY } = at.switchAt
+        this.classicButton = this.button(switchX - 120, switchY, 230, 60, "Classic", () =>
             this.setStandard(false)
         )
-        this.standardButton = this.button(W / 2 + 120, switchY, 230, 60, "Standard", () =>
+        this.standardButton = this.button(switchX + 120, switchY, 230, 60, "Standard", () =>
             this.setStandard(true)
         )
 
         // The crops brought, and Change: the crop page.
-        const cropsY = TOP + 340
-        this.text(48, cropsY - 50, "Crops to bring", ink(22)).setOrigin(0, 0.5)
+        const { x: cropsX, y: cropsY, step, size, font, under } = at.crops
+        this.text(at.cropsLabel.x, at.cropsLabel.y, "Crops to bring", ink(22)).setOrigin(0, 0.5)
         const cropsZone = scene.add
-            .zone(48, cropsY, 470, 70)
-            .setOrigin(0, 0.5)
-            .setDepth(DEPTH + 1)
+            .zone(
+                cropsX - step / 2 + (under ? 0 : 50),
+                cropsY - size / 2,
+                3 * step,
+                size + (under ? 40 : 14)
+            )
+            .setOrigin(0)
+            .setDepth(depth + 1)
             .setInteractive({ useHandCursor: true })
             .on("pointerdown", () => this.openCropPage())
         this.parts.push(cropsZone)
         for (let i = 0; i < cropsNeeded(this.cropIds.length); i++) {
-            const x = 48 + i * 156
-            const icon = addIcon(scene, "ui-slot-empty", x + CROP_ICON / 2, cropsY, CROP_ICON)
-            icon.setDepth(DEPTH + 1)
-            const name = this.text(x + CROP_ICON + 6, cropsY, "", ink(19)).setOrigin(0, 0.5)
+            const x = cropsX + i * step
+            const icon = addIcon(scene, "ui-slot-empty", x, cropsY, size)
+            icon.setDepth(depth + 1)
+            const name = under
+                ? this.text(x, cropsY + size / 2 + 20, "", ink(font)).setOrigin(0.5)
+                : this.text(x + size / 2 + 6, cropsY, "", ink(font)).setOrigin(0, 0.5)
             this.cropIcons.push(icon)
             this.cropNames.push(name)
             this.parts.push(icon)
         }
-        this.button(W - 120, cropsY, 150, 58, "Change", () => this.openCropPage(), "blue")
+        this.button(at.change.x, at.change.y, 150, 58, "Change", () => this.openCropPage(), "blue")
 
         // Power-up slots: each opens the power-up page; greyed out in Standard.
-        const slotsY = TOP + 455
-        this.text(48, slotsY - 12, "Power-ups", ink(22)).setOrigin(0, 0.5)
-        this.slotsNote = this.text(48, slotsY + 20, "", body(16)).setOrigin(0, 0.5)
+        const { x: labelX, y: labelY } = at.slotsLabel
+        this.text(labelX, labelY, "Power-ups", ink(22)).setOrigin(0, 0.5)
+        this.slotsNote = this.text(labelX, labelY + 32, "", body(16)).setOrigin(0, 0.5)
         for (let i = 0; i < MAX_START_POWER_UPS; i++) {
-            const x = 380 + i * 96
-            const frame = addIcon(scene, "ui-slot-empty", x, slotsY, SLOT)
-                .setDepth(DEPTH + 1)
+            const x = at.slots.x + i * at.slots.step
+            const frame = addIcon(scene, "ui-slot-empty", x, at.slots.y, at.slots.size)
+                .setDepth(depth + 1)
                 .setInteractive({ useHandCursor: true })
                 .on("pointerdown", () => {
                     if (!this.standard) this.openPowerUpPage(i)
                 })
-            const icon = addIcon(scene, "ui-icon-plus", x, slotsY, 30).setDepth(DEPTH + 2)
+            const icon = addIcon(scene, "ui-icon-plus", x, at.slots.y, 30).setDepth(depth + 2)
             this.slots.push({ frame, icon })
             this.parts.push(frame, icon)
         }
 
         // Seed field.
-        const seedY = TOP + 568
-        this.text(48, seedY, "Seed", ink(22)).setOrigin(0, 0.5)
+        const { x: seedX, y: seedY } = at.seed
+        this.text(at.seedLabel.x, at.seedLabel.y, "Seed", ink(22)).setOrigin(0, 0.5)
         this.parts.push(
-            new Slice(scene, "ui-pill-parchment", W / 2 + 60, seedY, 400, 58)
+            new Slice(scene, "ui-pill-parchment", seedX, seedY, 400, 58)
                 .setTint(0xf2dcae)
-                .setDepth(DEPTH + 1)
+                .setDepth(depth + 1)
         )
         this.field = this.makeSeedField()
-        this.fieldDom = addField(scene, W / 2 + 60, seedY, this.field)
-        this.error = this.text(W / 2, seedY + 52, "", body(17, { color: "#c0281e" }))
+        this.fieldDom = addField(scene, seedX, seedY, this.field)
+        this.error = this.text(seedX - 60, seedY + 52, "", body(17, { color: "#c0281e" }))
         this.error.setOrigin(0.5)
 
-        this.note = this.text(W / 2, TOP + 680, "", body(18)).setOrigin(0.5)
-        this.button(W / 2, TOP + 770, 360, 92, "Start", () => this.start(), "green", 38)
+        this.note = this.text(at.note.x, at.note.y, "", body(18)).setOrigin(0.5)
+        this.button(at.start.x, at.start.y, 360, 92, "Start", () => this.start(), "green", 38)
 
-        scene.input.keyboard?.on("keydown-ESC", () => {
-            if (!this.page.opened) this.close()
-        })
+        if (docked) {
+            // An HTML field draws over the canvas, so it goes while a pop-up is over it.
+            const check = () => this.fieldDom.setVisible(shadesUp().shades.length === 0)
+            scene.events.on("update", check)
+            scene.events.once("shutdown", () => scene.events.off("update", check))
+        } else {
+            scene.input.keyboard?.on("keydown-ESC", () => {
+                if (!this.page.opened) this.close()
+            })
+        }
         this.show(false)
     }
 
@@ -195,15 +282,24 @@ export class PreRunSheet {
         return this.isOpen
     }
 
-    // Opens the sheet for `mode` (Classic, or Standard when `standard`), with the last picks
-    // and, when given, `seed` in the field (Play this seed, later).
-    open(mode: GameMode, standard = false, seed = ""): void {
+    get picks(): Picks {
+        return {
+            standard: this.standard,
+            crops: [...this.picked],
+            powerUps: this.slotIds.filter((id): id is string => id !== null)
+        }
+    }
+
+    // Opens the sheet for `mode` with the last picks. One that is open already changes mode.
+    open(mode: GameMode): void {
         this.mode = mode
-        this.field.value = seed
-        this.error.setText("")
-        this.refreshCrops()
-        this.show(true)
-        this.setStandard(standard)
+        if (!this.isOpen) {
+            this.field.value = ""
+            this.error.setText("")
+            this.refreshCrops()
+            this.show(true)
+        }
+        this.setStandard(this.standard)
     }
 
     close(): void {
@@ -226,7 +322,7 @@ export class PreRunSheet {
     private refreshCrops(): void {
         this.cropIcons.forEach((icon, i) => {
             const id = this.picked[i]
-            fitIcon(icon, id === undefined ? "ui-slot-empty" : cropIcon(id), CROP_ICON)
+            fitIcon(icon, id === undefined ? "ui-slot-empty" : cropIcon(id), this.at.crops.size)
             this.cropNames[i].setText(id === undefined ? "" : cropName(this.crops[id]))
         })
     }
@@ -234,15 +330,16 @@ export class PreRunSheet {
     // A filled slot shows the power-up's badge; an empty one the + on a dashed slot. Slots
     // whose power-up doesn't drop in this mode are emptied.
     private refreshSlots(): void {
+        const { size } = this.at.slots
         const usable = new Set(this.powerUpChoices().map((d) => d.id))
         this.slotIds = this.slotIds.map((id) => (id !== null && usable.has(id) ? id : null))
         this.slots.forEach(({ frame, icon }, i) => {
             const id = this.slotIds[i]
             if (id === null) {
-                fitIcon(frame, "ui-slot-empty", SLOT)
+                fitIcon(frame, "ui-slot-empty", size)
                 fitIcon(icon, "ui-icon-plus", 30).setVisible(this.isOpen)
             } else {
-                fitIcon(frame, powerUpIcon(id), SLOT)
+                fitIcon(frame, powerUpIcon(id), size)
                 icon.setVisible(false)
             }
             frame.setAlpha(this.standard ? 0.45 : 1)
@@ -359,6 +456,7 @@ export class PreRunSheet {
     // ------------------------------------------------------------------------------------------
 
     private start(): void {
+        if (this.starting) return
         if (this.picked.length !== cropsNeeded(this.cropIds.length)) {
             this.openCropPage()
             return
@@ -368,15 +466,18 @@ export class PreRunSheet {
             this.error.setText(`Seed must be a whole number from 0 to ${MAX_SEED}`)
             return
         }
-        const powerUps = this.standard ? [] : this.slotIds.filter((id): id is string => id !== null)
-        this.show(false)
+        const powerUps = this.standard ? [] : this.picks.powerUps
+        this.starting = true
+        if (this.shade !== null) this.show(false)
         this.onStart(this.mode, this.standard, parsed ?? null, [...this.picked], powerUps)
     }
 
     private show(visible: boolean): void {
         this.isOpen = visible
-        this.shade.setVisible(visible)
-        this.shade.input!.enabled = visible
+        if (this.shade !== null) {
+            this.shade.setVisible(visible)
+            this.shade.input!.enabled = visible
+        }
         for (const part of this.parts) part.setVisible(visible)
         for (const b of this.buttons) b.setVisible(visible)
         this.fieldDom.setVisible(visible)
@@ -416,7 +517,7 @@ export class PreRunSheet {
         text: string,
         style: Phaser.Types.GameObjects.Text.TextStyle
     ): GameObjects.Text {
-        const t = this.scene.add.text(x, y, text, style).setDepth(DEPTH + 1)
+        const t = this.scene.add.text(x, y, text, style).setDepth(this.depth + 1)
         this.parts.push(t)
         return t
     }
@@ -434,7 +535,7 @@ export class PreRunSheet {
         const b = new Button(this.scene, x, y, w, h, label, onClick, {
             style,
             fontSize,
-            depth: DEPTH + 1
+            depth: this.depth + 1
         })
         this.buttons.push(b)
         return b
@@ -447,3 +548,5 @@ function cropPickDetail(crop: CropTable[string]): string {
     return `${grows} · ${crops}
 ${value}`
 }
+
+export type { PreRunSetup, Picks }

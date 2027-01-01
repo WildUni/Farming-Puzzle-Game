@@ -31,9 +31,10 @@ export class Veil extends Scene {
 
     update() {
         const { shades, alpha } = shadesUp()
-        const shaded = new Set(shades.map((s) => s.scene.cameras.main.x))
+        const cameras = shades.map((s) => s.scene.cameras.main)
         for (const { x, rect } of this.covers) {
-            rect.setVisible(isWide() && shades.length > 0 && !shaded.has(x)).setFillStyle(
+            const shaded = cameras.some((c) => c.x <= x && c.x + c.width >= x + rect.width)
+            rect.setVisible(isWide() && shades.length > 0 && !shaded).setFillStyle(
                 COLORS.shade,
                 alpha
             )

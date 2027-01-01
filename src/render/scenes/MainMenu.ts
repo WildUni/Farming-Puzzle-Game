@@ -1,9 +1,10 @@
-// The game hub (UI plan, section 2), in the shared hub page frame (farm background and logo,
-// the name, currency and gear in the top corners, the board and the nav bar): a trophy button
+// The game hub (UI plan, section 2), in the shared hub page frame. In portrait: a trophy button
 // beside the logo, and on the board the mode cards stacked top to bottom (Daily Challenge,
-// Survival, Timed, Puzzle; the ones not built yet are locked) and a How to play button. Tapping a playable mode opens the pre-run sheet,
-// which starts the run, Classic or Standard. Each card's best line shows the Classic best and,
-// once there is one, the Standard best. See specs/ui.md.
+// Survival, Timed, Puzzle; the ones not built yet are locked) and a How to play button. Tapping a
+// playable mode opens the pre-run sheet, which starts the run, Classic or Standard. In landscape
+// (the menu's Play page) the cards have a board on the left, playable ones first, and the sheet's
+// board is always open beside it for the mode picked. Each card's best line shows the Classic best
+// and, once there is one, the Standard best. See specs/ui.md.
 import { Scene, GameObjects } from "phaser"
 import type { CropTable, GameMode } from "../../sim/types"
 import {
@@ -13,7 +14,6 @@ import {
     hubBestText,
     LOCKED_HUB_ROWS,
     COMING_SOON_TEXT,
-    LEADERBOARD_SOON_TEXT,
     STARTING_RUN_TEXT
 } from "../format"
 import { getSave } from "../saves"
@@ -23,24 +23,40 @@ import { Slice, addIcon } from "../art"
 import { ART, body, ink } from "../theme"
 import { Button } from "../views/Button"
 import { isWide } from "../wide"
-import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
+import {
+    CONTENT,
+    MENU_BUTTONS,
+    addPageFrame,
+    addToast,
+    contentTop,
+    openLeaderboard
+} from "../views/HubTabBar"
 import { PreRunSheet } from "../views/PreRunSheet"
-import { LeaderboardView } from "../views/LeaderboardView"
 import { addTutorial } from "../views/TutorialView"
 
-const CARD_X = CONTENT.left
 const CARD_W = CONTENT.width
 const CARD_H = 206
-const LOCKED_W = CARD_W - 96
 const LOCKED_H = 84
-// Tops of the rows on the board, in the UI plan's order: the Daily Challenge (locked),
-// Survival, Timed, then Puzzle (locked). Landscape has a taller board to spread them over.
-function rowTops(): { daily: number; cards: number[]; puzzle: number } {
-    const [first, gap] = isWide() ? [70, 66] : [20, 24]
-    const daily = CONTENT.top + first
+const WIDE_CARD_X = -413
+
+// Where the cards go on the board: portrait follows the UI plan's order, the Daily Challenge
+// (locked), Survival, Timed, then Puzzle (locked); landscape puts the playable ones first.
+function layout() {
+    if (isWide()) {
+        const gap = 48
+        const survival = contentTop("hub") + 62
+        const timed = survival + CARD_H + gap
+        const daily = timed + CARD_H + gap
+        const puzzle = daily + LOCKED_H + gap
+        return { cardX: WIDE_CARD_X, lockedW: CARD_W, daily, cards: [survival, timed], puzzle }
+    }
+    const gap = 24
+    const daily = contentTop("hub") + 20
     const survival = daily + LOCKED_H + gap
     const timed = survival + CARD_H + gap
-    return { daily, cards: [survival, timed], puzzle: timed + CARD_H + gap }
+    const puzzle = timed + CARD_H + gap
+    // The ? button is beside the locked Puzzle row.
+    return { cardX: CONTENT.left, lockedW: CARD_W - 96, daily, cards: [survival, timed], puzzle }
 }
 
 const MODE_ICONS: Record<GameMode, string> = {
@@ -70,7 +86,8 @@ export class MainMenu extends Scene {
     private crops: string[] | null = null // the sheet's last crop picks
     private powerUps: string[] = [] // the sheet's last power-up slots
     private cards: ModeCard[]
-    private sheet: PreRunSheet
+    private sheet: PreRunSheet | null = null
+    private at: ReturnType<typeof layout>
 
     constructor() {
         super("MainMenu")
@@ -82,32 +99,34 @@ export class MainMenu extends Scene {
         this.standard = data.standard ?? false
         this.crops = Array.isArray(data.crops) ? data.crops : null
         this.powerUps = Array.isArray(data.powerUps) ? data.powerUps : []
+        this.sheet = null
     }
 
     create() {
         addPageFrame(this, "hub", () => this.menuData())
-        this.addTrophy()
+        const wide = isWide()
+        const tops = (this.at = layout())
+        if (!wide) this.addTrophy()
 
-        const tops = rowTops()
         this.cards = PLAYABLE_MODES.map((mode, i) => this.addModeCard(mode, tops.cards[i]))
         this.selectMode(this.mode)
 
         this.addLockedRow("Daily Challenge", tops.daily)
         this.addLockedRow("Puzzle", tops.puzzle)
-        this.addHelpButton(CONTENT.right - 46, tops.puzzle + LOCKED_H / 2)
+        if (!wide) this.addHelpButton(CONTENT.right - 46, tops.puzzle + LOCKED_H / 2)
         this.showToast = addToast(this)
 
-        this.sheet = new PreRunSheet(
-            this,
-            this.registry.get("crops") as CropTable,
-            (mode, standard, seed, crops, powerUps) => {
+        this.sheet = new PreRunSheet(this, {
+            crops: this.registry.get("crops") as CropTable,
+            onStart: (mode, standard, seed, crops, powerUps) => {
                 if (online !== null) this.showToast(STARTING_RUN_TEXT)
                 void beginRun(this, { mode, standard, seed, crops, powerUps }, (data) =>
                     this.scene.start("Game", data)
                 )
             },
-            { crops: this.crops, powerUps: this.powerUps }
-        )
+            last: { standard: this.standard, crops: this.crops, powerUps: this.powerUps }
+        })
+        if (wide) this.sheet.open(this.mode)
 
         const cardsBottom = tops.cards[1] + CARD_H
         addTutorial(
@@ -115,53 +134,57 @@ export class MainMenu extends Scene {
             "hub",
             {
                 modes: {
-                    left: CARD_X - 6,
+                    left: tops.cardX - 6,
                     top: tops.cards[0] - 8,
                     w: CARD_W + 12,
                     h: cardsBottom - tops.cards[0] + 16
                 },
-                trophy: { left: 44, top: 102, w: 96, h: 96 },
-                help: { left: CONTENT.right - 98, top: tops.puzzle - 10, w: 104, h: LOCKED_H + 20 }
+                trophy: wide ? MENU_BUTTONS.trophy : { left: 44, top: 102, w: 96, h: 96 },
+                help: wide
+                    ? MENU_BUTTONS.help
+                    : { left: CONTENT.right - 98, top: tops.puzzle - 10, w: 104, h: LOCKED_H + 20 }
             },
             () => this.menuData()
         )
     }
 
-    // The trophy button (leaderboards) beside the logo. Without a server set up it says so.
+    // The trophy button (leaderboards) beside the logo.
     private addTrophy(): void {
         const trophy = addIcon(this, "ui-icon-trophy", 92, 150, 76)
         trophy.setInteractive({ useHandCursor: true }).on("pointerdown", () => {
-            if (online === null) this.showToast(LEADERBOARD_SOON_TEXT)
-            else if (!this.sheet.opened) new LeaderboardView(this, online, this.mode)
+            if (!this.sheet?.opened) openLeaderboard(this, this.menuData(), this.showToast)
         })
         this.addPress(trophy)
     }
 
     // One playable mode: icon, name, description, saved best and a Play button. Tapping the
-    // card or Play selects the mode and opens the pre-run sheet.
+    // card or Play selects the mode and opens the pre-run sheet; in landscape, where that is open,
+    // there is no Play button.
     private addModeCard(mode: GameMode, top: number): ModeCard {
+        const x = this.at.cardX
+        const cx = x + CARD_W / 2
         const cy = top + CARD_H / 2
-        new Slice(this, "ui-card-parchment", CONTENT.cx, cy, CARD_W, CARD_H)
+        new Slice(this, "ui-card-parchment", cx, cy, CARD_W, CARD_H)
         this.add
-            .zone(CONTENT.cx, cy, CARD_W, CARD_H)
+            .zone(cx, cy, CARD_W, CARD_H)
             .setInteractive({ useHandCursor: true })
             .on("pointerdown", () => this.openSheet(mode))
         // The yellow ring shows only on the mode played last (or picked last).
         const ring = this.add
             .graphics()
             .lineStyle(7, ART.yellow, 1)
-            .strokeRoundedRect(CARD_X - 2, top - 2, CARD_W + 4, CARD_H + 4, 22)
+            .strokeRoundedRect(x - 2, top - 2, CARD_W + 4, CARD_H + 4, 22)
 
-        addIcon(this, MODE_ICONS[mode], CARD_X + 96, cy, 136)
-        this.add.rectangle(CARD_X + 182, cy, 3, CARD_H - 70, 0x8b5a2b).setAlpha(0.3)
+        addIcon(this, MODE_ICONS[mode], x + 96, cy, 136)
+        this.add.rectangle(x + 182, cy, 3, CARD_H - 70, 0x8b5a2b).setAlpha(0.3)
 
-        const textX = CARD_X + 204
+        const textX = x + 204
         this.add.text(textX, top + 24, modeName(mode), ink(42))
         this.add.text(
             textX,
             top + 82,
             modeDescription(mode),
-            body(21, { wordWrap: { width: 230 } })
+            body(21, { wordWrap: { width: isWide() ? 380 : 230 } })
         )
 
         const bestY = top + CARD_H - 44
@@ -180,28 +203,29 @@ export class MainMenu extends Scene {
             44
         ).setTint(0xf2dcae)
 
-        new Button(this, CARD_X + CARD_W - 86, cy, 140, 76, "Play", () => this.openSheet(mode), {
-            style: "green",
-            fontSize: 32
-        })
+        if (!isWide()) {
+            new Button(this, x + CARD_W - 86, cy, 140, 76, "Play", () => this.openSheet(mode), {
+                style: "green",
+                fontSize: 32
+            })
+        }
         return { mode, ring }
     }
 
     // A mode that isn't playable yet: greyed out with a "coming soon" plank.
     private addLockedRow(label: keyof typeof LOCKED_ICONS, top: number): void {
+        const { cardX: x, lockedW: w } = this.at
         const cy = top + LOCKED_H / 2
-        new Slice(this, "ui-card-parchment", CARD_X + LOCKED_W / 2, cy, LOCKED_W, LOCKED_H).setTint(
-            0xd9d2c3
-        )
-        addIcon(this, LOCKED_ICONS[label], CARD_X + 50, cy, 62)
+        new Slice(this, "ui-card-parchment", x + w / 2, cy, w, LOCKED_H).setTint(0xd9d2c3)
+        addIcon(this, LOCKED_ICONS[label], x + 50, cy, 62)
             .setAlpha(0.6)
             .setTint(0xb8b0a0)
-        this.add.text(CARD_X + 90, cy, label, ink(24, { color: "#7a6a58" })).setOrigin(0, 0.5)
-        const badgeX = CARD_X + LOCKED_W - 96
+        this.add.text(x + 90, cy, label, ink(24, { color: "#7a6a58" })).setOrigin(0, 0.5)
+        const badgeX = x + w - 96
         new Slice(this, "ui-badge-locked", badgeX, cy, 172, 48)
         this.add.text(badgeX + 20, cy, COMING_SOON_TEXT, ink(15)).setOrigin(0.5)
         this.add
-            .zone(CARD_X + LOCKED_W / 2, cy, LOCKED_W, LOCKED_H)
+            .zone(x + w / 2, cy, w, LOCKED_H)
             .setInteractive()
             .on("pointerdown", () => this.showToast(COMING_SOON_TEXT))
     }
@@ -222,19 +246,15 @@ export class MainMenu extends Scene {
     }
 
     private openSheet(mode: GameMode): void {
-        if (this.sheet.opened) return
+        if (this.sheet === null || (this.sheet.opened && !isWide())) return
         this.selectMode(mode)
-        this.sheet.open(mode, this.standard)
+        this.sheet.open(mode)
     }
 
     // What the hub hands to the other hub pages, and gets back from them.
     private menuData(): MenuData {
-        return {
-            mode: this.mode,
-            standard: this.standard,
-            crops: this.crops,
-            powerUps: this.powerUps
-        }
+        const { mode, standard, crops, powerUps } = this
+        return { mode, standard, crops, powerUps, ...this.sheet?.picks }
     }
 
     // The selected mode gets the yellow ring.

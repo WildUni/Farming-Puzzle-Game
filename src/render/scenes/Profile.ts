@@ -40,9 +40,10 @@ import { getSave } from "../saves"
 import { online, onlineName, watchOnline, watchScene } from "../online"
 import { openAccount } from "../views/AccountView"
 import { body, ink } from "../theme"
+import { isWide } from "../wide"
 import { Button } from "../views/Button"
 import { BoardTabs } from "../views/BoardTabs"
-import { CONTENT, addPageFrame, addToast, redrawHub } from "../views/HubTabBar"
+import { addPageFrame, addToast, contentArea } from "../views/HubTabBar"
 import { Popup } from "../views/Popup"
 import { ScrollList } from "../views/ScrollList"
 import { addSpinner } from "../views/Spinner"
@@ -51,16 +52,27 @@ import { addTutorial } from "../views/TutorialView"
 
 type Section = (typeof PROFILE_SECTIONS)[number]
 
-const LEFT = CONTENT.left
-const CX = CONTENT.cx
-const CW = CONTENT.width
-const HEADER_TOP = CONTENT.top
 const HEADER_H = 132
-const TABS_Y = HEADER_TOP + HEADER_H + 46
-const CONTENT_TOP = TABS_Y + 48
-const ALMANAC_COLS = 5
 const ALMANAC_CELL_H = 126
 const NAME_SOON_TEXT = "Name editing coming soon"
+
+// Where each part goes. In portrait the header, the tabs and the open tab are one under another.
+// In landscape the header and the stats are on the left board, and the tabs for the rest on the
+// right one.
+function layout() {
+    const main = contentArea("profile", "left") // the header and the stats
+    const side = contentArea("profile", "right") // the tabs, the runs and the almanac
+    const headerTop = main.top
+    if (isWide()) {
+        const tabsY = side.top + 34
+        const stats = { top: main.top + HEADER_H + 16, cardH: 412, row: 100, icon: 64, font: 19 }
+        return { main, side, headerTop, tabsY, top: tabsY + 52, stats, almanacCols: 6 }
+    }
+    const tabsY = headerTop + HEADER_H + 46
+    const top = tabsY + 48
+    const stats = { top, cardH: 284, row: 64, icon: 48, font: 16 }
+    return { main, side, headerTop, tabsY, top, stats, almanacCols: 5 }
+}
 
 const MODE_ICONS: Record<GameMode, string> = {
     survival: "mode-icon-survival",
@@ -104,10 +116,14 @@ export class Profile extends Scene {
         const showToast = addToast(this)
         this.addHeader(() => {
             if (online === null) showToast(NAME_SOON_TEXT)
-            else openAccount(this, online, () => redrawHub(this, this.menuData))
+            else openAccount(this, online, () => this.scene.restart(this.menuData))
         })
 
-        this.tabs = new BoardTabs(this, PROFILE_SECTIONS, CX, TABS_Y, CW, (s) => this.show(s), 22)
+        // In landscape the stats are always up, so they have no tab.
+        const shown = PROFILE_SECTIONS.filter((s) => s !== "Stats" || !isWide())
+        const { side, tabsY } = layout()
+        const { left, width, cx } = side
+        this.tabs = new BoardTabs(this, shown, cx, tabsY, width, (s) => this.show(s), 22)
         this.runs = online?.knownHistory ?? null
         this.failed = false
         this.loading = online !== null
@@ -117,24 +133,23 @@ export class Profile extends Scene {
             "Run history": this.addHistory(),
             Almanac: this.add.container(0, 0)
         }
-        const top = CONTENT_TOP - 6
+        const top = layout().top - 6
         this.almanac = new ScrollList(this, {
-            left: LEFT,
+            left,
             top,
-            width: CW,
-            height: CONTENT.bottom - top
+            width,
+            height: side.bottom - top
         })
-        this.show("Stats")
+        this.show(shown[0])
         this.refresh()
         void this.loadRuns()
         // Also when a run that was waiting has been checked, or another player logs in.
         watchOnline(this, () => void this.loadRuns())
 
-        const { left, width } = CONTENT
         addTutorial(
             this,
             "profile",
-            { tabs: { left: left - 4, top: TABS_Y - 38, w: width + 8, h: 76 } },
+            { tabs: { left: left - 4, top: tabsY - 38, w: width + 8, h: 76 } },
             () => this.menuData
         )
     }
@@ -173,7 +188,7 @@ export class Profile extends Scene {
 
     private show(section: Section): void {
         for (const [name, container] of Object.entries(this.sections)) {
-            container.setVisible(name === section)
+            container.setVisible(name === section || (name === "Stats" && isWide()))
         }
         for (const b of this.filters) b.setVisible(section === "Run history")
         this.history.setVisible(section === "Run history")
@@ -188,11 +203,12 @@ export class Profile extends Scene {
 
     // The avatar in its wooden ring, the name (tap to edit, later) and two summary lines.
     private addHeader(onTapName: () => void): void {
-        const cy = HEADER_TOP + HEADER_H / 2
-        new Slice(this, "ui-card-parchment", CX, cy, CW, HEADER_H)
-        addIcon(this, PLAYER.avatar, LEFT + 82, cy, 104)
-        addIcon(this, "ui-avatar-frame", LEFT + 82, cy, 118)
-        const x = LEFT + 162
+        const { left, cx, width } = layout().main
+        const cy = layout().headerTop + HEADER_H / 2
+        new Slice(this, "ui-card-parchment", cx, cy, width, HEADER_H)
+        addIcon(this, PLAYER.avatar, left + 82, cy, 104)
+        addIcon(this, "ui-avatar-frame", left + 82, cy, 118)
+        const x = left + 162
         this.playerName = this.add
             .text(x, cy - 40, onlineName() ?? PLAYER.name, ink(36))
             .setOrigin(0, 0.5)
@@ -209,7 +225,7 @@ export class Profile extends Scene {
         )
         this.spinner = addSpinner(this, x, cy + 10, 26)
         this.add
-            .zone(CX, cy, CW, HEADER_H)
+            .zone(cx, cy, width, HEADER_H)
             .setInteractive({ useHandCursor: true })
             .on("pointerdown", onTapName)
     }
@@ -217,13 +233,14 @@ export class Profile extends Scene {
     // A card per playable mode: its icon and name, then six stats in two columns. Without the
     // server's numbers only the best score saved on this device shows.
     private fillStats(): void {
+        const { left, cx, width } = layout().main
         const container = this.sections.Stats
         container.removeAll(true)
-        const cardH = 284
+        const { top: statsTop, cardH, row, icon: iconSize, font } = layout().stats
         const { highScores } = getSave(this)
         PLAYABLE_MODES.forEach((mode, i) => {
             if (mode === "puzzle") return
-            const top = CONTENT_TOP + i * (cardH + 16)
+            const top = statsTop + i * (cardH + 16)
             const loaded = this.runs !== null
             const stats = this.runs?.stats[mode]
             const waiting = !loaded && this.loading
@@ -267,28 +284,30 @@ export class Profile extends Scene {
                 ]
             ]
             const parts: GameObjects.GameObject[] = [
-                new Slice(this, "ui-card-parchment", CX, top + cardH / 2, CW, cardH),
-                addIcon(this, MODE_ICONS[mode], LEFT + 50, top + 40, 56),
-                this.add.text(LEFT + 90, top + 40, modeName(mode), ink(30)).setOrigin(0, 0.5),
-                this.add.rectangle(CX, top + 76, CW - 40, 3, 0x8b5a2b).setAlpha(0.25)
+                new Slice(this, "ui-card-parchment", cx, top + cardH / 2, width, cardH),
+                addIcon(this, MODE_ICONS[mode], left + 50, top + 40, 56),
+                this.add.text(left + 90, top + 40, modeName(mode), ink(30)).setOrigin(0, 0.5),
+                this.add.rectangle(cx, top + 76, width - 40, 3, 0x8b5a2b).setAlpha(0.25)
             ]
-            const colW = (CW - 40) / 2
+            const colW = (width - 40) / 2
             cells.forEach(([icon, label, value], j) => {
-                const x = LEFT + 20 + (j % 2) * colW
-                const y = top + 116 + Math.floor(j / 2) * 64
+                const x = left + 20 + (j % 2) * colW
+                const textX = x + iconSize + 12
+                const y = top + 84 + row / 2 + Math.floor(j / 2) * row
                 parts.push(
-                    addIcon(this, icon, x + 26, y, 48),
-                    this.add.text(x + 60, y - 14, label, body(16)).setOrigin(0, 0.5),
+                    addIcon(this, icon, x + iconSize / 2 + 2, y, iconSize),
+                    this.add.text(textX, y - font + 2, label, body(font)).setOrigin(0, 0.5),
                     waiting && value === "-"
-                        ? addSpinner(this, x + 72, y + 13, 22)
-                        : this.add.text(x + 60, y + 13, value, ink(22)).setOrigin(0, 0.5)
+                        ? addSpinner(this, textX + 12, y + 13, 22)
+                        : this.add.text(textX, y + 13, value, ink(font + 6)).setOrigin(0, 0.5)
                 )
             })
             container.add(parts)
         })
+        if (isWide()) return // the landscape menu has a button for them
         container.add(
             this.add
-                .text(CX, CONTENT_TOP + 2 * (cardH + 16) + 6, LEADERBOARD_NOTE, body(17))
+                .text(cx, layout().top + 2 * (cardH + 16) + 6, LEADERBOARD_NOTE, body(17))
                 .setOrigin(0.5, 0)
         )
     }
@@ -297,15 +316,16 @@ export class Profile extends Scene {
     // scrolls. Each row: the mode's icon, the score, the run's length and orders filled, when,
     // and a New best tag.
     private addHistory(): GameObjects.Container {
+        const { left, cx, width } = layout().side
         const container = this.add.container(0, 0)
-        const filterY = CONTENT_TOP + 26
+        const filterY = layout().top + 26
         const filterW = 180
         this.filter = "All"
         this.filters = HISTORY_FILTERS.map(
             (f, i) =>
                 new Button(
                     this,
-                    CX + (i - 1) * (filterW + 12),
+                    cx + (i - 1) * (filterW + 12),
                     filterY,
                     filterW,
                     50,
@@ -318,27 +338,28 @@ export class Profile extends Scene {
                     { style: "neutral", fontSize: 20 }
                 )
         )
-        const top = CONTENT_TOP + 64
+        const top = layout().top + 64
         this.history = new ScrollList(this, {
-            left: LEFT,
+            left: left,
             top,
-            width: CW,
-            height: CONTENT.bottom - top
+            width: width,
+            height: layout().side.bottom - top
         })
         this.message = this.add
-            .text(CX, top + 180, "", body(22, { align: "center", lineSpacing: 6 }))
+            .text(cx, top + 180, "", body(22, { align: "center", lineSpacing: 6 }))
             .setOrigin(0.5)
-        this.historySpinner = addSpinner(this, CX, top + 110, 64)
+        this.historySpinner = addSpinner(this, cx, top + 110, 64)
         return container.add([this.message, this.historySpinner])
     }
 
     private fillHistory(): void {
+        const { left, width } = layout().side
         const rows = this.history.clear()
         this.filters.forEach((b, i) => b.setSelected(HISTORY_FILTERS[i] === this.filter))
         const rowH = 80
         const gap = 8
-        const w = CW - 14 // room for the scroll bar
-        const right = LEFT + w
+        const w = width - 14 // room for the scroll bar
+        const right = left + w
         const runs = filterRuns(this.runs?.runs ?? [], this.filter)
         this.message.setText(runs.length > 0 ? "" : this.emptyText())
         this.historySpinner.setVisible(this.loading && this.runs === null)
@@ -346,13 +367,13 @@ export class Profile extends Scene {
         runs.forEach((run, i) => {
             const cy = rowH / 2 + i * (rowH + gap)
             rows.add(
-                new Slice(this, "ui-card-parchment", LEFT + w / 2, cy, w, rowH),
-                addIcon(this, MODE_ICONS[run.mode], LEFT + 44, cy, 54),
-                addIcon(this, "stat-icon-score", LEFT + 100, cy - 14, 28),
+                new Slice(this, "ui-card-parchment", left + w / 2, cy, w, rowH),
+                addIcon(this, MODE_ICONS[run.mode], left + 44, cy, 54),
+                addIcon(this, "stat-icon-score", left + 100, cy - 14, 28),
                 this.add
-                    .text(LEFT + 122, cy - 14, formatCount(run.score), ink(24))
+                    .text(left + 122, cy - 14, formatCount(run.score), ink(24))
                     .setOrigin(0, 0.5),
-                this.add.text(LEFT + 88, cy + 17, runDetailText(run), body(17)).setOrigin(0, 0.5),
+                this.add.text(left + 88, cy + 17, runDetailText(run), body(17)).setOrigin(0, 0.5),
                 this.add
                     .text(right - 22, cy + 17, runWhenText(run.playedAt, now), body(16))
                     .setOrigin(1, 0.5)
@@ -376,27 +397,29 @@ export class Profile extends Scene {
     // Every entry in the game by group, in a list that scrolls: what a run has shown with its
     // picture and name, the rest as dark silhouettes. Tapping one opens its page.
     private fillAlmanac(): void {
+        const { left, width } = layout().side
         const { seen } = getSave(this)
         if (this.shownSeen === seen.join()) return
         this.shownSeen = seen.join()
         const known = new Set(seen)
         const list = this.almanac.clear()
-        const w = CW - 14 // room for the scroll bar
-        const cellW = (w - 24) / ALMANAC_COLS
+        const w = width - 14 // room for the scroll bar
+        const cols = layout().almanacCols
+        const cellW = (w - 24) / cols
         let top = 0
         for (const group of ALMANAC) {
-            const h = 72 + Math.ceil(group.entries.length / ALMANAC_COLS) * ALMANAC_CELL_H + 8
+            const h = 72 + Math.ceil(group.entries.length / cols) * ALMANAC_CELL_H + 8
             const count = `${foundCount(seen, [group])} / ${group.entries.length}`
-            const cx = LEFT + w / 2
+            const cx = left + w / 2
             list.add(
                 new Slice(this, "ui-card-parchment", cx, top + h / 2, w, h),
-                this.add.text(LEFT + 24, top + 36, group.title, ink(26)).setOrigin(0, 0.5),
-                this.add.text(LEFT + w - 24, top + 36, count, ink(22)).setOrigin(1, 0.5),
+                this.add.text(left + 24, top + 36, group.title, ink(26)).setOrigin(0, 0.5),
+                this.add.text(left + w - 24, top + 36, count, ink(22)).setOrigin(1, 0.5),
                 this.add.rectangle(cx, top + 64, w - 40, 3, 0x8b5a2b).setAlpha(0.25)
             )
             group.entries.forEach((entry, i) => {
-                const x = LEFT + 12 + cellW * ((i % ALMANAC_COLS) + 0.5)
-                const y = top + 72 + Math.floor(i / ALMANAC_COLS) * ALMANAC_CELL_H
+                const x = left + 12 + cellW * ((i % cols) + 0.5)
+                const y = top + 72 + Math.floor(i / cols) * ALMANAC_CELL_H
                 const found = known.has(entry.key)
                 const wrap = { width: cellW - 8 }
                 list.add(

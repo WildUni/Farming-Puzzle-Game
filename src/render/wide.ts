@@ -13,7 +13,7 @@ const W = 720
 const H = 1280
 const WIDE_W = 2276 // 16:9
 const SIDE_W = (WIDE_W - W) / 2 // the space on each side of the middle column
-// A side page is centred in its space, and smaller so its wooden board and the farm show around
+// A side panel is centred in its space, and smaller so its wooden board and the farm show around
 // it.
 const SIDE_ZOOM = 0.93
 const COLUMNS: Record<Column, { x: number; w: number; zoom: number }> = {
@@ -21,6 +21,14 @@ const COLUMNS: Record<Column, { x: number; w: number; zoom: number }> = {
     middle: { x: SIDE_W, w: W, zoom: 1 },
     right: { x: SIDE_W + W, w: SIDE_W, zoom: SIDE_ZOOM }
 }
+// In landscape a hub page spans the window: the menu's wooden board on the left, and the page's wide
+// one beside it. Its own 720 x 1280 is in the middle of the page's board.
+const MENU_BOARD = { left: 30, w: 440 }
+const PAGE_BOARD = { left: 500, w: WIDE_W - 530 }
+const PAGE_CX = PAGE_BOARD.left + PAGE_BOARD.w / 2
+// The camera is centred on the page's board, and wide enough to see the whole window.
+const PLACES = { ...COLUMNS, page: { x: 0, w: 2 * PAGE_CX, zoom: 1 } }
+type Place = keyof typeof PLACES
 const BLEED = 60 // how far a side column's camera sees past the page's edges, rounded up
 
 const LAYOUT_EVENT = "plot-rush-layout"
@@ -98,9 +106,9 @@ function whileUp(scene: Scene, event: string, fn: () => void): void {
 
 // Puts the scene's 720 x 1280 in a column (the whole canvas in portrait), and keeps it there
 // when the layout changes; `onChange` runs after that. Call it first in create().
-function placeColumn(scene: Scene, column: Column = "middle", onChange?: () => void): void {
+function placeColumn(scene: Scene, column: Place = "middle", onChange?: () => void): void {
     const place = () => {
-        const { x, w, zoom } = wide ? COLUMNS[column] : { x: 0, w: W, zoom: 1 }
+        const { x, w, zoom } = wide ? PLACES[column] : { x: 0, w: W, zoom: 1 }
         scene.cameras.main
             .setViewport(x, 0, w, H)
             .setZoom(zoom)
@@ -138,8 +146,9 @@ function onSideways(scene: Scene, fn: () => void): void {
     whileUp(scene, SIDEWAYS_EVENT, fn)
 }
 
-// A text field at (x, y) on the scene's own 720 x 1280. Phaser scales page elements with the
-// camera but leaves out where it sits on the canvas, so that is added here.
+// A text field centred at (x, y) on the scene's own 720 x 1280. Phaser scales page elements with
+// the camera but leaves out where it sits on the canvas, so that is added here. It also puts a
+// centred element off centre on a zoomed page, so the field is placed by its top-left corner.
 function addField(
     scene: Scene,
     x: number,
@@ -147,9 +156,11 @@ function addField(
     field: HTMLInputElement | HTMLTextAreaElement
 ): GameObjects.DOMElement {
     const dom = scene.add.dom(x, y, field)
+    const left = x - dom.width / 2
+    dom.setOrigin(0).setY(y - dom.height / 2)
     const place = () => {
         const camera = scene.cameras.main
-        if (dom.scene) dom.setX(x + camera.x / camera.zoom)
+        if (dom.scene) dom.setX(left + camera.x / camera.zoom)
     }
     place()
     onLayout(scene, place)
@@ -173,6 +184,8 @@ export {
     H,
     SIDE_W,
     COLUMNS,
+    MENU_BOARD,
+    PAGE_BOARD,
     BLEED,
     isWide,
     initLayout,

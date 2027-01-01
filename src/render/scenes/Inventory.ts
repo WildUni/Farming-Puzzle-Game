@@ -1,10 +1,12 @@
 // The Inventory page, a hub tab (UI plan, section 3), in the shared hub page frame. Two tabs
 // on the board: Crops and Power-ups. Each crop row shows the crop, its level and XP, and its
 // skins as slots (the default first; equipping asks first). Tapping a crop's picture opens the
-// crop pop-up: its stats in a Classic and a Standard run, what its level does, and the Level up
+// crop's details: its stats in a Classic and a Standard run, what its level does, and the Level up
 // button that spends meta currency. Power-ups are cards, 3 to a row, Lasting then Instant,
 // owned ones only; tapping one opens its details. Both tabs are scrolling lists (ScrollList).
-// A crop with more skins than fit in its row shows a "+N" slot that opens all its skins in a
+// In portrait the details are a pop-up. In landscape they are always open on a second board, for
+// the row or card with the yellow ring, and the crop's skins are there instead of in its row.
+// A crop with more skins than fit in a row shows a "+N" slot that opens all its skins in a
 // pop-up. Skin and power-up ownership is hard-coded (placeholders.ts) until saves track it.
 // See specs/ui.md.
 import { Scene, TintModes } from "phaser"
@@ -13,7 +15,6 @@ import type { Crop, CropTable, PowerUpDef } from "../../sim/types"
 import { POWER_UPS } from "../../sim/powerups"
 import {
     COMING_SOON_TEXT,
-    WIDE_INVENTORY_SECTIONS,
     INVENTORY_SECTIONS,
     LEVEL_UP_SHORT_TEXT,
     OFFLINE_TEXT,
@@ -39,8 +40,10 @@ import { Slice, addIcon, cropIcon, powerUpIcon } from "../art"
 import { ART, body, ink, light } from "../theme"
 import { Button } from "../views/Button"
 import { BoardTabs } from "../views/BoardTabs"
+import { DetailPane } from "../views/DetailPane"
+import type { DetailSurface } from "../views/DetailPane"
+import { addPageFrame, addToast, contentArea } from "../views/HubTabBar"
 import { isWide } from "../wide"
-import { CONTENT, addPageFrame, addToast } from "../views/HubTabBar"
 import { Popup } from "../views/Popup"
 import { ScrollList } from "../views/ScrollList"
 import { slideIn } from "../views/slide"
@@ -48,17 +51,13 @@ import { addTutorial } from "../views/TutorialView"
 
 type Section = (typeof INVENTORY_SECTIONS)[number]
 
-const TABS_Y = CONTENT.top + 34
-const LIST_TOP = CONTENT.top + 86
+const TABS_H = 86 // the tabs at the top of the board, and the gap under them
 const ROW_H = 172
 const ROW_GAP = 12
 const INSET = 136 // the cream square behind a crop's picture
 const SLOT = 58
 const SLOT_GAP = 10
 const BAR_ROOM = 14 // the lists' scroll bar on the right
-const LIST_RIGHT = CONTENT.right - BAR_ROOM
-const LIST_W = LIST_RIGHT - CONTENT.left
-const LIST_CX = (CONTENT.left + LIST_RIGHT) / 2
 const POPUP_SLOT = 96 // a skin in the all-skins pop-up
 const CARD_GAP = 12
 const CARD_H = 172
@@ -75,17 +74,73 @@ const COLORS = {
     line: 0x8b5a2b
 }
 
-type MenuData = { mode?: unknown; standard?: unknown; section?: Section }
-type CropPopupParts = { picture: GameObjects.Image; pops: GameObjects.Text[] }
+type MenuData = { mode?: unknown; standard?: unknown }
+type CropDetailParts = { picture: GameObjects.Image; pops: GameObjects.Text[] }
+
+// Where a crop's details go: on a 640 x 760 pop-up, or the landscape page's right board.
+type Line = { x: number; y: number; font: number; originX: number }
+type DetailLayout = {
+    picture: { x: number; y: number; size: number; inset: number } // inset 0: no cream square
+    name: Line
+    level: Line
+    bar: { x: number; w: number }
+    table: { top: number; cols: [number, number, number]; row: number; font: number }
+    line: { left: number; right: number }
+    bonus: Line
+    tradeoff: Line
+    skins: { x: number; top: number; size: number; gap: number } | null // null: in the crop's row
+    button: { x: number; y: number; w: number; h: number; font: number }
+}
+const POPUP_LAYOUT: DetailLayout = {
+    picture: { x: 360, y: 360, size: 120, inset: 0 },
+    name: { x: 360, y: 446, font: 36, originX: 0.5 },
+    level: { x: 100, y: 500, font: 22, originX: 0 },
+    bar: { x: 220, w: 400 },
+    table: { top: 550, cols: [100, 370, 540], row: 42, font: 22 },
+    line: { left: 90, right: 630 },
+    bonus: { x: 360, y: 800, font: 20, originX: 0.5 },
+    tradeoff: { x: 360, y: 840, font: 19, originX: 0.5 },
+    skins: null,
+    button: { x: 360, y: 930, w: 360, h: 70, font: 24 }
+}
+const WIDE_LAYOUT: DetailLayout = {
+    picture: { x: 450, y: 312, size: 176, inset: 220 },
+    name: { x: 596, y: 236, font: 44, originX: 0 },
+    level: { x: 596, y: 302, font: 24, originX: 0 },
+    bar: { x: 720, w: 420 },
+    table: { top: 462, cols: [350, 780, 1020], row: 50, font: 26 },
+    line: { left: 340, right: 1140 },
+    bonus: { x: 596, y: 354, font: 22, originX: 0 },
+    tradeoff: { x: 596, y: 394, font: 21, originX: 0 },
+    skins: { x: 340, top: 796, size: 110, gap: 26 },
+    button: { x: 740, y: 1096, w: 420, h: 92, font: 32 }
+}
+
+// The lists' board: its content's edges, and the rows' inside it, clear of the scroll bar.
+function listArea() {
+    const area = contentArea("inventory", "left")
+    const listRight = area.right - BAR_ROOM
+    const listCx = (area.left + listRight) / 2
+    return { ...area, listRight, listCx, listW: listRight - area.left }
+}
 
 export class Inventory extends Scene {
     private menuData: MenuData
     private levelling = false // waiting for a connection to level a crop up
-    private cropPopup: { popup: Popup; crop: Crop; redraw: () => CropPopupParts } | null
+    private at: ReturnType<typeof listArea>
+    private pane: DetailPane | null = null // landscape: the right board
+    private section: Section
+    private pickedCrop: string // the ones on the right board
+    private pickedPowerUp: string | null
+    private cropDetail: {
+        surface: DetailSurface
+        crop: Crop
+        redraw: () => CropDetailParts
+    } | null
     private shownProgress: string // the crops' levels and XP as drawn
     private refreshFrame: () => void
     private sections: Record<Section, ScrollList>
-    private tabs: BoardTabs<Section | "Store">
+    private tabs: BoardTabs<Section>
     private list: ScrollList // the tab being built
     private rowButtons: Button[] = [] // made while building a row, added on top of it
     private showToast: (text: string) => void
@@ -99,7 +154,7 @@ export class Inventory extends Scene {
     init(data: MenuData) {
         this.menuData = data ?? {}
         this.levelling = false
-        this.cropPopup = null
+        this.cropDetail = null
     }
 
     create() {
@@ -107,43 +162,39 @@ export class Inventory extends Scene {
         this.showToast = addToast(this)
 
         this.crops = this.registry.get("crops") as CropTable
+        this.at = listArea()
+        this.pane = isWide() ? new DetailPane(this) : null
+        this.pickedCrop = Object.keys(this.crops)[0]
+        this.pickedPowerUp = this.ownedPowerUps()[0]?.id ?? null
+        const { left, width, cx, top, bottom } = this.at
+        const tabsY = top + 34
+        const listTop = top + TABS_H
         const area = {
-            left: CONTENT.left,
-            top: LIST_TOP,
-            width: CONTENT.width,
-            height: CONTENT.bottom - LIST_TOP
+            left,
+            top: listTop,
+            width,
+            height: bottom - listTop
         }
         this.sections = {
             Crops: new ScrollList(this, area),
             "Power-ups": new ScrollList(this, area)
         }
         this.addCrops(Object.values(this.crops))
-        this.list = this.sections["Power-ups"]
         this.addPowerUps()
-        this.tabs = new BoardTabs(
-            this,
-            isWide() ? WIDE_INVENTORY_SECTIONS : INVENTORY_SECTIONS,
-            CONTENT.cx,
-            TABS_Y,
-            CONTENT.width,
-            (section) => {
-                if (section === "Store") this.scene.start("Store", this.menuData)
-                else this.show(section)
-            }
+        this.tabs = new BoardTabs(this, INVENTORY_SECTIONS, cx, tabsY, width, (section) =>
+            this.show(section)
         )
-        // Coming back from the Store's tab in landscape, on the tab picked there.
-        this.show(this.menuData.section ?? "Crops")
+        this.show("Crops")
 
         // Also when the server refuses a level-up, or adds a finished run's XP.
         watchOnline(this, () => this.refreshCrops())
 
-        const { left, width } = CONTENT
         addTutorial(
             this,
             "inventory",
             {
-                crop: { left: left - 4, top: LIST_TOP - 4, w: LIST_W + 8, h: ROW_H + 8 },
-                tabs: { left: left - 4, top: TABS_Y - 38, w: width + 8, h: 76 }
+                crop: { left: left - 4, top: listTop - 4, w: this.at.listW + 8, h: ROW_H + 8 },
+                tabs: { left: left - 4, top: tabsY - 38, w: width + 8, h: 76 }
             },
             () => this.menuData
         )
@@ -152,6 +203,48 @@ export class Inventory extends Scene {
     private show(section: Section): void {
         for (const [name, list] of Object.entries(this.sections)) list.setVisible(name === section)
         slideIn(this, [this.sections[section].content], this.tabs.select(section))
+        this.section = section
+        this.drawPane()
+    }
+
+    // Landscape: shows what is picked in the open tab on the right board.
+    private drawPane(): void {
+        const { pane } = this
+        if (pane === null) return
+        this.cropDetail = null
+        pane.clear()
+        if (this.section === "Crops") this.showCrop(pane, this.crops[this.pickedCrop], WIDE_LAYOUT)
+        else if (this.pickedPowerUp !== null) {
+            this.drawPowerUp(pane, POWER_UPS.powerUps[this.pickedPowerUp], 740, 300, 1.5)
+        }
+    }
+
+    // A tap on a crop or a power-up: its pop-up, or in landscape the right board.
+    private pickCrop(crop: Crop): void {
+        if (this.pane === null) {
+            this.showCrop(new Popup(this, 640, 760), crop, POPUP_LAYOUT)
+            return
+        }
+        this.pickedCrop = crop.id
+        this.addCrops(Object.values(this.crops))
+        this.drawPane()
+    }
+
+    private pickPowerUp(def: PowerUpDef): void {
+        if (this.pane === null) {
+            this.drawPowerUp(new Popup(this, 560, 460), def, 360, 510, 1)
+            return
+        }
+        this.pickedPowerUp = def.id
+        this.addPowerUps()
+        this.drawPane()
+    }
+
+    // The yellow ring around what the right board shows.
+    private pickedRing(x: number, y: number, w: number, h: number): GameObjects.Graphics {
+        const g = this.add.graphics()
+        g.lineStyle(6, COLORS.equipped, 1)
+        return g.strokeRoundedRect(x + 1, y + 1, w - 2, h - 2, 16)
     }
 
     // A button in the tab being built; y is from the list's top. It clicks on release, unless
@@ -194,37 +287,42 @@ export class Inventory extends Scene {
     }
 
     // The crop on a cream square (tap it for the crop pop-up), its name, its level with an XP
-    // bar, and its skins as slots.
+    // bar, and in portrait its skins as slots. In landscape the whole row can be tapped.
     private cropRow(crop: Crop, top: number): GameObjects.GameObject[] {
         const progress = cropProgress(getSave(this), crop.id)
         const cy = top + ROW_H / 2
         const objects: GameObjects.GameObject[] = [
-            new Slice(this, "ui-card-parchment", LIST_CX, cy, LIST_W, ROW_H),
+            new Slice(this, "ui-card-parchment", this.at.listCx, cy, this.at.listW, ROW_H),
             ...this.cropPicture(crop.id, cy, false)
         ]
+        const { left, listRight, listCx, listW } = this.at
+        const x = left + 32 + INSET
+        const wide = this.pane !== null
+        const [nameY, levelY] = wide ? [top + 36, top + 108] : [top + 20, top + 72]
         objects.push(
-            this.tapZone(CONTENT.left + 16 + INSET / 2, cy, INSET, INSET, () =>
-                this.openCropPopup(crop)
-            )
+            this.add.text(x, nameY, cropName(crop), ink(30)),
+            this.add.text(x, levelY, cropLevelText(progress), ink(20)).setOrigin(0, 0.5),
+            ...this.xpBar(progress, x + 104, levelY, listRight - 20 - x - 104)
         )
-
-        const x = CONTENT.left + 32 + INSET
-        const right = LIST_RIGHT - 20
-        objects.push(
-            this.add.text(x, top + 20, cropName(crop), ink(30)),
-            this.add.text(x, top + 72, cropLevelText(progress), ink(20)).setOrigin(0, 0.5),
-            ...this.xpBar(progress, x + 104, top + 72, right - x - 104)
-        )
-        objects.push(...this.skinSlots(crop, x, top + 100))
+        const pick = () => this.pickCrop(crop)
+        if (wide) {
+            if (crop.id === this.pickedCrop) {
+                objects.push(this.pickedRing(left, top, listW, ROW_H))
+            }
+            objects.push(this.tapZone(listCx, cy, listW, ROW_H, pick))
+        } else {
+            objects.push(this.tapZone(left + 16 + INSET / 2, cy, INSET, INSET, pick))
+            objects.push(...this.skinSlots(crop, x, top + 100))
+        }
         return objects
     }
 
     // A dark silhouette, the name and the unlock button. Unlocking isn't built yet.
     private lockedCropRow(locked: LockedCrop, top: number): GameObjects.GameObject[] {
         const cy = top + ROW_H / 2
-        const x = CONTENT.left + 32 + INSET
+        const x = this.at.left + 32 + INSET
         const objects: GameObjects.GameObject[] = [
-            new Slice(this, "ui-card-parchment", LIST_CX, cy, LIST_W, ROW_H),
+            new Slice(this, "ui-card-parchment", this.at.listCx, cy, this.at.listW, ROW_H),
             ...this.cropPicture(locked.id, cy, true),
             this.add.text(x, top + 20, locked.name, ink(30)),
             addIcon(this, "ui-icon-lock", x + 20, top + 120, 40)
@@ -245,7 +343,7 @@ export class Inventory extends Scene {
     // The crop out of the ground (its crop-bar picture) on a cream square, with a sparkle at
     // its top-left; a dark silhouette when locked.
     private cropPicture(cropId: string, cy: number, silhouette: boolean): GameObjects.GameObject[] {
-        const cx = CONTENT.left + 16 + INSET / 2
+        const cx = this.at.left + 16 + INSET / 2
         const inset = new Slice(this, "ui-card-parchment", cx, cy, INSET, INSET).setTint(
             COLORS.inset
         )
@@ -296,7 +394,7 @@ export class Inventory extends Scene {
     private skinSlots(crop: Crop, x: number, top: number): GameObjects.GameObject[] {
         const skins = SKINS[crop.id] ?? []
         const objects: GameObjects.GameObject[] = []
-        const fit = Math.floor((LIST_RIGHT - 20 - x + SLOT_GAP) / (SLOT + SLOT_GAP))
+        const fit = Math.floor((this.at.listRight - 20 - x + SLOT_GAP) / (SLOT + SLOT_GAP))
         const { shown, more } = skinRow(skins.length, fit)
         skins.slice(0, shown).forEach((skin, i) => {
             const sx = x + i * (SLOT + SLOT_GAP)
@@ -361,19 +459,24 @@ export class Inventory extends Scene {
         crop: Crop,
         x: number,
         top: number,
-        more: number
+        more: number,
+        size = SLOT,
+        wrap: (fn: () => void) => () => void = (fn) => this.list.tap(fn)
     ): GameObjects.GameObject[] {
         const g = this.add.graphics()
         g.fillStyle(COLORS.slot, 1)
-        g.fillRoundedRect(x, top, SLOT, SLOT, 10)
+        g.fillRoundedRect(x, top, size, size, 10)
         g.lineStyle(3, COLORS.slotLine, 1)
-        g.strokeRoundedRect(x, top, SLOT, SLOT, 10)
-        const label = this.add
-            .text(x + SLOT / 2, top + SLOT / 2, `+${more}`, ink(22))
-            .setOrigin(0.5)
-        const zone = this.tapZone(x + SLOT / 2, top + SLOT / 2, SLOT, SLOT, () =>
-            this.openSkinsPopup(crop)
-        )
+        g.strokeRoundedRect(x, top, size, size, 10)
+        const [cx, cy] = [x + size / 2, top + size / 2]
+        const label = this.add.text(cx, cy, `+${more}`, ink(size * 0.38)).setOrigin(0.5)
+        const zone = this.add
+            .zone(cx, cy, size, size)
+            .setInteractive({ useHandCursor: true })
+            .on(
+                "pointerdown",
+                wrap(() => this.openSkinsPopup(crop))
+            )
         return [g, label, zone]
     }
 
@@ -438,76 +541,68 @@ export class Inventory extends Scene {
     }
 
     // ------------------------------------------------------------------------------------------
-    // The crop pop-up: the crop, its level and XP, its stats in a Classic run (with its level
+    // A crop's details: the crop, its level and XP, its stats in a Classic run (with its level
     // bonus) beside a Standard run (base values), what the level does, its tradeoff line and the
     // Level up button.
 
-    private openCropPopup(crop: Crop): void {
-        const popup = new Popup(this, 640, 760)
+    private showCrop(surface: DetailSurface, crop: Crop, at: DetailLayout): void {
         const redraw = () => {
-            popup.clear()
-            return this.drawCropPopup(popup, crop)
+            surface.clear()
+            return this.drawCrop(surface, crop, at)
         }
         redraw()
-        this.cropPopup = { popup, crop, redraw }
+        this.cropDetail = { surface, crop, redraw }
     }
 
-    private drawCropPopup(popup: Popup, crop: Crop): CropPopupParts {
+    private drawCrop(surface: DetailSurface, crop: Crop, at: DetailLayout): CropDetailParts {
         const progress = cropProgress(getSave(this), crop.id)
-        const { cx, left, top } = popup
-        const picture = popup.add(addIcon(this, cropIcon(crop.id, true), cx, top + 100, 120))
-        popup.add(this.add.text(cx, top + 186, cropName(crop), ink(36)).setOrigin(0.5))
-        const level = popup.add(
-            this.add.text(left + 60, top + 240, cropLevelText(progress), ink(22)).setOrigin(0, 0.5)
-        )
+        const text = ({ x, y, originX }: Line, words: string, style: ReturnType<typeof ink>) =>
+            surface.add(this.add.text(x, y, words, style).setOrigin(originX, 0.5))
+        const { x, y, size, inset } = at.picture
+        if (inset > 0) {
+            surface.add(
+                new Slice(this, "ui-card-parchment", x, y, inset, inset).setTint(COLORS.inset)
+            )
+        }
+        const picture = surface.add(addIcon(this, cropIcon(crop.id, true), x, y, size))
+        text(at.name, cropName(crop), ink(at.name.font))
+        const level = text(at.level, cropLevelText(progress), ink(at.level.font))
         const pops: GameObjects.Text[] = [level] // what a level up changes
-        for (const o of this.xpBar(progress, left + 180, top + 240, 400)) popup.add(o)
+        for (const o of this.xpBar(progress, at.bar.x, at.level.y, at.bar.w)) surface.add(o)
 
         // The stat table: a label column, then Classic and Standard.
-        const tableTop = top + 290
-        const cols = [left + 60, left + 330, left + 500]
-        const head = (text: string, x: number) =>
-            popup.add(this.add.text(x, tableTop, text, ink(22)).setOrigin(0.5, 0))
-        head("Classic", cols[1])
-        head("Standard", cols[2])
+        const { top, cols, row, font } = at.table
+        const cell = (x: number, y: number, words: string) =>
+            surface.add(this.add.text(x, y, words, ink(font)).setOrigin(0.5))
+        cell(cols[1], top + font * 0.7, "Classic")
+        cell(cols[2], top + font * 0.7, "Standard")
         cropRunStats(crop, progress.level).forEach((stat, i) => {
-            const y = tableTop + 54 + i * 42
-            popup.add(this.add.text(cols[0], y, stat.label, body(20)).setOrigin(0, 0.5))
-            pops.push(popup.add(this.add.text(cols[1], y, stat.classic, ink(22)).setOrigin(0.5)))
-            popup.add(this.add.text(cols[2], y, stat.standard, ink(22)).setOrigin(0.5))
+            const y = top + font + row * (i + 0.8)
+            surface.add(this.add.text(cols[0], y, stat.label, body(font - 2)).setOrigin(0, 0.5))
+            pops.push(cell(cols[1], y, stat.classic))
+            cell(cols[2], y, stat.standard)
         })
         const line = this.add.graphics()
         line.lineStyle(2, COLORS.line, 0.35)
-        line.lineBetween(left + 50, tableTop + 34, left + 590, tableTop + 34)
-        popup.add(line)
+        line.lineBetween(at.line.left, top + font + 12, at.line.right, top + font + 12)
+        surface.add(line)
 
-        popup.add(
-            this.add
-                .text(cx, top + 540, levelBonusText(progress.level), body(20, { color: "#2f6b1f" }))
-                .setOrigin(0.5)
-        )
-        popup.add(
-            this.add
-                .text(
-                    cx,
-                    top + 580,
-                    CROP_TRADEOFFS[crop.id] ?? "",
-                    body(19, { fontStyle: "italic" })
-                )
-                .setOrigin(0.5)
-        )
+        const { bonus, tradeoff, button } = at
+        text(bonus, levelBonusText(progress.level), body(bonus.font, { color: "#2f6b1f" }))
+        text(tradeoff, CROP_TRADEOFFS[crop.id] ?? "", body(tradeoff.font, { fontStyle: "italic" }))
+        if (at.skins !== null) this.drawSkins(surface, crop, at.skins)
         const maxed = xpToNext(progress.level) === null
-        popup.addButton(
+        surface.addButton(
             this,
-            cx,
-            top + 670,
-            360,
-            70,
+            button.x,
+            button.y,
+            button.w,
+            button.h,
             levelUpText(progress),
             () => this.levelUp(crop.id),
             {
                 style: maxed ? "neutral" : "yellow",
-                fontSize: 24,
+                fontSize: button.font,
                 icon: maxed ? undefined : "ui-icon-meta",
                 iconSize: 40
             }
@@ -515,11 +610,49 @@ export class Inventory extends Scene {
         return { picture, pops }
     }
 
-    // Draws the crops' levels again, and the open crop pop-up, if they changed.
-    private refreshCrops(): CropPopupParts | null {
+    // Landscape: the crop's skins with their names under them, the same slots as in a portrait row.
+    private drawSkins(
+        surface: DetailSurface,
+        crop: Crop,
+        { x, top, size, gap }: NonNullable<DetailLayout["skins"]>
+    ): void {
+        const skins = SKINS[crop.id] ?? []
+        const tap = (fn: () => void) => fn
+        surface.add(this.add.text(x, top - 36, "Skins", ink(26)).setOrigin(0, 0.5))
+        const { shown, more } = skinRow(skins.length, 6)
+        skins.slice(0, shown).forEach((skin, i) => {
+            const sx = x + i * (size + gap)
+            for (const o of this.skinSlot(crop, skin, sx, top, size, tap)) surface.add(o)
+            const wrap = { align: "center", wordWrap: { width: size + gap - 6 } }
+            surface.add(
+                this.add
+                    .text(sx + size / 2, top + size + 10, skin.name, ink(17, wrap))
+                    .setOrigin(0.5, 0)
+            )
+        })
+        if (more > 0) {
+            const sx = x + shown * (size + gap)
+            for (const o of this.moreSkinsSlot(crop, sx, top, more, size, tap)) surface.add(o)
+        }
+        if (skins.length <= 1) {
+            surface.addButton(
+                this,
+                x + size + gap + 180,
+                top + size / 2,
+                360,
+                62,
+                "Get more in the store",
+                () => this.scene.start("Store", this.menuData),
+                { style: "yellow", fontSize: 21, icon: "ui-tab-store", iconSize: 42 }
+            )
+        }
+    }
+
+    // Draws the crops' levels again, and the open crop's details, if they changed.
+    private refreshCrops(): CropDetailParts | null {
         if (JSON.stringify(getSave(this).crops) === this.shownProgress) return null
         this.addCrops(Object.values(this.crops))
-        return this.cropPopup?.popup.isOpen ? this.cropPopup.redraw() : null
+        return this.cropDetail?.surface.isOpen ? this.cropDetail.redraw() : null
     }
 
     // Buys the crop's next level with meta currency. It shows at once: an online player's is
@@ -557,13 +690,13 @@ export class Inventory extends Scene {
         }
     }
 
-    // The level-up animation on the open pop-up, if the crop is past level `before`: the crop
+    // The level-up animation on the crop's open details, if the crop is past level `before`: the crop
     // and its new numbers pop, sparkles burst out and "Level 4!" floats up.
     private celebrate(cropId: string, before: number): void {
         const { level } = cropProgress(getSave(this), cropId)
-        const open = this.cropPopup
-        if (level <= before || !open?.popup.isOpen || open.crop.id !== cropId) return
-        const { popup } = open
+        const open = this.cropDetail
+        if (level <= before || !open?.surface.isOpen || open.crop.id !== cropId) return
+        const { surface } = open
         const { picture, pops } = open.redraw()
         const scale = picture.scale
         this.tweens.add({
@@ -583,7 +716,7 @@ export class Inventory extends Scene {
         for (let i = 0; i < SPARKLES; i++) {
             const angle = (i / SPARKLES) * Math.PI * 2
             const far = i % 2 === 0 ? 130 : 95
-            const sparkle = popup.add(addIcon(this, "fx-sparkle", x, y, i % 2 === 0 ? 56 : 40))
+            const sparkle = surface.add(addIcon(this, "fx-sparkle", x, y, i % 2 === 0 ? 56 : 40))
             this.tweens.add({
                 targets: sparkle,
                 x: x + Math.cos(angle) * far,
@@ -595,7 +728,7 @@ export class Inventory extends Scene {
                 onComplete: () => sparkle.destroy()
             })
         }
-        const label = popup.add(
+        const label = surface.add(
             this.add.text(x, y - 6, `Level ${level}!`, light(40, "#214903")).setOrigin(0.5)
         )
         this.tweens.add({ targets: label, y: y - 58, duration: 900, ease: "Cubic.easeOut" })
@@ -612,17 +745,19 @@ export class Inventory extends Scene {
     // Power-ups: cards, 3 to a row, under Lasting and Instant headings. Only owned power-ups
     // show; with none, a line on how to get them.
 
+    private ownedPowerUps(): PowerUpDef[] {
+        return Object.values(POWER_UPS.powerUps).filter((d) => (OWNED_POWER_UPS[d.id] ?? 0) > 0)
+    }
+
     private addPowerUps(): void {
-        const list = this.list
-        const owned = Object.values(POWER_UPS.powerUps).filter(
-            (d) => (OWNED_POWER_UPS[d.id] ?? 0) > 0
-        )
+        const list = (this.list = this.sections["Power-ups"]).clear()
+        const owned = this.ownedPowerUps()
         if (owned.length === 0) {
-            list.add(addIcon(this, "ui-icon-powerups", CONTENT.cx, 140, 120).setAlpha(0.7))
+            list.add(addIcon(this, "ui-icon-powerups", this.at.cx, 140, 120).setAlpha(0.7))
             list.add(
                 this.add
                     .text(
-                        CONTENT.cx,
+                        this.at.cx,
                         280,
                         NO_POWER_UPS_TEXT,
                         body(22, { align: "center", lineSpacing: 6 })
@@ -631,7 +766,7 @@ export class Inventory extends Scene {
             )
             this.tabButton(
                 this,
-                CONTENT.cx,
+                this.at.cx,
                 410,
                 300,
                 60,
@@ -647,14 +782,14 @@ export class Inventory extends Scene {
             ["Lasting", owned.filter((d) => d.durationTicks !== null)],
             ["Instant", owned.filter((d) => d.durationTicks === null)]
         ]
-        const cardW = (LIST_W - 2 * CARD_GAP) / 3
+        const cardW = (this.at.listW - 2 * CARD_GAP) / 3
         let y = 0
         for (const [title, defs] of groups) {
             if (defs.length === 0) continue
             list.add(...this.heading(title, y + 16))
             y += 40
             defs.forEach((def, i) => {
-                const cx = CONTENT.left + cardW / 2 + (i % 3) * (cardW + CARD_GAP)
+                const cx = this.at.left + cardW / 2 + (i % 3) * (cardW + CARD_GAP)
                 const top = y + Math.floor(i / 3) * (CARD_H + CARD_GAP)
                 list.add(...this.powerUpCard(def, cx, top, cardW))
             })
@@ -665,13 +800,13 @@ export class Inventory extends Scene {
 
     // A small heading between two thin brown lines.
     private heading(text: string, y: number): GameObjects.GameObject[] {
-        const label = this.add.text(CONTENT.cx, y, text, ink(22)).setOrigin(0.5)
+        const label = this.add.text(this.at.cx, y, text, ink(22)).setOrigin(0.5)
         const g = this.add.graphics()
         g.lineStyle(3, COLORS.line, 0.6)
         const half = label.width / 2 + 16
-        label.setX(LIST_CX)
-        g.lineBetween(CONTENT.left + 10, y, LIST_CX - half, y)
-        g.lineBetween(LIST_CX + half, y, LIST_RIGHT - 10, y)
+        label.setX(this.at.listCx)
+        g.lineBetween(this.at.left + 10, y, this.at.listCx - half, y)
+        g.lineBetween(this.at.listCx + half, y, this.at.listRight - 10, y)
         return [g, label]
     }
 
@@ -682,8 +817,10 @@ export class Inventory extends Scene {
         top: number,
         w: number
     ): GameObjects.GameObject[] {
+        const picked = this.pane !== null && def.id === this.pickedPowerUp
         return [
             new Slice(this, "ui-card-parchment", cx, top + CARD_H / 2, w, CARD_H),
+            ...(picked ? [this.pickedRing(cx - w / 2, top, w, CARD_H)] : []),
             addIcon(this, powerUpIcon(def.id), cx, top + 62, 84),
             this.add
                 .text(
@@ -696,31 +833,27 @@ export class Inventory extends Scene {
             this.add
                 .text(cx, top + 152, `×${OWNED_POWER_UPS[def.id] ?? 0}`, ink(20))
                 .setOrigin(0.5),
-            this.tapZone(cx, top + CARD_H / 2, w, CARD_H, () => this.openPowerUpPopup(def))
+            this.tapZone(cx, top + CARD_H / 2, w, CARD_H, () => this.pickPowerUp(def))
         ]
     }
 
     // What a power-up does, how long it lasts (a lasting one), and how many are owned.
-    private openPowerUpPopup(def: PowerUpDef): void {
-        const popup = new Popup(this, 560, 460)
-        const { cx, top } = popup
+    // Its picture is centred on (cx, y), the rest under it, all `scale` times the pop-up's size.
+    private drawPowerUp(
+        surface: DetailSurface,
+        def: PowerUpDef,
+        cx: number,
+        y: number,
+        scale: number
+    ): void {
         const [, text] = powerUpButtonText(def, []).split("\n")
-        popup.add(addIcon(this, powerUpIcon(def.id), cx, top + 100, 110))
-        popup.add(this.add.text(cx, top + 190, def.name, ink(32)).setOrigin(0.5))
-        popup.add(
-            this.add
-                .text(cx, top + 260, text, body(21, { align: "center", wordWrap: { width: 460 } }))
-                .setOrigin(0.5)
-        )
-        popup.add(
-            this.add
-                .text(cx, top + 330, def.durationTicks === null ? "Instant" : "Lasting", ink(20))
-                .setOrigin(0.5)
-        )
-        popup.add(
-            this.add
-                .text(cx, top + 380, `Owned ×${OWNED_POWER_UPS[def.id] ?? 0}`, ink(22))
-                .setOrigin(0.5)
-        )
+        const size = (px: number) => Math.round(px * scale)
+        const line = (down: number, words: string, style: ReturnType<typeof ink>) =>
+            surface.add(this.add.text(cx, y + down * scale, words, style).setOrigin(0.5))
+        surface.add(addIcon(this, powerUpIcon(def.id), cx, y, size(110)))
+        line(90, def.name, ink(size(32)))
+        line(160, text, body(size(21), { align: "center", wordWrap: { width: 460 * scale } }))
+        line(230, def.durationTicks === null ? "Instant" : "Lasting", ink(size(20)))
+        line(280, `Owned ×${OWNED_POWER_UPS[def.id] ?? 0}`, ink(size(22)))
     }
 }
